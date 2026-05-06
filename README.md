@@ -78,3 +78,14 @@ recordings, and other clinical documents.
 ## Compliance Checklist
 
 See `docs/compliance-checklist.md`.
+
+## Authentication
+
+Patient sign-in starts at `/sign-in`; staff sign-in starts at
+`/staff/sign-in`. Clerk dashboard setup and manual auth testing steps live in
+`docs/auth-checklist.md`.
+
+## Video Platform
+
+Daily.co is the default video platform for teletherapy sessions. Store its API
+key as `DAILY_API_KEY` in local or deployment secrets; never commit the key.

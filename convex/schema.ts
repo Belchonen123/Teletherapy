@@ -2,6 +2,39 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
+  appUsers: defineTable({
+    clerkUserId: v.string(),
+    email: v.optional(v.string()),
+    firstName: v.optional(v.string()),
+    lastName: v.optional(v.string()),
+    imageUrl: v.optional(v.string()),
+    role: v.union(
+      v.literal("patient"),
+      v.literal("therapist"),
+      v.literal("supervisor"),
+      v.literal("admin"),
+    ),
+    mfaRequired: v.boolean(),
+    emailVerified: v.boolean(),
+    twoFactorEnabled: v.boolean(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    lastSignInAt: v.optional(v.number()),
+    deletedAt: v.optional(v.number()),
+  })
+    .index("by_clerk_user_id", ["clerkUserId"])
+    .index("by_role", ["role"])
+    .index("by_email", ["email"]),
+
+  clerkWebhookEvents: defineTable({
+    eventId: v.string(),
+    eventType: v.string(),
+    clerkUserId: v.string(),
+    processedAt: v.number(),
+  })
+    .index("by_event_id", ["eventId"])
+    .index("by_clerk_user_id", ["clerkUserId"]),
+
   patients: defineTable({
     displayName: v.string(),
     dateOfBirth: v.optional(v.string()),
