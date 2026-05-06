@@ -45,3 +45,36 @@ public/      Static assets
 This scaffold is built for privacy-first development. Future features should
 keep PHI out of logs, enforce authorization in server-side code, document data
 retention decisions, and use environment variables for every secret.
+
+## Convex
+
+This project is linked to Convex project `teletherapy-aae4d`.
+
+- Development deployment: `dev:diligent-heron-331`
+- Development URL: `https://diligent-heron-331.convex.cloud`
+- Development HTTP actions URL: `https://diligent-heron-331.convex.site`
+- Production deployment: `gallant-cuttlefish-665`
+- Production URL: `https://gallant-cuttlefish-665.convex.cloud`
+- Production HTTP actions URL: `https://gallant-cuttlefish-665.convex.site`
+
+Run the local Convex sync once with:
+
+```bash
+npx convex dev --once --typecheck disable
+```
+
+Run the hello-world checks with:
+
+```bash
+npx convex run hello:status
+npx convex run hello:recordCheck
+npx convex run hello:status --env-file .env.production.local
+```
+
+File storage is prepared through `convex/files.ts`, including upload URL
+generation and a `fileAssets` table for insurance cards, signed consents, session
+recordings, and other clinical documents.
+
+## Compliance Checklist
+
+See `docs/compliance-checklist.md`.

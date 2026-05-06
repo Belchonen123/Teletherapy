@@ -8,6 +8,7 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConvexStatus } from "@/components/convex-status";
 import {
   Card,
   CardContent,
@@ -75,6 +76,9 @@ export default function Home() {
               <Button variant="outline" size="lg">
                 Review setup
               </Button>
+            </div>
+            <div className="mt-8 max-w-2xl">
+              <ConvexStatus />
             </div>
           </div>
 

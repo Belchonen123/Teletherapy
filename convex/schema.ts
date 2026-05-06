@@ -2,6 +2,127 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
+  patients: defineTable({
+    displayName: v.string(),
+    dateOfBirth: v.optional(v.string()),
+    email: v.optional(v.string()),
+    phone: v.optional(v.string()),
+    status: v.union(
+      v.literal("intake"),
+      v.literal("active"),
+      v.literal("inactive"),
+      v.literal("archived"),
+    ),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status"])
+    .index("by_display_name", ["displayName"]),
+
+  therapists: defineTable({
+    displayName: v.string(),
+    email: v.string(),
+    licenseType: v.optional(v.string()),
+    licenseNumber: v.optional(v.string()),
+    status: v.union(v.literal("active"), v.literal("inactive")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status"])
+    .index("by_email", ["email"]),
+
+  appointments: defineTable({
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    startsAt: v.number(),
+    endsAt: v.number(),
+    status: v.union(
+      v.literal("scheduled"),
+      v.literal("completed"),
+      v.literal("cancelled"),
+      v.literal("no_show"),
+    ),
+    visitType: v.union(
+      v.literal("initial"),
+      v.literal("individual"),
+      v.literal("family"),
+      v.literal("group"),
+    ),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "startsAt"])
+    .index("by_therapist", ["therapistId", "startsAt"])
+    .index("by_status", ["status"]),
+
+  sessions: defineTable({
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("in_progress"),
+      v.literal("completed"),
+      v.literal("locked"),
+    ),
+    recordingFileId: v.optional(v.id("fileAssets")),
+    startedAt: v.optional(v.number()),
+    endedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_appointment", ["appointmentId"])
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_therapist", ["therapistId", "createdAt"]),
+
+  notes: defineTable({
+    sessionId: v.id("sessions"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    noteType: v.union(
+      v.literal("intake"),
+      v.literal("progress"),
+      v.literal("treatment_plan"),
+      v.literal("discharge"),
+    ),
+    status: v.union(v.literal("draft"), v.literal("signed"), v.literal("void")),
+    body: v.string(),
+    signedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_session", ["sessionId"])
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_therapist", ["therapistId", "createdAt"]),
+
+  fileAssets: defineTable({
+    ownerType: v.union(
+      v.literal("patient"),
+      v.literal("therapist"),
+      v.literal("session"),
+      v.literal("appointment"),
+    ),
+    ownerId: v.string(),
+    storageId: v.optional(v.id("_storage")),
+    fileKind: v.union(
+      v.literal("insurance_card"),
+      v.literal("signed_consent"),
+      v.literal("session_recording"),
+      v.literal("other"),
+    ),
+    displayName: v.string(),
+    contentType: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_owner", ["ownerType", "ownerId"])
+    .index("by_file_kind", ["fileKind"]),
+
+  connectionChecks: defineTable({
+    message: v.string(),
+    source: v.string(),
+    createdAt: v.number(),
+  }).index("by_created_at", ["createdAt"]),
+
   auditEvents: defineTable({
     actorId: v.string(),
     action: v.string(),
