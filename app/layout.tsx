@@ -14,9 +14,33 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Teletherapy",
+  title: {
+    default: "Teletherapy | Medicaid Therapy Clinic Growth Platform",
+    template: "%s | Teletherapy",
+  },
   description:
-    "HIPAA-compliant telehealth therapy platform for secure virtual care.",
+    "AI-powered telehealth operations for Medicaid therapy clinics that want more patients with less administrative work.",
+  keywords: [
+    "Medicaid therapy clinic software",
+    "teletherapy platform",
+    "AI therapy notes",
+    "behavioral health billing automation",
+    "therapy intake automation",
+  ],
+  openGraph: {
+    title: "Teletherapy for Medicaid therapy clinics",
+    description:
+      "Grow patient access, automate intake, prepare notes, and reduce admin drag with a calm clinical operating system.",
+    type: "website",
+    siteName: "Teletherapy",
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Teletherapy for Medicaid therapy clinics",
+    description:
+      "More patients, less admin, built for behavioral health teams that accept Medicaid.",
+  },
 };
 
 export default function RootLayout({

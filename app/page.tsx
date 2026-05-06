@@ -1,14 +1,20 @@
 import {
+  ArrowRight,
+  BadgeCheck,
+  Bot,
   CalendarCheck,
-  FileLock2,
+  CheckCircle2,
+  ClipboardCheck,
+  FileText,
   HeartPulse,
+  LockKeyhole,
+  ReceiptText,
   ShieldCheck,
-  Stethoscope,
+  Sparkles,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ConvexStatus } from "@/components/convex-status";
 import {
   Card,
   CardContent,
@@ -16,106 +22,290 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 
-const carePillars = [
+const features = [
   {
-    icon: ShieldCheck,
-    title: "Secure sessions",
-    text: "Protected virtual visits, consent-aware workflows, and audit-ready defaults.",
+    icon: FileText,
+    title: "AI-assisted therapy notes",
+    text: "Draft structured notes from sessions, surface missing compliance items, and help therapists finish documentation before the day gets away.",
   },
   {
-    icon: CalendarCheck,
-    title: "Coordinated care",
-    text: "Scheduling, intake, therapy notes, and follow-up tasks designed for one team view.",
+    icon: ReceiptText,
+    title: "Automated Medicaid billing",
+    text: "Prepare cleaner claims, watch authorization details, and reduce back-and-forth between clinicians, billers, and supervisors.",
   },
   {
-    icon: FileLock2,
-    title: "Privacy by design",
-    text: "Environment-based secrets, no committed credentials, and a foundation for PHI-safe handling.",
+    icon: ClipboardCheck,
+    title: "Intake that does the chasing",
+    text: "Collect consents, insurance cards, clinical history, and appointment readiness without making your front desk live in follow-up mode.",
   },
+];
+
+const trustSignals = [
+  { icon: ShieldCheck, label: "HIPAA-aligned architecture" },
+  { icon: LockKeyhole, label: "BAA-ready vendor process" },
+  { icon: BadgeCheck, label: "SOC 2 in progress" },
+];
+
+const testimonials = [
+  {
+    quote:
+      "We need fewer tabs, fewer reminders, and fewer things falling through the cracks. This is the exact shape of platform we have been waiting for.",
+    name: "Clinic owner",
+    detail: "Medicaid behavioral health group",
+  },
+  {
+    quote:
+      "The value is obvious: give therapists time back without losing the documentation discipline Medicaid programs require.",
+    name: "Clinical director",
+    detail: "Multi-site therapy practice",
+  },
+  {
+    quote:
+      "If intake, notes, billing, and telehealth finally talk to each other, our team can focus on care instead of cleanup.",
+    name: "Operations lead",
+    detail: "Community mental health provider",
+  },
+];
+
+const outcomes = [
+  "Fill more Medicaid therapy openings",
+  "Reduce intake no-shows and missing forms",
+  "Help therapists close notes sooner",
+  "Keep billing and clinical teams aligned",
 ];
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-background text-foreground">
-      <section className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-6 py-8 sm:px-8 lg:px-10">
-        <header className="flex items-center justify-between">
+    <main className="min-h-screen overflow-hidden bg-background text-foreground">
+      <section className="mx-auto flex min-h-[92vh] w-full max-w-7xl flex-col px-6 py-6 sm:px-8 lg:px-10">
+        <header className="fade-in flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-md bg-primary text-primary-foreground">
+            <div className="flex size-10 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
               <HeartPulse className="size-5" aria-hidden="true" />
             </div>
             <div>
               <p className="text-sm font-semibold">Teletherapy</p>
               <p className="text-xs text-muted-foreground">
-                Secure virtual behavioral health
+                Medicaid therapy clinic OS
               </p>
             </div>
           </div>
-          <Badge variant="secondary">Scaffold ready</Badge>
+          <Button variant="outline" className="hidden sm:inline-flex">
+            Request a Demo
+          </Button>
         </header>
 
-        <div className="grid flex-1 items-center gap-10 py-14 lg:grid-cols-[1.1fr_0.9fr]">
-          <div className="max-w-3xl">
+        <div className="grid flex-1 items-center gap-12 py-14 lg:grid-cols-[1.08fr_0.92fr]">
+          <div className="fade-in max-w-3xl">
             <Badge className="mb-5 bg-accent text-accent-foreground hover:bg-accent">
-              HIPAA-compliant platform foundation
+              Built for Medicaid therapy clinics
             </Badge>
             <h1 className="text-4xl font-semibold leading-tight tracking-normal text-foreground sm:text-5xl lg:text-6xl">
-              Secure therapy workflows for modern virtual care.
+              More patients, less admin, calmer clinic days.
             </h1>
             <p className="mt-6 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-              This starter app is ready for authenticated scheduling, encrypted
-              session workflows, clinical documentation, and compliance-first
-              patient communication.
+              Teletherapy helps clinics that accept Medicaid grow access while
+              easing the paperwork pressure: intake, notes, billing readiness,
+              and virtual care in one trustworthy workflow.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button size="lg">
-                <Stethoscope className="size-4" aria-hidden="true" />
-                Provider dashboard
+              <Button size="lg" className="soft-hover">
+                Request a Demo
+                <ArrowRight className="size-4" aria-hidden="true" />
               </Button>
-              <Button variant="outline" size="lg">
-                Review setup
+              <Button variant="outline" size="lg" className="soft-hover">
+                See clinic workflow
               </Button>
             </div>
-            <div className="mt-8 max-w-2xl">
-              <ConvexStatus />
+            <div className="mt-8 grid gap-3 text-sm text-muted-foreground sm:grid-cols-2">
+              {outcomes.map((outcome) => (
+                <div key={outcome} className="flex items-center gap-2">
+                  <CheckCircle2
+                    className="size-4 text-primary"
+                    aria-hidden="true"
+                  />
+                  <span>{outcome}</span>
+                </div>
+              ))}
             </div>
           </div>
 
-          <Card className="border-border/80 bg-card/90 shadow-sm">
-            <CardHeader>
-              <CardTitle>Baseline scope</CardTitle>
-              <CardDescription>
-                The repository is prepared for secure product development.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              {carePillars.map((pillar, index) => {
-                const Icon = pillar.icon;
-
-                return (
-                  <div key={pillar.title}>
-                    <div className="flex gap-4">
-                      <div className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-primary">
-                        <Icon className="size-4" aria-hidden="true" />
+          <div className="fade-in-delay relative">
+            <div className="rounded-lg border border-border bg-card p-4 shadow-sm soft-hover">
+              <div className="rounded-md bg-muted/50 p-4">
+                <div className="mb-5 flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-semibold">
+                      Today&apos;s clinic flow
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Intake, sessions, notes, billing
+                    </p>
+                  </div>
+                  <Badge variant="secondary">Live view</Badge>
+                </div>
+                <div className="space-y-3">
+                  {[
+                    ["9:00 AM", "New Medicaid intake ready", "Forms complete"],
+                    ["10:30 AM", "Teletherapy session", "Daily.co prepared"],
+                    ["12:15 PM", "AI note draft waiting", "Needs review"],
+                    ["2:00 PM", "Claim packet clean", "Ready for billing"],
+                  ].map(([time, title, status]) => (
+                    <div
+                      key={title}
+                      className="flex items-center gap-4 rounded-md border border-border bg-background p-3"
+                    >
+                      <div className="w-16 font-mono text-xs text-muted-foreground">
+                        {time}
                       </div>
-                      <div>
-                        <h2 className="text-sm font-semibold">
-                          {pillar.title}
-                        </h2>
-                        <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                          {pillar.text}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{title}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {status}
                         </p>
                       </div>
+                      <CalendarCheck
+                        className="size-4 text-primary"
+                        aria-hidden="true"
+                      />
                     </div>
-                    {index < carePillars.length - 1 ? (
-                      <Separator className="mt-5" />
-                    ) : null}
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="absolute -bottom-6 left-6 hidden rounded-md border border-border bg-card px-4 py-3 text-sm shadow-sm md:block">
+              <div className="flex items-center gap-2">
+                <Sparkles className="size-4 text-accent" aria-hidden="true" />
+                <span className="font-medium">
+                  Admin work reduced before lunch
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="scroll-fade border-y border-border bg-card/45 py-12">
+        <div className="mx-auto grid max-w-6xl gap-4 px-6 sm:grid-cols-3 lg:px-8">
+          {trustSignals.map((signal) => {
+            const Icon = signal.icon;
+
+            return (
+              <div
+                key={signal.label}
+                className="flex items-center gap-3 rounded-md bg-background p-4 shadow-sm soft-hover"
+              >
+                <div className="flex size-9 items-center justify-center rounded-md bg-muted text-primary">
+                  <Icon className="size-4" aria-hidden="true" />
+                </div>
+                <p className="text-sm font-medium">{signal.label}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="scroll-fade mx-auto max-w-7xl px-6 py-20 sm:px-8 lg:px-10">
+        <div className="mb-10 max-w-2xl">
+          <Badge variant="secondary" className="mb-4">
+            What we&apos;re building
+          </Badge>
+          <h2 className="text-3xl font-semibold tracking-normal sm:text-4xl">
+            The operational layer your care team wishes existed.
+          </h2>
+          <p className="mt-4 text-sm leading-6 text-muted-foreground sm:text-base">
+            Calm for clinicians, rigorous enough for Medicaid workflows, and
+            practical for the people who have to keep the schedule full.
+          </p>
+        </div>
+        <div className="grid gap-5 md:grid-cols-3">
+          {features.map((feature) => {
+            const Icon = feature.icon;
+
+            return (
+              <Card key={feature.title} className="soft-hover">
+                <CardHeader>
+                  <div className="mb-4 flex size-11 items-center justify-center rounded-md bg-muted text-primary">
+                    <Icon className="size-5" aria-hidden="true" />
                   </div>
-                );
-              })}
-            </CardContent>
-          </Card>
+                  <CardTitle>{feature.title}</CardTitle>
+                  <CardDescription>{feature.text}</CardDescription>
+                </CardHeader>
+              </Card>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="scroll-fade bg-card/45 py-20">
+        <div className="mx-auto max-w-7xl px-6 sm:px-8 lg:px-10">
+          <div className="mb-10 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl">
+              <Badge variant="secondary" className="mb-4">
+                Social proof
+              </Badge>
+              <h2 className="text-3xl font-semibold tracking-normal sm:text-4xl">
+                Designed around the way therapy clinics actually operate.
+              </h2>
+            </div>
+            <p className="max-w-md text-sm leading-6 text-muted-foreground">
+              Placeholder quotes today, real clinic outcomes as pilots go live.
+              The product direction is simple: keep care moving without burying
+              people in admin.
+            </p>
+          </div>
+          <div className="grid gap-5 md:grid-cols-3">
+            {testimonials.map((testimonial) => (
+              <Card key={testimonial.name} className="soft-hover">
+                <CardContent className="pt-6">
+                  <p className="text-sm leading-6 text-muted-foreground">
+                    &ldquo;{testimonial.quote}&rdquo;
+                  </p>
+                  <div className="mt-6">
+                    <p className="font-medium">{testimonial.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {testimonial.detail}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="scroll-fade mx-auto max-w-5xl px-6 py-20 text-center sm:px-8">
+        <Badge className="mb-5 bg-accent text-accent-foreground hover:bg-accent">
+          Less admin drag, more access to care
+        </Badge>
+        <h2 className="text-3xl font-semibold tracking-normal sm:text-4xl">
+          Bring calmer operations to your Medicaid therapy clinic.
+        </h2>
+        <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+          Request a demo and see how Teletherapy can support intake, sessions,
+          AI-powered documentation, and billing readiness without making your
+          team learn another chaotic system.
+        </p>
+        <div className="mt-8 flex justify-center">
+          <Button size="lg" className="soft-hover">
+            Request a Demo
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Button>
+        </div>
+        <div className="mt-8 flex flex-wrap justify-center gap-3 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            <ShieldCheck className="size-3.5 text-primary" aria-hidden="true" />
+            HIPAA-minded workflows
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Bot className="size-3.5 text-primary" aria-hidden="true" />
+            AI assist, clinician controlled
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" />
+            Daily.co video platform
+          </span>
         </div>
       </section>
     </main>

@@ -129,3 +129,57 @@
     @apply font-sans;
   }
 }
+
+@layer utilities {
+  .fade-in {
+    animation: fade-in-up 720ms ease both;
+  }
+
+  .fade-in-delay {
+    animation: fade-in-up 840ms ease 120ms both;
+  }
+
+  .scroll-fade {
+    animation: fade-in-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 28%;
+  }
+
+  .soft-hover {
+    transition:
+      transform 180ms ease,
+      box-shadow 180ms ease,
+      border-color 180ms ease;
+  }
+
+  .soft-hover:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 40px color-mix(in oklab, var(--primary) 12%, transparent);
+  }
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-in,
+  .fade-in-delay,
+  .scroll-fade {
+    animation: none;
+  }
+
+  .soft-hover,
+  .soft-hover:hover {
+    transform: none;
+    transition: none;
+  }
+}
