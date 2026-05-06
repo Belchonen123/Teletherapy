@@ -17,6 +17,10 @@ export function isStaffRole(role: AppRole) {
   return staffRoles.includes(role as (typeof staffRoles)[number]);
 }
 
+export function normalizeAllowedRoles(roles: AppRole | AppRole[]) {
+  return Array.isArray(roles) ? roles : [roles];
+}
+
 export function hasTwoFactorEnabled(user: unknown) {
   return (
     typeof user === "object" &&

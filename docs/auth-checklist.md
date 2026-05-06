@@ -16,7 +16,8 @@ in this repository. Complete this checklist before production auth testing.
 
 ## Role Model
 
-Store app roles in Clerk public metadata:
+App roles are stored in Convex on the `appUsers` table and tied to Clerk user
+IDs. Clerk public metadata may seed new users or webhook updates:
 
 ```json
 {
@@ -26,6 +27,11 @@ Store app roles in Clerk public metadata:
 
 Supported roles are `patient`, `therapist`, `supervisor`, and `admin`.
 Therapist, supervisor, and admin roles are treated as staff roles.
+
+Role changes made through `/admin/users` are audited in Convex `auditEvents`.
+Development role switching uses a local cookie override and does not change
+stored roles. Use `/dev/roles` locally to set the override before testing
+protected routes.
 
 ## MFA Policy
 

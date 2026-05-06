@@ -25,6 +25,34 @@ async function findByClerkUserId(
     .unique();
 }
 
+function isStaffRole(role: string) {
+  return staffRoles.has(role);
+}
+
+async function auditRoleChange(
+  ctx: MutationCtx,
+  actorId: string,
+  clerkUserId: string,
+  previousRole: string | undefined,
+  nextRole: string,
+) {
+  if (previousRole === nextRole) {
+    return;
+  }
+
+  await ctx.db.insert("auditEvents", {
+    actorId,
+    action: "role.changed",
+    resourceType: "appUser",
+    resourceId: clerkUserId,
+    metadata: JSON.stringify({
+      previousRole: previousRole ?? null,
+      nextRole,
+    }),
+    createdAt: Date.now(),
+  });
+}
+
 export const syncSignedInUser = mutation({
   args: {
     clerkUserId: v.string(),
@@ -46,7 +74,7 @@ export const syncSignedInUser = mutation({
         firstName: args.firstName,
         lastName: args.lastName,
         imageUrl: args.imageUrl,
-        role: args.role,
+        mfaRequired: isStaffRole(existing.role),
         emailVerified: args.emailVerified,
         twoFactorEnabled: args.twoFactorEnabled,
         deletedAt: undefined,
@@ -64,7 +92,7 @@ export const syncSignedInUser = mutation({
       lastName: args.lastName,
       imageUrl: args.imageUrl,
       role: args.role,
-      mfaRequired: staffRoles.has(args.role),
+      mfaRequired: isStaffRole(args.role),
       emailVerified: args.emailVerified,
       twoFactorEnabled: args.twoFactorEnabled,
       createdAt: now,
@@ -107,12 +135,19 @@ export const upsertFromWebhook = mutation({
         lastName: args.lastName,
         imageUrl: args.imageUrl,
         role: args.role,
-        mfaRequired: staffRoles.has(args.role),
+        mfaRequired: isStaffRole(args.role),
         emailVerified: args.emailVerified,
         twoFactorEnabled: args.twoFactorEnabled,
         deletedAt: undefined,
         updatedAt: now,
       });
+      await auditRoleChange(
+        ctx,
+        "clerk:webhook",
+        args.clerkUserId,
+        existing.role,
+        args.role,
+      );
     } else {
       await ctx.db.insert("appUsers", {
         clerkUserId: args.clerkUserId,
@@ -121,7 +156,7 @@ export const upsertFromWebhook = mutation({
         lastName: args.lastName,
         imageUrl: args.imageUrl,
         role: args.role,
-        mfaRequired: staffRoles.has(args.role),
+        mfaRequired: isStaffRole(args.role),
         emailVerified: args.emailVerified,
         twoFactorEnabled: args.twoFactorEnabled,
         createdAt: now,
@@ -179,5 +214,65 @@ export const currentByClerkId = query({
   },
   handler: async (ctx, args) => {
     return await findByClerkUserId(ctx, args.clerkUserId);
+  },
+});
+
+export const currentRole = query({
+  args: {
+    clerkUserId: v.string(),
+    devRole: v.optional(appRole),
+  },
+  handler: async (ctx, args) => {
+    if (args.devRole) {
+      return args.devRole;
+    }
+
+    const user = await findByClerkUserId(ctx, args.clerkUserId);
+
+    return user?.role ?? "patient";
+  },
+});
+
+export const listUsers = query({
+  args: {},
+  handler: async (ctx) => {
+    return await ctx.db.query("appUsers").order("desc").take(100);
+  },
+});
+
+export const setUserRole = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    targetClerkUserId: v.string(),
+    role: appRole,
+  },
+  handler: async (ctx, args) => {
+    const actor = await findByClerkUserId(ctx, args.actorClerkUserId);
+
+    if (actor?.role !== "admin") {
+      throw new Error("Only admins can change user roles.");
+    }
+
+    const target = await findByClerkUserId(ctx, args.targetClerkUserId);
+
+    if (!target) {
+      throw new Error("Target user not found.");
+    }
+
+    await ctx.db.patch(target._id, {
+      role: args.role,
+      mfaRequired: isStaffRole(args.role),
+      updatedAt: Date.now(),
+    });
+
+    await auditRoleChange(
+      ctx,
+      args.actorClerkUserId,
+      args.targetClerkUserId,
+      target.role,
+      args.role,
+    );
+
+    return target._id;
   },
 });

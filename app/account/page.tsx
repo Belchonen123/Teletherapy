@@ -2,7 +2,9 @@ import { UserButton, UserProfile } from "@clerk/nextjs";
 import { currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 
+import { DevRoleSwitcher } from "@/components/dev-role-switcher";
 import { Badge } from "@/components/ui/badge";
+import { getDevRoleOverride } from "@/lib/auth/server";
 import { normalizeRole } from "@/lib/auth/roles";
 
 export default async function AccountPage() {
@@ -13,6 +15,7 @@ export default async function AccountPage() {
   }
 
   const role = normalizeRole(user.publicMetadata.role);
+  const devRole = await getDevRoleOverride();
 
   return (
     <main className="min-h-screen bg-background px-6 py-8 text-foreground">
@@ -32,6 +35,9 @@ export default async function AccountPage() {
           </div>
           <UserButton />
         </header>
+        <div className="mb-6">
+          <DevRoleSwitcher currentRole={devRole} />
+        </div>
         <UserProfile routing="path" path="/account" />
       </section>
     </main>

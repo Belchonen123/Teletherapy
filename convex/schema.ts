@@ -161,6 +161,9 @@ export default defineSchema({
     action: v.string(),
     resourceType: v.string(),
     resourceId: v.string(),
+    metadata: v.optional(v.string()),
     createdAt: v.number(),
-  }).index("by_resource", ["resourceType", "resourceId"]),
+  })
+    .index("by_resource", ["resourceType", "resourceId"])
+    .index("by_created_at", ["createdAt"]),
 });

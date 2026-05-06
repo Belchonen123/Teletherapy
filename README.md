@@ -85,6 +85,10 @@ Patient sign-in starts at `/sign-in`; staff sign-in starts at
 `/staff/sign-in`. Clerk dashboard setup and manual auth testing steps live in
 `docs/auth-checklist.md`.
 
+Role-based access control is enforced in middleware and server helpers. Admins
+can review users and change roles at `/admin/users`; local development can use
+the role switcher on `/account` or `/admin/users`.
+
 ## Video Platform
 
 Daily.co is the default video platform for teletherapy sessions. Store its API
