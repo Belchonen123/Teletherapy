@@ -132,7 +132,11 @@ export default defineSchema({
   screenings: defineTable({
     clerkUserId: v.string(),
     patientId: v.id("patients"),
-    screeningType: v.union(v.literal("phq9"), v.literal("gad7")),
+    screeningType: v.union(
+      v.literal("phq9"),
+      v.literal("gad7"),
+      v.literal("cssrs"),
+    ),
     responses: v.array(
       v.object({
         questionId: v.string(),
@@ -146,6 +150,9 @@ export default defineSchema({
       v.literal("moderate"),
       v.literal("moderately_severe"),
       v.literal("severe"),
+      v.literal("low"),
+      v.literal("high"),
+      v.literal("imminent"),
     ),
     interpretation: v.string(),
     q9Score: v.number(),
@@ -166,7 +173,11 @@ export default defineSchema({
   screeningAssignments: defineTable({
     patientId: v.id("patients"),
     patientClerkUserId: v.optional(v.string()),
-    screeningType: v.union(v.literal("phq9"), v.literal("gad7")),
+    screeningType: v.union(
+      v.literal("phq9"),
+      v.literal("gad7"),
+      v.literal("cssrs"),
+    ),
     assignedByClerkUserId: v.string(),
     status: v.union(
       v.literal("assigned"),
@@ -187,7 +198,10 @@ export default defineSchema({
     clerkUserId: v.string(),
     patientId: v.id("patients"),
     screeningId: v.optional(v.id("screenings")),
-    alertType: v.literal("phq9_q9_positive"),
+    alertType: v.union(
+      v.literal("phq9_q9_positive"),
+      v.literal("cssrs_high_risk"),
+    ),
     severity: v.union(v.literal("high"), v.literal("urgent")),
     status: v.union(
       v.literal("open"),
@@ -196,16 +210,51 @@ export default defineSchema({
     ),
     message: v.string(),
     q9Score: v.number(),
+    riskLevel: v.optional(
+      v.union(v.literal("low"), v.literal("high"), v.literal("imminent")),
+    ),
     totalScore: v.optional(v.number()),
+    emailStatus: v.optional(
+      v.union(v.literal("pending"), v.literal("sent"), v.literal("skipped"), v.literal("failed")),
+    ),
+    smsStatus: v.optional(
+      v.union(v.literal("pending"), v.literal("sent"), v.literal("skipped"), v.literal("failed")),
+    ),
+    primaryTherapistStatus: v.optional(
+      v.union(v.literal("not_assigned"), v.literal("pending"), v.literal("notified"), v.literal("failed")),
+    ),
+    dashboardBannerStatus: v.optional(v.literal("active")),
+    channelErrors: v.optional(v.string()),
     triggeredAt: v.number(),
     acknowledgedAt: v.optional(v.number()),
     resolvedAt: v.optional(v.number()),
+    firstClinicalContactAt: v.optional(v.number()),
+    responseTimeMs: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_patient", ["patientId", "triggeredAt"])
     .index("by_status", ["status", "triggeredAt"])
     .index("by_clerk_user_id", ["clerkUserId", "triggeredAt"]),
+
+  clinicalResponseContacts: defineTable({
+    alertId: v.id("clinicalAlerts"),
+    patientId: v.id("patients"),
+    recordedByClerkUserId: v.string(),
+    contactMethod: v.union(
+      v.literal("phone"),
+      v.literal("sms"),
+      v.literal("video"),
+      v.literal("in_person"),
+      v.literal("other"),
+    ),
+    contactedAt: v.number(),
+    responseTimeMs: v.number(),
+    notes: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_alert", ["alertId", "contactedAt"])
+    .index("by_patient", ["patientId", "contactedAt"]),
 
   clerkWebhookEvents: defineTable({
     eventId: v.string(),

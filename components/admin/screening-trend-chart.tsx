@@ -2,13 +2,16 @@ import { Badge } from "@/components/ui/badge";
 
 type TrendPoint = {
   _id: string;
-  screeningType: "phq9" | "gad7";
+  screeningType: "phq9" | "gad7" | "cssrs";
   totalScore: number;
   completedAt: number;
 };
 
 function pointsFor(type: "phq9" | "gad7", screenings: TrendPoint[]) {
-  return screenings.filter((screening) => screening.screeningType === type);
+  return screenings.filter(
+    (screening): screening is TrendPoint & { screeningType: "phq9" | "gad7" } =>
+      screening.screeningType === type,
+  );
 }
 
 function pathFor(points: TrendPoint[], maxScore: number) {

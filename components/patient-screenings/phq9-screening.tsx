@@ -225,6 +225,11 @@ export function Phq9Screening() {
                 <Button variant="outline" asChild>
                   <Link href="/account">Return to dashboard</Link>
                 </Button>
+                <Button asChild>
+                  <Link href="/patient/screenings/cssrs">
+                    Continue safety check
+                  </Link>
+                </Button>
                 <Button variant="outline" onClick={restart} disabled={saving}>
                   <RotateCcw className="size-4" aria-hidden="true" />
                   Start again

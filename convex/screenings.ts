@@ -8,9 +8,16 @@ const phq9Severity = v.union(
   v.literal("moderate"),
   v.literal("moderately_severe"),
   v.literal("severe"),
+  v.literal("low"),
+  v.literal("high"),
+  v.literal("imminent"),
 );
 
-const screeningType = v.union(v.literal("phq9"), v.literal("gad7"));
+const screeningType = v.union(
+  v.literal("phq9"),
+  v.literal("gad7"),
+  v.literal("cssrs"),
+);
 
 const screeningResponse = v.object({
   questionId: v.string(),
@@ -259,6 +266,210 @@ export const recordGad7 = mutation({
   },
 });
 
+export const recordCssrs = mutation({
+  args: {
+    clerkUserId: v.string(),
+    responses: v.array(screeningResponse),
+    totalScore: v.number(),
+    severity: v.union(
+      v.literal("low"),
+      v.literal("high"),
+      v.literal("imminent"),
+    ),
+    interpretation: v.string(),
+    highRisk: v.boolean(),
+    durationMs: v.optional(v.number()),
+    alertId: v.optional(v.id("clinicalAlerts")),
+  },
+  handler: async (ctx, args) => {
+    const patient = await ensurePatient(ctx, args.clerkUserId);
+
+    if (!patient) {
+      throw new Error("Unable to create patient record.");
+    }
+
+    const now = Date.now();
+    const screeningId = await ctx.db.insert("screenings", {
+      clerkUserId: args.clerkUserId,
+      patientId: patient._id,
+      screeningType: "cssrs",
+      responses: args.responses,
+      totalScore: args.totalScore,
+      severity: args.severity,
+      interpretation: args.interpretation,
+      q9Score: 0,
+      highRisk: args.highRisk,
+      durationMs: args.durationMs,
+      completedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    if (args.alertId) {
+      const alert = await ctx.db.get(args.alertId);
+
+      if (alert && alert.patientId === patient._id) {
+        await ctx.db.patch(args.alertId, {
+          screeningId,
+          updatedAt: now,
+        });
+      }
+    }
+
+    await audit(
+      ctx,
+      args.clerkUserId,
+      "screening.cssrs.completed",
+      "screening",
+      screeningId,
+      {
+        totalScore: args.totalScore,
+        severity: args.severity,
+        highRisk: args.highRisk,
+        durationMs: args.durationMs ?? null,
+        alertId: args.alertId ?? null,
+      },
+    );
+
+    return { screeningId };
+  },
+});
+
+export const triggerCssrsAlert = mutation({
+  args: {
+    clerkUserId: v.string(),
+    responses: v.array(screeningResponse),
+    riskLevel: v.union(
+      v.literal("low"),
+      v.literal("high"),
+      v.literal("imminent"),
+    ),
+    totalScore: v.number(),
+    message: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const patient = await ensurePatient(ctx, args.clerkUserId);
+
+    if (!patient) {
+      throw new Error("Unable to create patient record.");
+    }
+
+    const now = Date.now();
+    const alertId = await ctx.db.insert("clinicalAlerts", {
+      clerkUserId: args.clerkUserId,
+      patientId: patient._id,
+      alertType: "cssrs_high_risk",
+      severity: args.riskLevel === "imminent" ? "urgent" : "high",
+      status: "open",
+      message: args.message,
+      q9Score: 0,
+      riskLevel: args.riskLevel,
+      totalScore: args.totalScore,
+      emailStatus: "pending",
+      smsStatus: "pending",
+      primaryTherapistStatus: "not_assigned",
+      dashboardBannerStatus: "active",
+      triggeredAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await audit(
+      ctx,
+      args.clerkUserId,
+      "clinical_alert.cssrs_high_risk.created",
+      "clinicalAlert",
+      alertId,
+      {
+        riskLevel: args.riskLevel,
+        totalScore: args.totalScore,
+        responseCount: args.responses.length,
+      },
+    );
+
+    return { alertId, triggeredAt: now, patientId: patient._id };
+  },
+});
+
+export const updateCssrsAlertNotifications = mutation({
+  args: {
+    alertId: v.id("clinicalAlerts"),
+    emailStatus: v.union(
+      v.literal("pending"),
+      v.literal("sent"),
+      v.literal("skipped"),
+      v.literal("failed"),
+    ),
+    smsStatus: v.union(
+      v.literal("pending"),
+      v.literal("sent"),
+      v.literal("skipped"),
+      v.literal("failed"),
+    ),
+    primaryTherapistStatus: v.union(
+      v.literal("not_assigned"),
+      v.literal("pending"),
+      v.literal("notified"),
+      v.literal("failed"),
+    ),
+    channelErrors: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const alert = await ctx.db.get(args.alertId);
+
+    if (!alert) {
+      throw new Error("Alert not found.");
+    }
+
+    await ctx.db.patch(args.alertId, {
+      emailStatus: args.emailStatus,
+      smsStatus: args.smsStatus,
+      primaryTherapistStatus: args.primaryTherapistStatus,
+      channelErrors: args.channelErrors,
+      updatedAt: Date.now(),
+    });
+
+    await audit(
+      ctx,
+      "system:notifications",
+      "clinical_alert.cssrs_notifications.updated",
+      "clinicalAlert",
+      args.alertId,
+      {
+        emailStatus: args.emailStatus,
+        smsStatus: args.smsStatus,
+        primaryTherapistStatus: args.primaryTherapistStatus,
+        channelErrors: args.channelErrors ?? null,
+      },
+    );
+
+    return args.alertId;
+  },
+});
+
+export const openAlertsForUser = query({
+  args: { clerkUserId: v.string() },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("clinicalAlerts")
+      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.clerkUserId))
+      .order("desc")
+      .filter((q) => q.eq(q.field("status"), "open"))
+      .take(10);
+  },
+});
+
+export const openClinicalAlerts = query({
+  args: {},
+  handler: async (ctx) => {
+    return await ctx.db
+      .query("clinicalAlerts")
+      .withIndex("by_status", (q) => q.eq("status", "open"))
+      .order("desc")
+      .take(25);
+  },
+});
+
 export const triggerPhq9SafetyAlert = mutation({
   args: {
     clerkUserId: v.string(),
@@ -379,5 +590,63 @@ export const assignScreening = mutation({
     );
 
     return assignmentId;
+  },
+});
+
+export const recordClinicalContact = mutation({
+  args: {
+    alertId: v.id("clinicalAlerts"),
+    recordedByClerkUserId: v.string(),
+    contactMethod: v.union(
+      v.literal("phone"),
+      v.literal("sms"),
+      v.literal("video"),
+      v.literal("in_person"),
+      v.literal("other"),
+    ),
+    contactedAt: v.number(),
+    notes: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const alert = await ctx.db.get(args.alertId);
+
+    if (!alert) {
+      throw new Error("Alert not found.");
+    }
+
+    const responseTimeMs = Math.max(0, args.contactedAt - alert.triggeredAt);
+    const contactId = await ctx.db.insert("clinicalResponseContacts", {
+      alertId: args.alertId,
+      patientId: alert.patientId,
+      recordedByClerkUserId: args.recordedByClerkUserId,
+      contactMethod: args.contactMethod,
+      contactedAt: args.contactedAt,
+      responseTimeMs,
+      notes: args.notes,
+      createdAt: Date.now(),
+    });
+
+    await ctx.db.patch(args.alertId, {
+      firstClinicalContactAt: alert.firstClinicalContactAt ?? args.contactedAt,
+      responseTimeMs: alert.responseTimeMs ?? responseTimeMs,
+      status: "acknowledged",
+      acknowledgedAt: alert.acknowledgedAt ?? args.contactedAt,
+      updatedAt: Date.now(),
+    });
+
+    await audit(
+      ctx,
+      args.recordedByClerkUserId,
+      "clinical_contact.recorded",
+      "clinicalAlert",
+      args.alertId,
+      {
+        contactId,
+        contactMethod: args.contactMethod,
+        responseTimeMs,
+      },
+    );
+
+    return { contactId, responseTimeMs };
   },
 });
