@@ -105,6 +105,7 @@ export default defineSchema({
       v.literal("telehealth_informed_consent"),
       v.literal("release_of_information"),
       v.literal("financial_responsibility"),
+      v.literal("guardian_consent"),
     ),
     formVersion: v.string(),
     title: v.string(),
@@ -317,6 +318,15 @@ export default defineSchema({
 
   patients: defineTable({
     clerkUserId: v.optional(v.string()),
+    isMinor: v.optional(v.boolean()),
+    minorStateCode: v.optional(v.string()),
+    minorConfidentialityAge: v.optional(v.number()),
+    minorNeedsGuardianMediation: v.optional(v.boolean()),
+    hasClaimTransitionRule: v.optional(v.boolean()),
+    minorCanClaimFromAge: v.optional(v.number()),
+    minorClaimToken: v.optional(v.string()),
+    minorClaimExpiresAt: v.optional(v.number()),
+    claimedByClerkUserId: v.optional(v.string()),
     displayName: v.string(),
     dateOfBirth: v.optional(v.string()),
     email: v.optional(v.string()),
@@ -341,30 +351,122 @@ export default defineSchema({
       v.literal("inactive"),
       v.literal("archived"),
     ),
+    guardianConsentState: v.optional(v.string()),
+    isGuardianManagedMinor: v.optional(v.boolean()),
+    financialDecisionAuthority: v.optional(
+      v.union(
+        v.literal("guardian"),
+        v.literal("shared"),
+        v.literal("patient"),
+      ),
+    ),
+    clinicianConfidentialityNotes: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_clerk_user_id", ["clerkUserId"])
     .index("by_status", ["status"])
-    .index("by_display_name", ["displayName"]),
+    .index("by_display_name", ["displayName"])
+    .index("by_minor_flag", ["isMinor", "status"]),
+
+  patientGuardianships: defineTable({
+    patientId: v.id("patients"),
+    guardianClerkUserId: v.optional(v.string()),
+    guardianName: v.optional(v.string()),
+    guardianEmail: v.optional(v.string()),
+    guardianPhone: v.optional(v.string()),
+    guardianRelationship: v.optional(v.string()),
+    guardianRole: v.union(
+      v.literal("primary"),
+      v.literal("secondary"),
+      v.literal("financial_authority"),
+      v.literal("shared"),
+    ),
+    canMakeMedicalDecisions: v.boolean(),
+    canMakeFinancialDecisions: v.boolean(),
+    canReceiveClinicalCopy: v.boolean(),
+    sharedCustody: v.optional(v.boolean()),
+    isVerified: v.optional(v.boolean()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId"])
+    .index("by_guardian", ["guardianClerkUserId"])
+    .index("by_patient_guardian", ["patientId", "guardianClerkUserId"]),
 
   therapists: defineTable({
     displayName: v.string(),
     email: v.string(),
+    clerkUserId: v.optional(v.string()),
+    phone: v.optional(v.string()),
+    gender: v.optional(v.string()),
+    shortBio: v.optional(v.string()),
+    bio: v.optional(v.string()),
+    treatmentApproach: v.optional(v.string()),
+    credentials: v.optional(v.string()),
     licenseType: v.optional(v.string()),
     licenseNumber: v.optional(v.string()),
+    npiNumber: v.optional(v.string()),
+    licenseExpiration: v.optional(v.string()),
+    medicaidEnrollmentStatus: v.optional(
+      v.union(
+        v.literal("enrolled"),
+        v.literal("pending"),
+        v.literal("not_enrolled"),
+        v.literal("unknown"),
+      ),
+    ),
+    licenseStates: v.optional(v.array(v.string())),
+    specialties: v.optional(v.array(v.string())),
+    modalities: v.optional(v.array(v.string())),
+    languages: v.optional(v.array(v.string())),
+    acceptedInsurance: v.optional(v.array(v.string())),
+    availabilityMode: v.optional(v.string()),
+    acceptingNewPatients: v.optional(v.boolean()),
+    photoAssetId: v.optional(v.id("fileAssets")),
+    videoIntroductionUrl: v.optional(v.string()),
+    pendingBio: v.optional(v.object({
+      bio: v.optional(v.string()),
+      treatmentApproach: v.optional(v.string()),
+      credentials: v.optional(v.string()),
+      specialties: v.optional(v.array(v.string())),
+      modalities: v.optional(v.array(v.string())),
+      languages: v.optional(v.array(v.string())),
+      acceptedInsurance: v.optional(v.array(v.string())),
+      shortBio: v.optional(v.string()),
+      availabilityMode: v.optional(v.string()),
+      acceptingNewPatients: v.optional(v.boolean()),
+      videoIntroductionUrl: v.optional(v.string()),
+      submittedByClerkUserId: v.optional(v.string()),
+      submittedAt: v.optional(v.number()),
+    })),
+    pendingBioStatus: v.optional(
+      v.union(
+        v.literal("none"),
+        v.literal("pending"),
+        v.literal("approved"),
+        v.literal("rejected"),
+      ),
+    ),
+    pendingBioReviewNotes: v.optional(v.string()),
+    pendingBioReviewedBy: v.optional(v.string()),
+    pendingBioReviewedAt: v.optional(v.number()),
     status: v.union(v.literal("active"), v.literal("inactive")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_status", ["status"])
-    .index("by_email", ["email"]),
+    .index("by_email", ["email"])
+    .index("by_clerk_user_id", ["clerkUserId"]),
 
   appointments: defineTable({
     patientId: v.id("patients"),
     therapistId: v.id("therapists"),
     startsAt: v.number(),
     endsAt: v.number(),
+    modality: v.optional(
+      v.union(v.literal("telehealth"), v.literal("in_person")),
+    ),
     status: v.union(
       v.literal("scheduled"),
       v.literal("completed"),
@@ -423,6 +525,34 @@ export default defineSchema({
     .index("by_session", ["sessionId"])
     .index("by_patient", ["patientId", "createdAt"])
     .index("by_therapist", ["therapistId", "createdAt"]),
+
+  therapistPatientAssignments: defineTable({
+    therapistId: v.id("therapists"),
+    patientId: v.id("patients"),
+    assignedAt: v.number(),
+    lastSessionAt: v.optional(v.number()),
+    nextSessionAt: v.optional(v.number()),
+    active: v.boolean(),
+  })
+    .index("by_therapist_active", ["therapistId", "active"])
+    .index("by_patient", ["patientId"]),
+
+  clinicalNotes: defineTable({
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    appointmentId: v.optional(v.id("appointments")),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("pending_signature"),
+      v.literal("signed"),
+      v.literal("overdue"),
+    ),
+    dueAt: v.number(),
+    sessionDate: v.optional(v.number()),
+    signedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_therapist_status", ["therapistId", "status"]),
 
   fileAssets: defineTable({
     ownerType: v.union(

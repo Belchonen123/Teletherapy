@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { api } from "@/convex/_generated/api";
 import { encryptField, decryptField } from "@/lib/field-encryption";
+import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
 import { getConvexServerClient } from "@/lib/convex-server";
 import {
   emptyPatientRegistration,
@@ -58,15 +59,24 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const patient = await getConvexServerClient().query(
-    api.patients.getRegistrationByClerkId,
-    { clerkUserId: userId },
-  );
+  const activePatientId = await getActivePatientIdFromCookies();
+
+  const contextPatient = activePatientId
+    ? await getConvexServerClient().query(api.patients.getPatientByContext, {
+        actorClerkUserId: userId,
+        activePatientId,
+      })
+    : null;
+  const fallbackPatient =
+    contextPatient?.patient ??
+    (await getConvexServerClient().query(api.patients.getRegistrationByClerkId, {
+      clerkUserId: userId,
+    }));
 
   return NextResponse.json({
-    data: draftFromPatient(patient),
-    registrationStep: patient?.registrationStep ?? 0,
-    completed: Boolean(patient?.registrationCompletedAt),
+    data: draftFromPatient(fallbackPatient),
+    registrationStep: fallbackPatient?.registrationStep ?? 0,
+    completed: Boolean(fallbackPatient?.registrationCompletedAt),
   });
 }
 
@@ -105,11 +115,18 @@ export async function PATCH(request: Request) {
   const patient = await getConvexServerClient().mutation(
     api.patients.saveRegistration,
     {
-      clerkUserId: userId,
+      actorClerkUserId: userId,
+      targetPatientId: await getActivePatientIdFromCookies(),
       encryptedFields: encryptedFieldsFromDraft(data.data),
       registrationStep: parsed.data.registrationStep,
       completed: parsed.data.completed,
       savedForLater: parsed.data.savedForLater,
+      stateOfResidence: data.data.stateOfResidence,
+      dateOfBirth: data.data.dateOfBirth,
+      firstName: data.data.firstName,
+      lastName: data.data.lastName,
+      preferredName: data.data.preferredName,
+      guardianConsentState: data.data.guardianConsentState,
     },
   );
 

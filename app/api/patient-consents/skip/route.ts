@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { api } from "@/convex/_generated/api";
 import { decryptField } from "@/lib/field-encryption";
+import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
 import {
   consentFormTypes,
   findConsentForm,
@@ -35,12 +36,14 @@ export async function POST(request: Request) {
   }
 
   const client = getConvexServerClient();
-  const patient = await client.query(api.patients.getRegistrationByClerkId, {
-    clerkUserId: userId,
+  const targetPatientId = await getActivePatientIdFromCookies();
+  const context = await client.query(api.patients.getPatientByContext, {
+    actorClerkUserId: userId,
+    activePatientId: targetPatientId,
   });
   const form = findConsentForm(
     parsed.data.formType as ConsentFormType,
-    patientState(patient as Record<string, unknown> | null),
+    patientState(context?.patient as Record<string, unknown> | null),
   );
 
   if (!form) {
@@ -48,8 +51,9 @@ export async function POST(request: Request) {
   }
 
   await client.mutation(api.consents.recordSkipped, {
-    clerkUserId: userId,
-    formType: form.type,
+    actorClerkUserId: userId,
+    targetPatientId,
+    formType: form.type as ConsentFormType,
     formVersion: form.version,
     title: form.title,
   });
@@ -57,6 +61,6 @@ export async function POST(request: Request) {
   return Response.json({
     ok: true,
     chartFlag: "signature_needed",
-    formType: form.type,
+    formType: form.type as ConsentFormType,
   });
 }

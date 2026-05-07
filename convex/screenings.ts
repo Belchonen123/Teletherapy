@@ -1,6 +1,8 @@
 import { v } from "convex/values";
 
+import { type Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
+import { resolvePatientIdForActor } from "./patientAccess";
 
 const phq9Severity = v.union(
   v.literal("minimal"),
@@ -24,26 +26,31 @@ const screeningResponse = v.object({
   score: v.number(),
 });
 
-async function ensurePatient(ctx: MutationCtx, clerkUserId: string) {
-  const existing = await ctx.db
-    .query("patients")
-    .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
-    .unique();
-
-  if (existing) {
-    return existing;
+async function resolvePatient(
+  clerkUserId: string,
+  targetPatientId?: Id<"patients">,
+  createIfMissing = true,
+  ctx?: MutationCtx | undefined,
+) {
+  if (!ctx) {
+    return null;
   }
 
-  const now = Date.now();
-  const patientId = await ctx.db.insert("patients", {
+  const context = await resolvePatientIdForActor(
+    ctx,
     clerkUserId,
-    displayName: "Encrypted patient intake",
-    status: "intake",
-    createdAt: now,
-    updatedAt: now,
-  });
+    targetPatientId,
+    {
+      createIfMissing,
+    },
+  );
 
-  return await ctx.db.get(patientId);
+  return context.patientId
+    ? {
+        patientId: context.patientId,
+        mode: context.mode,
+      }
+    : null;
 }
 
 async function audit(
@@ -65,32 +72,40 @@ async function audit(
 }
 
 export const latestPhq9 = query({
-  args: { clerkUserId: v.string() },
+  args: {
+    clerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
+  },
   handler: async (ctx, args) => {
+    const context = await resolvePatientIdForActor(ctx, args.clerkUserId, args.targetPatientId);
+    if (!context.patientId) {
+      return null;
+    }
+
     return await ctx.db
       .query("screenings")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.clerkUserId))
+      .withIndex("by_patient", (q) => q.eq("patientId", context.patientId))
       .order("desc")
       .first();
   },
 });
 
 export const latestGad7 = query({
-  args: { clerkUserId: v.string() },
+  args: {
+    clerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
+  },
   handler: async (ctx, args) => {
-    const patient = await ctx.db
-      .query("patients")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.clerkUserId))
-      .unique();
+    const context = await resolvePatientIdForActor(ctx, args.clerkUserId, args.targetPatientId);
 
-    if (!patient) {
+    if (!context.patientId) {
       return null;
     }
 
     return await ctx.db
       .query("screenings")
       .withIndex("by_patient_type", (q) =>
-        q.eq("patientId", patient._id).eq("screeningType", "gad7"),
+        q.eq("patientId", context.patientId).eq("screeningType", "gad7"),
       )
       .order("desc")
       .first();
@@ -98,11 +113,19 @@ export const latestGad7 = query({
 });
 
 export const listMine = query({
-  args: { clerkUserId: v.string() },
+  args: {
+    clerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
+  },
   handler: async (ctx, args) => {
+    const context = await resolvePatientIdForActor(ctx, args.clerkUserId, args.targetPatientId);
+    if (!context.patientId) {
+      return [];
+    }
+
     return await ctx.db
       .query("screenings")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.clerkUserId))
+      .withIndex("by_patient", (q) => q.eq("patientId", context.patientId))
       .order("desc")
       .take(50);
   },
@@ -111,6 +134,7 @@ export const listMine = query({
 export const recordPhq9 = mutation({
   args: {
     clerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
     responses: v.array(screeningResponse),
     totalScore: v.number(),
     severity: phq9Severity,
@@ -119,16 +143,22 @@ export const recordPhq9 = mutation({
     highRisk: v.boolean(),
   },
   handler: async (ctx, args) => {
-    const patient = await ensurePatient(ctx, args.clerkUserId);
+    const resolved = await resolvePatient(
+      args.clerkUserId,
+      args.targetPatientId,
+      true,
+      ctx,
+    );
 
-    if (!patient) {
+    if (!resolved?.patientId) {
       throw new Error("Unable to create patient record.");
     }
 
+    const patientId = resolved.patientId;
     const now = Date.now();
     const screeningId = await ctx.db.insert("screenings", {
       clerkUserId: args.clerkUserId,
-      patientId: patient._id,
+      patientId,
       screeningType: "phq9",
       responses: args.responses,
       totalScore: args.totalScore,
@@ -160,7 +190,7 @@ export const recordPhq9 = mutation({
     if (args.highRisk) {
       alertId = await ctx.db.insert("clinicalAlerts", {
         clerkUserId: args.clerkUserId,
-        patientId: patient._id,
+        patientId,
         screeningId,
         alertType: "phq9_q9_positive",
         severity: args.q9Score >= 3 ? "urgent" : "high",
@@ -185,7 +215,7 @@ export const recordPhq9 = mutation({
           q9Score: args.q9Score,
           totalScore: args.totalScore,
         },
-      );
+    );
     }
 
     return { screeningId, alertId };
@@ -195,6 +225,7 @@ export const recordPhq9 = mutation({
 export const recordGad7 = mutation({
   args: {
     clerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
     responses: v.array(screeningResponse),
     totalScore: v.number(),
     severity: v.union(
@@ -208,16 +239,22 @@ export const recordGad7 = mutation({
     assignmentId: v.optional(v.id("screeningAssignments")),
   },
   handler: async (ctx, args) => {
-    const patient = await ensurePatient(ctx, args.clerkUserId);
+    const resolved = await resolvePatient(
+      args.clerkUserId,
+      args.targetPatientId,
+      true,
+      ctx,
+    );
 
-    if (!patient) {
+    if (!resolved?.patientId) {
       throw new Error("Unable to create patient record.");
     }
 
+    const patientId = resolved.patientId;
     const now = Date.now();
     const screeningId = await ctx.db.insert("screenings", {
       clerkUserId: args.clerkUserId,
-      patientId: patient._id,
+      patientId,
       screeningType: "gad7",
       responses: args.responses,
       totalScore: args.totalScore,
@@ -237,7 +274,7 @@ export const recordGad7 = mutation({
 
       if (
         assignment &&
-        assignment.patientId === patient._id &&
+        assignment.patientId === patientId &&
         assignment.screeningType === "gad7"
       ) {
         await ctx.db.patch(args.assignmentId, {
@@ -269,6 +306,7 @@ export const recordGad7 = mutation({
 export const recordCssrs = mutation({
   args: {
     clerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
     responses: v.array(screeningResponse),
     totalScore: v.number(),
     severity: v.union(
@@ -282,16 +320,22 @@ export const recordCssrs = mutation({
     alertId: v.optional(v.id("clinicalAlerts")),
   },
   handler: async (ctx, args) => {
-    const patient = await ensurePatient(ctx, args.clerkUserId);
+    const resolved = await resolvePatient(
+      args.clerkUserId,
+      args.targetPatientId,
+      true,
+      ctx,
+    );
 
-    if (!patient) {
+    if (!resolved?.patientId) {
       throw new Error("Unable to create patient record.");
     }
 
+    const patientId = resolved.patientId;
     const now = Date.now();
     const screeningId = await ctx.db.insert("screenings", {
       clerkUserId: args.clerkUserId,
-      patientId: patient._id,
+      patientId,
       screeningType: "cssrs",
       responses: args.responses,
       totalScore: args.totalScore,
@@ -308,7 +352,7 @@ export const recordCssrs = mutation({
     if (args.alertId) {
       const alert = await ctx.db.get(args.alertId);
 
-      if (alert && alert.patientId === patient._id) {
+      if (alert && alert.patientId === patientId) {
         await ctx.db.patch(args.alertId, {
           screeningId,
           updatedAt: now,
@@ -338,6 +382,7 @@ export const recordCssrs = mutation({
 export const triggerCssrsAlert = mutation({
   args: {
     clerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
     responses: v.array(screeningResponse),
     riskLevel: v.union(
       v.literal("low"),
@@ -348,16 +393,22 @@ export const triggerCssrsAlert = mutation({
     message: v.string(),
   },
   handler: async (ctx, args) => {
-    const patient = await ensurePatient(ctx, args.clerkUserId);
+    const resolved = await resolvePatient(
+      args.clerkUserId,
+      args.targetPatientId,
+      true,
+      ctx,
+    );
 
-    if (!patient) {
+    if (!resolved?.patientId) {
       throw new Error("Unable to create patient record.");
     }
 
+    const patientId = resolved.patientId;
     const now = Date.now();
     const alertId = await ctx.db.insert("clinicalAlerts", {
       clerkUserId: args.clerkUserId,
-      patientId: patient._id,
+      patientId,
       alertType: "cssrs_high_risk",
       severity: args.riskLevel === "imminent" ? "urgent" : "high",
       status: "open",
@@ -387,7 +438,7 @@ export const triggerCssrsAlert = mutation({
       },
     );
 
-    return { alertId, triggeredAt: now, patientId: patient._id };
+    return { alertId, triggeredAt: now, patientId };
   },
 });
 
@@ -473,21 +524,28 @@ export const openClinicalAlerts = query({
 export const triggerPhq9SafetyAlert = mutation({
   args: {
     clerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
     responses: v.array(screeningResponse),
     totalScore: v.number(),
     q9Score: v.number(),
   },
   handler: async (ctx, args) => {
-    const patient = await ensurePatient(ctx, args.clerkUserId);
+    const resolved = await resolvePatient(
+      args.clerkUserId,
+      args.targetPatientId,
+      true,
+      ctx,
+    );
 
-    if (!patient) {
+    if (!resolved?.patientId) {
       throw new Error("Unable to create patient record.");
     }
 
+    const patientId = resolved.patientId;
     const now = Date.now();
     const alertId = await ctx.db.insert("clinicalAlerts", {
       clerkUserId: args.clerkUserId,
-      patientId: patient._id,
+      patientId,
       alertType: "phq9_q9_positive",
       severity: args.q9Score >= 3 ? "urgent" : "high",
       status: "open",

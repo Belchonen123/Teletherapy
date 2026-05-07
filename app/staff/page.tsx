@@ -1,19 +1,58 @@
+import { UserButton } from "@clerk/nextjs";
 import { currentUser } from "@clerk/nextjs/server";
-import { ShieldAlert } from "lucide-react";
+import {
+  CalendarCheck,
+  ClipboardList,
+  HeartPulse,
+  MessageSquareText,
+  NotebookPen,
+  ShieldAlert,
+  Settings,
+  Users,
+} from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { recordClinicalContact } from "@/app/actions/clinical-alerts";
+import { DevRoleSwitcher } from "@/components/dev-role-switcher";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
+import { getCurrentRole, getDevRoleOverride } from "@/lib/auth/server";
 import { getConvexServerClient } from "@/lib/convex-server";
 import {
   hasTwoFactorEnabled,
   isStaffRole,
   normalizeRole,
 } from "@/lib/auth/roles";
+
+function formatTimeRange(startMs: number, endMs: number) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return `${formatter.format(new Date(startMs))} - ${formatter.format(
+    new Date(endMs),
+  )}`;
+}
+
+function shortPatientName(displayName: string) {
+  const trimmed = displayName.trim();
+  if (!trimmed) {
+    return "Patient";
+  }
+
+  const parts = trimmed.split(/\s+/);
+  if (parts.length === 1) {
+    return parts[0];
+  }
+
+  const first = parts[0];
+  const lastInitial = parts[parts.length - 1]?.slice(0, 1) ?? "";
+  return lastInitial ? `${first} ${lastInitial}.` : first;
+}
 
 export default async function StaffPage() {
   const user = await currentUser();
@@ -22,7 +61,9 @@ export default async function StaffPage() {
     redirect("/staff/sign-in");
   }
 
-  const role = normalizeRole(user.publicMetadata.role);
+  const role =
+    (await getCurrentRole()) ?? normalizeRole(user.publicMetadata.role);
+  const devRole = await getDevRoleOverride();
 
   if (!isStaffRole(role)) {
     redirect("/account");
@@ -32,93 +73,335 @@ export default async function StaffPage() {
     redirect("/mfa-required");
   }
 
-  const openAlerts = await getConvexServerClient().query(
-    api.screenings.openClinicalAlerts,
-  );
+  const convex = getConvexServerClient();
+  const [openAlerts, todayAppointments, panelPatients, pendingNotes] =
+    await Promise.all([
+      convex.query(api.screenings.openClinicalAlerts),
+      convex.query(api.appointments.getTodayForTherapist, {
+        actorClerkUserId: user.id,
+      }),
+      convex.query(api.therapistPatients.getPanelForTherapist, {
+        actorClerkUserId: user.id,
+        limit: 10,
+      }),
+      convex.query(api.notes.getPendingForTherapist, {
+        actorClerkUserId: user.id,
+      }),
+    ]);
 
   return (
-    <main className="min-h-screen bg-background px-6 py-10 text-foreground">
-      <section className="mx-auto max-w-5xl">
-        <Badge variant="secondary" className="mb-4 capitalize">
-          {role}
-        </Badge>
-        <h1 className="text-3xl font-semibold tracking-normal">
-          Staff workspace
-        </h1>
-        <Card className="mt-8">
-          <CardHeader>
-            <CardTitle>Authentication checks passed</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm leading-6 text-muted-foreground">
-            This placeholder staff area only opens for therapist, supervisor,
-            and admin roles with MFA enabled.
-          </CardContent>
-        </Card>
+    <main className="min-h-screen bg-background text-foreground">
+      <section className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-5 py-5 sm:px-8 lg:px-10">
+        <header className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex size-11 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <HeartPulse className="size-5" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold">Teletherapy App</p>
+              <p className="text-xs text-muted-foreground">
+                Staff workspace for schedule, notes, and supervision workflows
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline">
+              <Link href="/settings">
+                <Settings className="size-4" aria-hidden="true" />
+                Settings
+              </Link>
+            </Button>
+            <UserButton />
+          </div>
+        </header>
 
-        {openAlerts.length > 0 ? (
-          <section className="mt-8 space-y-4">
-            <Alert variant="destructive">
-              <ShieldAlert className="size-4" aria-hidden="true" />
-              <AlertTitle>Open clinical safety alerts</AlertTitle>
-              <AlertDescription>
-                Document first clinical contact as soon as the patient has been
-                reached. Response time is calculated from alert creation.
-              </AlertDescription>
-            </Alert>
+        <div className="grid flex-1 gap-6 py-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+          <aside className="space-y-4">
+            <Card>
+              <CardHeader>
+                <Badge variant="secondary" className="w-fit capitalize">
+                  {role}
+                </Badge>
+                <CardTitle>Staff workspace</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Button className="w-full justify-start" asChild>
+                  <Link href="/staff">
+                    <CalendarCheck className="size-4" aria-hidden="true" />
+                    Today
+                  </Link>
+                </Button>
+                <Button className="w-full justify-start" variant="outline" asChild>
+                  <Link href="/staff/supervision">
+                    <ClipboardList className="size-4" aria-hidden="true" />
+                    Supervision queue
+                  </Link>
+                </Button>
+                <Button className="w-full justify-start" variant="outline" asChild>
+                  <Link href="/account">Patient view</Link>
+                </Button>
+              </CardContent>
+            </Card>
 
-            <div className="grid gap-4">
-              {openAlerts.map((alert) => (
-                <Card key={alert._id} className="border-destructive/30">
-                  <CardHeader>
-                    <CardTitle className="flex flex-wrap items-center gap-2">
-                      <span>{alert.alertType.replaceAll("_", " ")}</span>
-                      <Badge variant="secondary">{alert.severity}</Badge>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4 text-sm">
-                    <p className="text-muted-foreground">{alert.message}</p>
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      <div>
-                        <p className="text-xs text-muted-foreground">Email</p>
-                        <p>{alert.emailStatus ?? "pending"}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground">SMS</p>
-                        <p>{alert.smsStatus ?? "pending"}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground">
-                          Primary therapist
-                        </p>
-                        <p>{alert.primaryTherapistStatus ?? "pending"}</p>
+            <DevRoleSwitcher currentRole={devRole} />
+          </aside>
+
+          <div className="space-y-6">
+            {openAlerts.length > 0 ? (
+              <section className="space-y-4">
+                <Alert variant="destructive">
+                  <ShieldAlert className="size-4" aria-hidden="true" />
+                  <AlertTitle>Open clinical safety alerts</AlertTitle>
+                  <AlertDescription>
+                    Document first clinical contact as soon as the patient has
+                    been reached. Response time is calculated from alert
+                    creation.
+                  </AlertDescription>
+                </Alert>
+
+                <div className="grid gap-4">
+                  {openAlerts.map((alert) => (
+                    <Card key={alert._id} className="border-destructive/30">
+                      <CardHeader>
+                        <CardTitle className="flex flex-wrap items-center gap-2">
+                          <span>{alert.alertType.replaceAll("_", " ")}</span>
+                          <Badge variant="secondary">{alert.severity}</Badge>
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-4 text-sm">
+                        <p className="text-muted-foreground">{alert.message}</p>
+                        <div className="grid gap-2 sm:grid-cols-3">
+                          <div>
+                            <p className="text-xs text-muted-foreground">
+                              Email
+                            </p>
+                            <p>{alert.emailStatus ?? "pending"}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">SMS</p>
+                            <p>{alert.smsStatus ?? "pending"}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">
+                              Primary therapist
+                            </p>
+                            <p>{alert.primaryTherapistStatus ?? "pending"}</p>
+                          </div>
+                        </div>
+                        <form
+                          action={recordClinicalContact}
+                          className="grid gap-3 sm:grid-cols-[160px_1fr_auto]"
+                        >
+                          <input
+                            type="hidden"
+                            name="alertId"
+                            value={alert._id}
+                          />
+                          <select
+                            name="contactMethod"
+                            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                            defaultValue="phone"
+                          >
+                            <option value="phone">Phone</option>
+                            <option value="sms">SMS</option>
+                            <option value="video">Video</option>
+                            <option value="in_person">In person</option>
+                            <option value="other">Other</option>
+                          </select>
+                          <input
+                            name="notes"
+                            placeholder="Brief contact note"
+                            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                          />
+                          <Button type="submit">Document contact</Button>
+                        </form>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
+            <section className="grid gap-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Today&apos;s schedule</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {todayAppointments.length ? (
+                    <div className="space-y-2">
+                      {todayAppointments.map((appointment) => (
+                        <div
+                          key={appointment.appointmentId}
+                          className="flex flex-col gap-2 rounded-md border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="space-y-1">
+                            <p className="text-sm font-semibold">
+                              {formatTimeRange(
+                                appointment.scheduledStart,
+                                appointment.scheduledEnd,
+                              )}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              {shortPatientName(appointment.patientDisplayName)}{" "}
+                              · {appointment.modality === "in_person"
+                                ? "In-person"
+                                : "Telehealth"}{" "}
+                              · {appointment.status.replaceAll("_", " ")}
+                            </p>
+                          </div>
+                          <Button asChild size="sm" variant="outline">
+                            <Link href={`/staff/session/${appointment.appointmentId}`}>
+                              Open session
+                            </Link>
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      No appointments scheduled for today.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>My patients</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {panelPatients.length ? (
+                    <div className="space-y-2">
+                      {panelPatients.map((patient) => (
+                        <div
+                          key={patient.patientId}
+                          className="flex flex-col gap-2 rounded-md border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="space-y-1">
+                            <p className="text-sm font-semibold">
+                              {shortPatientName(patient.patientDisplayName)}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              Intake status:{" "}
+                              <span className="capitalize">
+                                {patient.patientStatus}
+                              </span>
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Last session:{" "}
+                              {patient.lastSessionAt
+                                ? new Date(patient.lastSessionAt).toLocaleDateString()
+                                : "—"}{" "}
+                              · Next session:{" "}
+                              {patient.nextSessionAt
+                                ? new Date(patient.nextSessionAt).toLocaleDateString()
+                                : "—"}
+                            </p>
+                          </div>
+                          <Button asChild size="sm" variant="outline">
+                            <Link href={`/staff/patients/${patient.patientId}`}>
+                              View chart
+                            </Link>
+                          </Button>
+                        </div>
+                      ))}
+                      <div className="pt-2">
+                        <Button asChild variant="ghost" size="sm">
+                          <Link href="/staff/patients">View all</Link>
+                        </Button>
                       </div>
                     </div>
-                    <form action={recordClinicalContact} className="grid gap-3 sm:grid-cols-[160px_1fr_auto]">
-                      <input type="hidden" name="alertId" value={alert._id} />
-                      <select
-                        name="contactMethod"
-                        className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-                        defaultValue="phone"
-                      >
-                        <option value="phone">Phone</option>
-                        <option value="sms">SMS</option>
-                        <option value="video">Video</option>
-                        <option value="in_person">In person</option>
-                        <option value="other">Other</option>
-                      </select>
-                      <input
-                        name="notes"
-                        placeholder="Brief contact note"
-                        className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-                      />
-                      <Button type="submit">Document contact</Button>
-                    </form>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </section>
-        ) : null}
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      No patients assigned yet.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Notes queue</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {pendingNotes.length ? (
+                    <div className="space-y-2">
+                      {pendingNotes.map((note) => {
+                        const isOverdue = note.status === "overdue";
+                        return (
+                          <div
+                            key={note.noteId}
+                            className="flex flex-col gap-2 rounded-md border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div className="space-y-1">
+                              <p className="text-sm font-semibold">
+                                {shortPatientName(note.patientDisplayName)}
+                              </p>
+                              <p
+                                className={
+                                  isOverdue
+                                    ? "text-sm font-semibold text-destructive"
+                                    : "text-sm text-muted-foreground"
+                                }
+                              >
+                                {note.sessionDate
+                                  ? new Date(note.sessionDate).toLocaleDateString()
+                                  : "Session date TBD"}{" "}
+                                · {note.status.replaceAll("_", " ")}
+                              </p>
+                            </div>
+                            <Button asChild size="sm" variant="outline">
+                              <Link href={`/staff/notes/${note.noteId}`}>
+                                Open note
+                              </Link>
+                            </Button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      All notes are signed and current.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Quick actions</CardTitle>
+                </CardHeader>
+                <CardContent className="grid gap-3 sm:grid-cols-2">
+                  <Button asChild variant="outline" className="justify-start">
+                    <Link href="/staff/actions/start-session">
+                      <CalendarCheck className="size-4" aria-hidden="true" />
+                      Start unscheduled session
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="justify-start">
+                    <Link href="/staff/actions/add-note">
+                      <NotebookPen className="size-4" aria-hidden="true" />
+                      Add patient note
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="justify-start">
+                    <Link href="/staff/actions/message">
+                      <MessageSquareText className="size-4" aria-hidden="true" />
+                      Message a patient
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="justify-start">
+                    <Link href="/staff/supervision">
+                      <Users className="size-4" aria-hidden="true" />
+                      Open supervision queue
+                    </Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            </section>
+          </div>
+        </div>
       </section>
     </main>
   );

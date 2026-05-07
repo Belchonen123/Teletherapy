@@ -1,54 +1,300 @@
-import { UserButton, UserProfile } from "@clerk/nextjs";
+import { UserButton } from "@clerk/nextjs";
 import { currentUser } from "@clerk/nextjs/server";
-import { Settings } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarCheck,
+  ClipboardCheck,
+  FileText,
+  Users,
+  HeartPulse,
+  MessageSquareText,
+  ReceiptText,
+  Settings,
+  ShieldCheck,
+  Video,
+} from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { DevRoleSwitcher } from "@/components/dev-role-switcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getDevRoleOverride } from "@/lib/auth/server";
-import { normalizeRole } from "@/lib/auth/roles";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { getCurrentRole, getDevRoleOverride } from "@/lib/auth/server";
+import { isStaffRole, normalizeRole } from "@/lib/auth/roles";
+
+const patientTasks = [
+  {
+    label: "Complete intake",
+    detail: "Registration, insurance, consents, and clinical screenings.",
+    status: "Ready",
+    href: "/patient/register",
+    icon: ClipboardCheck,
+  },
+  {
+    label: "Join next session",
+    detail: "Your video room will open when an appointment is scheduled.",
+    status: "Waiting",
+    href: "/account",
+    icon: Video,
+  },
+  {
+    label: "Review homework",
+    detail: "Therapist-assigned exercises and progress check-ins.",
+    status: "None yet",
+    href: "/account",
+    icon: FileText,
+  },
+];
+
+const workspaceCards = [
+  {
+    title: "Intake center",
+    description:
+      "Finish registration, demographics, insurance capture, and consent forms.",
+    href: "/patient/register",
+    icon: ClipboardCheck,
+    action: "Continue intake",
+  },
+  {
+    title: "Appointments",
+    description:
+      "Upcoming sessions, booking, reminders, and video visit readiness.",
+    href: "/account",
+    icon: CalendarCheck,
+    action: "View schedule",
+  },
+  {
+    title: "Secure messages",
+    description:
+      "Clinic messages, follow-ups, appointment updates, and care-team notes.",
+    href: "/account",
+    icon: MessageSquareText,
+    action: "Open inbox",
+  },
+  {
+    title: "Billing readiness",
+    description:
+      "Insurance status, eligibility checks, copays, and claim preparation.",
+    href: "/account",
+    icon: ReceiptText,
+    action: "Review billing",
+  },
+];
 
 export default async function AccountPage() {
   const user = await currentUser();
 
   if (!user) {
-    redirect("/sign-in/patient");
+    redirect("/sign-in");
   }
 
-  const role = normalizeRole(user.publicMetadata.role);
+  const currentRole =
+    (await getCurrentRole()) ?? normalizeRole(user.publicMetadata.role);
   const devRole = await getDevRoleOverride();
+  const displayName =
+    user.firstName ?? user.primaryEmailAddress?.emailAddress ?? "there";
+
+  if (isStaffRole(currentRole)) {
+    redirect("/staff");
+  }
 
   return (
-    <main className="min-h-screen bg-background px-6 py-8 text-foreground">
-      <section className="mx-auto max-w-5xl">
-        <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <Badge variant="secondary" className="mb-3 capitalize">
-              {role}
-            </Badge>
-            <h1 className="text-3xl font-semibold tracking-normal">
-              Account security
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Manage verification, password reset options, recovery methods,
-              passkeys, MFA, and sign-out.
-            </p>
-          </div>
+    <main className="min-h-screen bg-background text-foreground">
+      <section className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-5 py-5 sm:px-8 lg:px-10">
+        <header className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
+            <div className="flex size-11 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <HeartPulse className="size-5" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold">Teletherapy App</p>
+              <p className="text-xs text-muted-foreground">
+                Patient care, appointments, intake, and clinic workflows
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {currentRole === "admin" ? (
+              <Button asChild variant="outline">
+                <Link href="/admin/users">Admin</Link>
+              </Button>
+            ) : null}
             <Button asChild variant="outline">
-              <a href="/settings">
-                <Settings className="h-4 w-4" />
+              <Link href="/settings">
+                <Settings className="size-4" aria-hidden="true" />
                 Settings
-              </a>
+              </Link>
             </Button>
             <UserButton />
           </div>
         </header>
-        <div className="mb-6">
-          <DevRoleSwitcher currentRole={devRole} />
+
+        <div className="grid flex-1 gap-6 py-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <aside className="space-y-4">
+            <Card>
+              <CardHeader>
+                <Badge variant="secondary" className="w-fit capitalize">
+                  {currentRole}
+                </Badge>
+                <CardTitle>Welcome, {displayName}</CardTitle>
+                <CardDescription>
+                  This is your app home, not the marketing landing page.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Button className="w-full justify-start" asChild>
+                  <Link href="/patient/register">
+                    <ClipboardCheck className="size-4" aria-hidden="true" />
+                    Patient Intake
+                  </Link>
+                </Button>
+                <Button className="w-full justify-start" variant="outline" asChild>
+                  <Link href="/patient/dependents">
+                    <Users className="size-4" aria-hidden="true" />
+                    Manage dependents
+                  </Link>
+                </Button>
+                <Button className="w-full justify-start" variant="outline" asChild>
+                  <Link href="/settings">
+                    <Settings className="size-4" aria-hidden="true" />
+                    Profile Settings
+                  </Link>
+                </Button>
+                <Button className="w-full justify-start" variant="outline" asChild>
+                  <Link href="/sign-out">Sign Out</Link>
+                </Button>
+              </CardContent>
+            </Card>
+
+            <DevRoleSwitcher currentRole={devRole} />
+          </aside>
+
+          <div className="space-y-6">
+            <section className="rounded-lg border border-border bg-card p-5 shadow-sm sm:p-6">
+              <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="max-w-2xl">
+                  <Badge className="mb-4 bg-accent text-accent-foreground hover:bg-accent">
+                    Care workspace
+                  </Badge>
+                  <h1 className="text-3xl font-semibold tracking-normal sm:text-4xl">
+                    Your Teletherapy app is open.
+                  </h1>
+                  <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base">
+                    Start intake, see what is next, manage appointments, and
+                    keep your therapy workflow moving from one place.
+                  </p>
+                </div>
+                <div className="grid gap-3 text-sm sm:grid-cols-3 lg:min-w-[360px]">
+                  {[
+                    ["Intake", "Ready"],
+                    ["Next session", "Not scheduled"],
+                    ["Messages", "0 new"],
+                  ].map(([label, value]) => (
+                    <div
+                      key={label}
+                      className="rounded-md border border-border bg-background p-3"
+                    >
+                      <p className="text-xs text-muted-foreground">{label}</p>
+                      <p className="mt-1 font-semibold">{value}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section className="grid gap-4 md:grid-cols-3">
+              {patientTasks.map((task) => {
+                const Icon = task.icon;
+
+                return (
+                  <Card key={task.label}>
+                    <CardHeader>
+                      <div className="mb-2 flex items-center justify-between">
+                        <div className="flex size-10 items-center justify-center rounded-md bg-muted text-primary">
+                          <Icon className="size-5" aria-hidden="true" />
+                        </div>
+                        <Badge variant="secondary">{task.status}</Badge>
+                      </div>
+                      <CardTitle>{task.label}</CardTitle>
+                      <CardDescription>{task.detail}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <Button variant="outline" className="w-full" asChild>
+                        <Link href={task.href}>
+                          Open
+                          <ArrowRight className="size-4" aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </section>
+
+            <section>
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-semibold tracking-normal">
+                    App areas
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    The product workspace lives here after sign-in.
+                  </p>
+                </div>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                {workspaceCards.map((card) => {
+                  const Icon = card.icon;
+
+                  return (
+                    <Card key={card.title}>
+                      <CardHeader>
+                        <div className="mb-2 flex size-10 items-center justify-center rounded-md bg-muted text-primary">
+                          <Icon className="size-5" aria-hidden="true" />
+                        </div>
+                        <CardTitle>{card.title}</CardTitle>
+                        <CardDescription>{card.description}</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <Button variant="outline" asChild>
+                          <Link href={card.href}>{card.action}</Link>
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="rounded-lg border border-border bg-card p-5 shadow-sm">
+              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <div className="mb-3 flex size-10 items-center justify-center rounded-md bg-muted text-primary">
+                    <ShieldCheck className="size-5" aria-hidden="true" />
+                  </div>
+                  <h2 className="text-2xl font-semibold tracking-normal">
+                    Account security moved to Settings
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    Profile, notification, emergency contact, privacy, and
+                    security settings are still available without taking over
+                    the app home.
+                  </p>
+                </div>
+                <Button asChild variant="outline">
+                  <Link href="/settings?tab=security">Manage Security</Link>
+                </Button>
+              </div>
+            </section>
+          </div>
         </div>
-        <UserProfile routing="path" path="/account" />
       </section>
     </main>
   );
