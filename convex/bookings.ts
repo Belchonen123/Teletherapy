@@ -155,6 +155,41 @@ export const book = mutation({
     const endsAt = startsAt + minutes * 60 * 1000;
     const now = Date.now();
 
+    // Eligibility gate (placeholder): if the patient has a confirmed insured primary plan, booking is blocked unless eligible.
+    const primaryInsurance = await ctx.db
+      .query("patientInsurance")
+      .withIndex("by_patient", (q) => q.eq("patientId", resolved.patientId))
+      .filter((q) => q.eq(q.field("coverageOrder"), "primary"))
+      .unique();
+
+    const requiresEligibility =
+      primaryInsurance?.coverageStatus === "insured" && Boolean(primaryInsurance.confirmedAt);
+
+    let copayCents: number | undefined = undefined;
+    if (requiresEligibility) {
+      if (!args.eligibilityCheckId) {
+        throw new ConvexError("Eligibility check required. Please refresh and try again.");
+      }
+      const check = await ctx.db.get(args.eligibilityCheckId);
+      if (!check || check.patientId !== resolved.patientId) {
+        throw new ConvexError("Eligibility check mismatch. Please refresh and try again.");
+      }
+      if (Date.now() > check.expiresAt) {
+        throw new ConvexError("Eligibility check expired. Please refresh and try again.");
+      }
+      if (check.status !== "eligible") {
+        const reason =
+          check.reasonText ??
+          (check.status === "prior_auth_required"
+            ? "Prior authorization required."
+            : check.status === "secondary_only"
+              ? "Secondary-only coverage."
+              : "Eligibility failed.");
+        throw new ConvexError(reason);
+      }
+      copayCents = check.copayCents ?? undefined;
+    }
+
     const availabilityItems = await ctx.db
       .query("therapistAvailability")
       .withIndex("by_therapist", (q) => q.eq("therapistId", args.therapistId))
@@ -205,7 +240,7 @@ export const book = mutation({
       visitType: args.visitType,
       bookedByClerkUserId: args.actorClerkUserId,
       eligibilityCheckId: args.eligibilityCheckId,
-      copayCents: undefined,
+      copayCents,
       confirmationEmailStatus: "pending",
       confirmationSmsStatus: "pending",
       createdAt: now,
@@ -227,6 +262,12 @@ export const book = mutation({
     await ctx.scheduler.runAfter(0, api.reminders.scheduleForAppointment, { appointmentId });
     // Compute no-show prediction (ops-only).
     await ctx.scheduler.runAfter(0, api.noShowPredictions.computeForAppointment, { appointmentId });
+
+    // Recheck eligibility 24 hours before the visit so day-of issues are caught early.
+    if (requiresEligibility) {
+      const delayMs = Math.max(0, startsAt - now - 24 * 60 * 60 * 1000);
+      await ctx.scheduler.runAfter(delayMs, api.eligibility.recheckForAppointment, { appointmentId });
+    }
 
     return { appointmentId };
   },

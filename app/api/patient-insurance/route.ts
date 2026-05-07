@@ -5,6 +5,7 @@ import { api } from "@/convex/_generated/api";
 import { type Id } from "@/convex/_generated/dataModel";
 import { decryptField, encryptField } from "@/lib/field-encryption";
 import { getConvexServerClient } from "@/lib/convex-server";
+import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
 import {
   defaultInsuranceDraft,
   patientInsuranceSaveSchema,
@@ -48,8 +49,10 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const targetPatientId = await getActivePatientIdFromCookies();
   const records = await getConvexServerClient().query(api.insurance.listMine, {
-    clerkUserId: userId,
+    actorClerkUserId: userId,
+    targetPatientId,
   });
   const cards = records.map((record) =>
     decryptInsurance(record as StoredInsurance),
@@ -90,10 +93,12 @@ export async function PATCH(request: Request) {
   const cards =
     parsed.data.coverageStatus === "insured" ? parsed.data.cards : [];
   const client = getConvexServerClient();
+  const targetPatientId = await getActivePatientIdFromCookies();
 
   if (cards.length === 0) {
     await client.mutation(api.insurance.saveMine, {
       clerkUserId: userId,
+      targetPatientId,
       coverageStatus: parsed.data.coverageStatus,
       coverageOrder: "primary",
       encryptedFields: {},
@@ -104,6 +109,7 @@ export async function PATCH(request: Request) {
   for (const card of cards) {
     await client.mutation(api.insurance.saveMine, {
       clerkUserId: userId,
+      targetPatientId,
       coverageStatus: parsed.data.coverageStatus,
       coverageOrder: card.coverageOrder,
       encryptedFields: encryptedFields(card),

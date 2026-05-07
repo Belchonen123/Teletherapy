@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { decryptField, encryptField } from "@/lib/field-encryption";
+import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
 import {
   buildFallbackClinicalSummary,
   emptyPresentingConcerns,
@@ -138,8 +139,10 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const targetPatientId = await getActivePatientIdFromCookies();
   const record = await getConvexServerClient().query(api.intake.getMine, {
     clerkUserId: userId,
+    targetPatientId,
   });
 
   return NextResponse.json({
@@ -204,6 +207,7 @@ export async function PATCH(request: Request) {
 
   const record = await getConvexServerClient().mutation(api.intake.saveMine, {
     clerkUserId: userId,
+    targetPatientId: await getActivePatientIdFromCookies(),
     encryptedFields: encryptedFieldsFromDraft(intakeData, clinicalSummary),
     symptoms: intakeData.symptoms ?? [],
     priorTherapy: intakeData.priorTherapy,

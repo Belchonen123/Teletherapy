@@ -2,6 +2,7 @@
 
 import posthog from "posthog-js";
 import {
+  ArrowRight,
   Camera,
   CheckCircle2,
   CreditCard,
@@ -11,6 +12,7 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -758,35 +760,57 @@ export function InsuranceCapture() {
               </p>
             )}
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
-              <Button
-                variant="outline"
-                disabled={saveState.loading}
-                onClick={() => saveInsurance(false)}
-              >
-                {saveState.loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : null}
-                Save for later
-              </Button>
-              <Button
-                disabled={saveState.loading}
-                onClick={() => saveInsurance(true)}
-              >
-                {saveState.loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="h-4 w-4" />
-                )}
-                Confirm details
-              </Button>
-            </div>
-
             {confirming ? (
-              <Badge variant="secondary" className="w-fit">
-                Confirmed for future eligibility check
-              </Badge>
-            ) : null}
+              <div className="rounded-lg border border-border bg-muted/40 p-4">
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 text-primary" />
+                  <div>
+                    <p className="text-sm font-medium">
+                      Insurance choice confirmed
+                    </p>
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                      Your billing intake is saved. Continue to consents, or
+                      return to the app home.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                  <Button variant="outline" asChild>
+                    <Link href="/account">Back to app home</Link>
+                  </Button>
+                  <Button asChild>
+                    <Link href="/patient/consents">
+                      Continue to consents
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+                <Button
+                  variant="outline"
+                  disabled={saveState.loading}
+                  onClick={() => saveInsurance(false)}
+                >
+                  {saveState.loading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : null}
+                  Save for later
+                </Button>
+                <Button
+                  disabled={saveState.loading}
+                  onClick={() => saveInsurance(true)}
+                >
+                  {saveState.loading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4" />
+                  )}
+                  Confirm details
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       </section>

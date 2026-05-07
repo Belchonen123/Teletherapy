@@ -7,11 +7,14 @@ import {
   ClipboardCheck,
   FileText,
   HeartPulse,
+  LogIn,
   LockKeyhole,
   ReceiptText,
   ShieldCheck,
   Sparkles,
+  UserRound,
 } from "lucide-react";
+import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -92,9 +95,17 @@ export default function Home() {
               </p>
             </div>
           </div>
-          <Button variant="outline" className="hidden sm:inline-flex" asChild>
-            <a href="#book-demo">Request a Demo</a>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" className="hidden sm:inline-flex" asChild>
+              <a href="#book-demo">Request a Demo</a>
+            </Button>
+            <Button asChild>
+              <Link href="/sign-in">
+                <LogIn className="size-4" aria-hidden="true" />
+                Open App
+              </Link>
+            </Button>
+          </div>
         </header>
 
         <div className="grid flex-1 items-center gap-12 py-14 lg:grid-cols-[1.08fr_0.92fr]">
@@ -117,8 +128,17 @@ export default function Home() {
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </a>
               </Button>
-              <Button variant="outline" size="lg" className="soft-hover">
-                See clinic workflow
+              <Button variant="outline" size="lg" className="soft-hover" asChild>
+                <Link href="/sign-in">
+                  <UserRound className="size-4" aria-hidden="true" />
+                  Open Patient App
+                </Link>
+              </Button>
+              <Button variant="ghost" size="lg" className="soft-hover" asChild>
+                <Link href="/staff/sign-in">
+                  Staff Sign In
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
               </Button>
             </div>
             <div className="mt-8 grid gap-3 text-sm text-muted-foreground sm:grid-cols-2">

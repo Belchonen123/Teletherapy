@@ -91,6 +91,18 @@ export default defineSchema({
       v.literal("no_insurance"),
     ),
     coverageOrder: v.union(v.literal("primary"), v.literal("secondary")),
+    // Dev/test helper: lets us simulate clearinghouse responses without embedding PHI.
+    eligibilityMockScenario: v.optional(
+      v.union(
+        v.literal("auto"),
+        v.literal("covered"),
+        v.literal("denied_member_not_found"),
+        v.literal("denied_plan_terminated"),
+        v.literal("prior_auth_required"),
+        v.literal("secondary_only"),
+        v.literal("error"),
+      ),
+    ),
     encryptedMemberId: v.optional(v.string()),
     encryptedGroupNumber: v.optional(v.string()),
     encryptedPlanName: v.optional(v.string()),
@@ -893,19 +905,44 @@ export default defineSchema({
 
   eligibilityChecks: defineTable({
     patientId: v.id("patients"),
+    // Actor who initiated the check (or "system" for scheduled rechecks).
     clerkUserId: v.string(),
+    appointmentId: v.optional(v.id("appointments")),
+    insuranceRecordId: v.optional(v.id("patientInsurance")),
+    clearinghouse: v.string(), // placeholder: "mock" until real integration
     status: v.union(
-      v.literal("unknown"),
       v.literal("eligible"),
       v.literal("ineligible"),
+      v.literal("prior_auth_required"),
+      v.literal("secondary_only"),
       v.literal("error"),
     ),
+    reasonCode: v.optional(
+      v.union(
+        v.literal("member_id_not_found"),
+        v.literal("plan_terminated"),
+        v.literal("requires_prior_auth"),
+        v.literal("secondary_only"),
+        v.literal("missing_insurance"),
+        v.literal("clearinghouse_error"),
+      ),
+    ),
+    reasonText: v.optional(v.string()),
     copayCents: v.optional(v.number()),
+    coverageEndDateIso: v.optional(v.string()), // YYYY-MM-DD (placeholder)
+    medicaidRedeterminationDateIso: v.optional(v.string()), // YYYY-MM-DD (placeholder)
+    // Cached until this time; default 24h.
+    expiresAt: v.number(),
+    durationMs: v.optional(v.number()),
+    // Stored for audit/dispute resolution. Placeholder mock responses should avoid PHI.
+    responseJson: v.optional(v.string()),
     checkedAt: v.number(),
     createdAt: v.number(),
   })
     .index("by_patient", ["patientId", "checkedAt"])
-    .index("by_clerk_user_id", ["clerkUserId", "checkedAt"]),
+    .index("by_patient_status", ["patientId", "status", "checkedAt"])
+    .index("by_clerk_user_id", ["clerkUserId", "checkedAt"])
+    .index("by_checked_at", ["checkedAt"]),
 
   sessions: defineTable({
     appointmentId: v.id("appointments"),

@@ -58,22 +58,14 @@ const phoneRegex =
   /^(\+1[\s.-]?)?(\([2-9]\d{2}\)|[2-9]\d{2})[\s.-]?[2-9]\d{2}[\s.-]?\d{4}$/;
 const postalCodeRegex = /^\d{5}(-\d{4})?$/;
 
-function isAdult(dateOfBirth: string) {
+function isValidDateOfBirth(dateOfBirth: string) {
   const dob = new Date(`${dateOfBirth}T00:00:00`);
 
   if (Number.isNaN(dob.getTime()) || dob > new Date()) {
     return false;
   }
 
-  const today = new Date();
-  let age = today.getFullYear() - dob.getFullYear();
-  const monthDelta = today.getMonth() - dob.getMonth();
-
-  if (monthDelta < 0 || (monthDelta === 0 && today.getDate() < dob.getDate())) {
-    age -= 1;
-  }
-
-  return age >= 18;
+  return true;
 }
 
 export const patientRegistrationSchema = z.object({
@@ -83,7 +75,7 @@ export const patientRegistrationSchema = z.object({
   dateOfBirth: z
     .string()
     .min(1, "Date of birth is required.")
-    .refine(isAdult, "This flow is for adults 18 and older."),
+    .refine(isValidDateOfBirth, "Enter a valid date of birth."),
   email: z.email("Enter a real email address.").max(160),
   phone: z.string().trim().regex(phoneRegex, "Enter a valid US phone number."),
   addressLine1: z.string().trim().min(1, "Address is required.").max(140),
@@ -96,6 +88,8 @@ export const patientRegistrationSchema = z.object({
     .string()
     .trim()
     .regex(postalCodeRegex, "Enter a valid ZIP code."),
+  isMinor: z.optional(z.boolean()),
+  guardianConsentState: z.optional(z.string().trim().max(120)),
 });
 
 export const patientRegistrationSaveSchema = z.object({

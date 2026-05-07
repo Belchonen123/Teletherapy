@@ -17,16 +17,18 @@ type CancelReason =
 
 const schema = z.object({
   appointmentId: z.string().min(1),
-  reason: z
-    .union([
-      z.literal("feeling_better"),
-      z.literal("scheduling_conflict"),
-      z.literal("too_expensive"),
-      z.literal("not_a_fit"),
-      z.literal("other"),
-      z.literal(""),
-    ])
-    .optional(),
+  reason: z.preprocess(
+    (val) => (val === "" ? undefined : val),
+    z
+      .enum([
+        "feeling_better",
+        "scheduling_conflict",
+        "too_expensive",
+        "not_a_fit",
+        "other",
+      ])
+      .optional(),
+  ),
   note: z.string().optional(),
 });
 
@@ -51,9 +53,7 @@ export async function POST(request: Request) {
     actorClerkUserId: userId,
     targetPatientId: await getActivePatientIdFromCookies(),
     appointmentId: parsed.data.appointmentId as Id<"appointments">,
-    reason: (parsed.data.reason && parsed.data.reason !== ""
-      ? (parsed.data.reason as CancelReason)
-      : undefined),
+    reason: parsed.data.reason as CancelReason | undefined,
     note: parsed.data.note,
   });
 

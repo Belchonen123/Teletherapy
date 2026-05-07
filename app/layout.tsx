@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AppProviders } from "./app-providers";
+import { SiteChatbot } from "@/components/site-chatbot";
+import { PatientContextIndicator } from "@/components/patient-context-indicator";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -51,7 +53,11 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body className="antialiased">
-        <AppProviders>{children}</AppProviders>
+        <AppProviders>
+          <PatientContextIndicator />
+          {children}
+          <SiteChatbot />
+        </AppProviders>
       </body>
     </html>
   );

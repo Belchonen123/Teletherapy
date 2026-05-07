@@ -4,6 +4,7 @@ import { Resend } from "resend";
 
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
+import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
 import {
   getPhq9Interpretation,
   getQuestionNineScore,
@@ -83,6 +84,7 @@ export async function POST(request: Request) {
     parsed.data.responses.length === 9
       ? await getConvexServerClient().mutation(api.screenings.recordPhq9, {
           clerkUserId: userId,
+          targetPatientId: await getActivePatientIdFromCookies(),
           responses: parsed.data.responses,
           totalScore,
           severity: interpretation.severity,
@@ -94,6 +96,7 @@ export async function POST(request: Request) {
           api.screenings.triggerPhq9SafetyAlert,
           {
             clerkUserId: userId,
+            targetPatientId: await getActivePatientIdFromCookies(),
             responses: parsed.data.responses,
             totalScore,
             q9Score,

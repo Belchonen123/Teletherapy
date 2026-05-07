@@ -1,55 +1,52 @@
-import {
-  type MutationCtx,
-  type QueryCtx,
-  mutation,
-  query,
-} from "./_generated/server";
+import { type MutationCtx, type QueryCtx, mutation, query } from "./_generated/server";
+import { type Id } from "./_generated/dataModel";
 import { v } from "convex/values";
+
+import { resolvePatientIdForActor } from "./patientAccess";
 
 const formType = v.union(
   v.literal("hipaa_acknowledgment"),
   v.literal("telehealth_informed_consent"),
   v.literal("release_of_information"),
   v.literal("financial_responsibility"),
+  v.literal("guardian_consent"),
 );
 
-async function findPatient(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
-  return await ctx.db
-    .query("patients")
-    .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
-    .unique();
-}
+type ConsentFormType =
+  | "hipaa_acknowledgment"
+  | "telehealth_informed_consent"
+  | "release_of_information"
+  | "financial_responsibility"
+  | "guardian_consent";
 
-async function ensurePatient(ctx: MutationCtx, clerkUserId: string) {
-  const patient = await findPatient(ctx, clerkUserId);
+async function resolvePatientId(
+  ctx: QueryCtx | MutationCtx,
+  actorClerkUserId: string,
+  targetPatientId?: Id<"patients">,
+) {
+  const resolved = await resolvePatientIdForActor(
+    ctx,
+    actorClerkUserId,
+    targetPatientId,
+    { createIfMissing: true },
+  );
 
-  if (patient) {
-    return patient._id;
+  if (!resolved.patientId) {
+    throw new Error("No patient context found.");
   }
 
-  return await ctx.db.insert("patients", {
-    clerkUserId,
-    displayName: "Encrypted patient intake",
-    status: "intake",
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-  });
+  return resolved;
 }
 
 async function findConsent(
   ctx: QueryCtx | MutationCtx,
-  clerkUserId: string,
-  type:
-    | "hipaa_acknowledgment"
-    | "telehealth_informed_consent"
-    | "release_of_information"
-    | "financial_responsibility",
+  patientId: Id<"patients">,
+  type: ConsentFormType,
 ) {
   return await ctx.db
     .query("patientConsents")
-    .withIndex("by_form_type", (q) =>
-      q.eq("clerkUserId", clerkUserId).eq("formType", type),
-    )
+    .withIndex("by_patient", (q) => q.eq("patientId", patientId))
+    .filter((q) => q.eq(q.field("formType"), type))
     .unique();
 }
 
@@ -71,25 +68,27 @@ async function audit(
 
 export const listMine = query({
   args: {
-    clerkUserId: v.string(),
+    actorClerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
   },
   handler: async (ctx, args) => {
-    const patient = await findPatient(ctx, args.clerkUserId);
-
-    if (!patient) {
-      return [];
-    }
+    const patient = await resolvePatientId(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+    );
 
     return await ctx.db
       .query("patientConsents")
-      .withIndex("by_patient", (q) => q.eq("patientId", patient._id))
+      .withIndex("by_patient", (q) => q.eq("patientId", patient.patientId))
       .collect();
   },
 });
 
 export const recordSigned = mutation({
   args: {
-    clerkUserId: v.string(),
+    actorClerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
     formType,
     formVersion: v.string(),
     title: v.string(),
@@ -107,8 +106,13 @@ export const recordSigned = mutation({
   },
   handler: async (ctx, args) => {
     const now = Date.now();
-    const patientId = await ensurePatient(ctx, args.clerkUserId);
-    const existing = await findConsent(ctx, args.clerkUserId, args.formType);
+    const patient = await resolvePatientId(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+    );
+    const patientId = patient.patientId;
+    const existing = await findConsent(ctx, patientId, args.formType);
     const fileAssetId = await ctx.db.insert("fileAssets", {
       ownerType: "patient",
       ownerId: patientId,
@@ -119,7 +123,7 @@ export const recordSigned = mutation({
       createdAt: now,
     });
     const patch = {
-      clerkUserId: args.clerkUserId,
+      clerkUserId: args.actorClerkUserId,
       patientId,
       formType: args.formType,
       formVersion: args.formVersion,
@@ -145,30 +149,39 @@ export const recordSigned = mutation({
       });
     }
 
-    await audit(ctx, args.clerkUserId, "patient_consent.signed", {
+    await audit(ctx, args.actorClerkUserId, "patient_consent.signed", {
       formType: args.formType,
       formVersion: args.formVersion,
       hasPdf: true,
       emailDeliveryStatus: args.emailDeliveryStatus,
+      targetPatientId: patientId,
+      contextMode: patient.mode,
+      actorClerkUserId: args.actorClerkUserId,
     });
 
-    return await findConsent(ctx, args.clerkUserId, args.formType);
+    return await findConsent(ctx, patientId, args.formType);
   },
 });
 
 export const recordSkipped = mutation({
   args: {
-    clerkUserId: v.string(),
+    actorClerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
     formType,
     formVersion: v.string(),
     title: v.string(),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
-    const patientId = await ensurePatient(ctx, args.clerkUserId);
-    const existing = await findConsent(ctx, args.clerkUserId, args.formType);
+    const patient = await resolvePatientId(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+    );
+    const patientId = patient.patientId;
+    const existing = await findConsent(ctx, patientId, args.formType);
     const patch = {
-      clerkUserId: args.clerkUserId,
+      clerkUserId: args.actorClerkUserId,
       patientId,
       formType: args.formType,
       formVersion: args.formVersion,
@@ -188,12 +201,15 @@ export const recordSkipped = mutation({
       });
     }
 
-    await audit(ctx, args.clerkUserId, "patient_consent.skipped", {
+    await audit(ctx, args.actorClerkUserId, "patient_consent.skipped", {
       formType: args.formType,
       formVersion: args.formVersion,
       chartFlag: "signature_needed",
+      targetPatientId: patientId,
+      contextMode: patient.mode,
+      actorClerkUserId: args.actorClerkUserId,
     });
 
-    return await findConsent(ctx, args.clerkUserId, args.formType);
+    return await findConsent(ctx, patientId, args.formType);
   },
 });

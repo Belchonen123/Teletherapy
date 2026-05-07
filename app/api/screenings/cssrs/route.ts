@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
+import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
 import {
   cssrsSubmitSchema,
   getCssrsOutcome,
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
     api.screenings.recordCssrs,
     {
       clerkUserId: userId,
+      targetPatientId: await getActivePatientIdFromCookies(),
       responses: toScreeningResponses(parsed.data.responses),
       totalScore: outcome.score,
       severity: outcome.riskLevel,

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { api } from "@/convex/_generated/api";
 import { type Id } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
+import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
 
 export async function POST(request: Request) {
   const { userId } = await auth();
@@ -18,10 +19,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Missing storage ID." }, { status: 400 });
   }
 
+  const targetPatientId = await getActivePatientIdFromCookies();
   const url = await getConvexServerClient().query(
     api.insurance.getFileUrlForMine,
     {
-      clerkUserId: userId,
+      actorClerkUserId: userId,
+      targetPatientId,
       storageId: body.storageId as Id<"_storage">,
     },
   );

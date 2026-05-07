@@ -8,6 +8,8 @@ const isProtectedRoute = createRouteMatcher([
   "/account(.*)",
   "/settings(.*)",
   "/patient/register(.*)",
+  "/patient/dependents(.*)",
+  "/patient/claim-minor(.*)",
   "/patient/insurance(.*)",
   "/patient/consents(.*)",
   "/patient/intake(.*)",

@@ -28,6 +28,7 @@ const settingsPatch = v.object({
   licenseState: v.optional(v.string()),
   licenseExpiresAt: v.optional(v.string()),
   npiNumber: v.optional(v.string()),
+  therapistToolsPanelCollapsed: v.optional(v.boolean()),
 });
 
 async function findAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
@@ -57,6 +58,7 @@ function defaultSettings(clerkUserId: string) {
     productUpdates: false,
     quietHoursStartLocal: "21:00",
     quietHoursEndLocal: "08:00",
+    therapistToolsPanelCollapsed: false,
     deletionStatus: "not_requested" as const,
     createdAt: now,
     updatedAt: now,

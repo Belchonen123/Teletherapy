@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowRight,
   CheckCircle2,
   FileSignature,
   Loader2,
@@ -9,6 +10,7 @@ import {
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import SignatureCanvas from "react-signature-canvas";
 
@@ -99,6 +101,7 @@ export function ConsentFormsScreen() {
   const signedCount = consents.filter(
     (consent) => consent.status === "signed",
   ).length;
+  const allFormsSigned = forms.length > 0 && signedCount === forms.length;
 
   useEffect(() => {
     let cancelled = false;
@@ -295,6 +298,17 @@ export function ConsentFormsScreen() {
           </Card>
         </header>
 
+        {allFormsSigned ? (
+          <Alert aria-live="polite">
+            <CheckCircle2 className="h-4 w-4" />
+            <AlertTitle>Consent packet complete</AlertTitle>
+            <AlertDescription>
+              All required consent forms are signed. You can return to the app
+              home while the clinic reviews the intake packet.
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         {state.error || state.success ? (
           <Alert
             variant={state.error ? "destructive" : "default"}
@@ -309,19 +323,24 @@ export function ConsentFormsScreen() {
         <Tabs
           value={activeForm?.type}
           onValueChange={(value) => setActiveType(value as ConsentFormType)}
-          className="grid gap-6 lg:grid-cols-[260px_1fr]"
+          className="gap-6 lg:grid lg:grid-cols-[320px_minmax(0,1fr)]"
         >
-          <TabsList className="grid h-auto grid-cols-1 gap-2 rounded-lg bg-muted/60 p-2">
+          <TabsList className="flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-lg bg-muted/60 p-2 lg:sticky lg:top-6 lg:grid lg:grid-cols-1 lg:overflow-visible">
             {forms.map((form) => {
               const status = formStatus(consents, form);
               return (
                 <TabsTrigger
                   key={form.type}
                   value={form.type}
-                  className="justify-between gap-3 text-left"
+                  className="h-auto min-h-11 min-w-64 shrink-0 justify-between gap-3 whitespace-normal px-3 py-2 text-left leading-snug lg:min-w-0"
                 >
-                  <span>{form.shortTitle}</span>
-                  <Badge variant={status === "signed" ? "default" : "outline"}>
+                  <span className="min-w-0 flex-1 truncate">
+                    {form.shortTitle}
+                  </span>
+                  <Badge
+                    variant={status === "signed" ? "default" : "outline"}
+                    className="shrink-0"
+                  >
                     {statusLabel(status)}
                   </Badge>
                 </TabsTrigger>
@@ -397,26 +416,64 @@ export function ConsentFormsScreen() {
                     </p>
                   </div>
 
-                  <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-                    <Button
-                      variant="outline"
-                      disabled={state.loading || activeStatus === "signed"}
-                      onClick={skipCurrent}
-                    >
-                      Skip and sign later
-                    </Button>
-                    <Button
-                      disabled={state.loading || activeStatus === "signed"}
-                      onClick={signCurrent}
-                    >
-                      {state.loading ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <PenLine className="h-4 w-4" />
-                      )}
-                      Sign and save PDF
-                    </Button>
-                  </div>
+                  {activeStatus === "signed" ? (
+                    <div className="rounded-lg border border-border bg-muted/40 p-4">
+                      <div className="flex items-start gap-3">
+                        <CheckCircle2 className="mt-0.5 h-5 w-5 text-primary" />
+                        <div>
+                          <p className="text-sm font-medium">
+                            This consent is signed
+                          </p>
+                          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                            {allFormsSigned
+                              ? "Your consent packet is complete. Continue back to the app home."
+                              : "Choose the next unsigned consent from the list to keep going."}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                        <Button variant="outline" asChild>
+                          <Link href="/account">Back to app home</Link>
+                        </Button>
+                        {!allFormsSigned ? (
+                          <Button
+                            type="button"
+                            onClick={() => {
+                              const nextForm = forms.find(
+                                (candidate) =>
+                                  formStatus(consents, candidate) !== "signed",
+                              );
+
+                              if (nextForm) {
+                                setActiveType(nextForm.type);
+                              }
+                            }}
+                          >
+                            Next unsigned form
+                            <ArrowRight className="h-4 w-4" />
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+                      <Button
+                        variant="outline"
+                        disabled={state.loading}
+                        onClick={skipCurrent}
+                      >
+                        Skip and sign later
+                      </Button>
+                      <Button disabled={state.loading} onClick={signCurrent}>
+                        {state.loading ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <PenLine className="h-4 w-4" />
+                        )}
+                        Sign and save PDF
+                      </Button>
+                    </div>
+                  )}
 
                   <Alert>
                     <Mail className="h-4 w-4" />

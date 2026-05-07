@@ -9,6 +9,7 @@ import {
   Loader2,
   Save,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 
@@ -392,8 +393,8 @@ export function PatientRegistrationWizard() {
                 <CheckCircle2 className="h-4 w-4" />
                 <AlertTitle>Registration complete</AlertTitle>
                 <AlertDescription>
-                  Your patient registration is saved. The next intake step can
-                  build from this protected profile.
+                  Your patient registration is saved. Continue to insurance or
+                  return to your app home.
                 </AlertDescription>
               </Alert>
             ) : null}
@@ -540,32 +541,46 @@ export function PatientRegistrationWizard() {
                 <ArrowLeft className="h-4 w-4" />
                 Back
               </Button>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Button
-                  variant="outline"
-                  disabled={saving || completed}
-                  onClick={saveForLater}
-                >
-                  {saving ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Save className="h-4 w-4" />
-                  )}
-                  Save and continue later
-                </Button>
-                <Button disabled={saving || completed} onClick={continueNext}>
-                  {saving ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : step === steps.length - 1 ? (
-                    <CheckCircle2 className="h-4 w-4" />
-                  ) : (
-                    <ArrowRight className="h-4 w-4" />
-                  )}
-                  {step === steps.length - 1
-                    ? "Finish registration"
-                    : "Continue"}
-                </Button>
-              </div>
+              {completed ? (
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <Button variant="outline" asChild>
+                    <Link href="/account">Back to app home</Link>
+                  </Button>
+                  <Button asChild>
+                    <Link href="/patient/insurance">
+                      Continue to insurance
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <Button
+                    variant="outline"
+                    disabled={saving}
+                    onClick={saveForLater}
+                  >
+                    {saving ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Save className="h-4 w-4" />
+                    )}
+                    Save and continue later
+                  </Button>
+                  <Button disabled={saving} onClick={continueNext}>
+                    {saving ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : step === steps.length - 1 ? (
+                      <CheckCircle2 className="h-4 w-4" />
+                    ) : (
+                      <ArrowRight className="h-4 w-4" />
+                    )}
+                    {step === steps.length - 1
+                      ? "Finish registration"
+                      : "Continue"}
+                  </Button>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

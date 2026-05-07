@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
+import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
 import {
   gad7SubmitSchema,
   getGad7Interpretation,
@@ -20,7 +21,10 @@ export async function GET() {
 
   const latest = await getConvexServerClient().query(
     api.screenings.latestGad7,
-    { clerkUserId: userId },
+    {
+      clerkUserId: userId,
+      targetPatientId: await getActivePatientIdFromCookies(),
+    },
   );
 
   return NextResponse.json({ latest });
@@ -59,6 +63,7 @@ export async function POST(request: Request) {
     api.screenings.recordGad7,
     {
       clerkUserId: userId,
+      targetPatientId: await getActivePatientIdFromCookies(),
       responses: parsed.data.responses,
       totalScore: score,
       severity: interpretation.severity,

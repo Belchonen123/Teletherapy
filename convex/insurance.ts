@@ -4,7 +4,11 @@ import {
   mutation,
   query,
 } from "./_generated/server";
+import { type Id } from "./_generated/dataModel";
 import { v } from "convex/values";
+
+import { resolvePatientIdForActor } from "./patientAccess";
+import { api } from "./_generated/api";
 
 const coverageStatus = v.union(
   v.literal("insured"),
@@ -22,39 +26,22 @@ const encryptedInsuranceFields = v.object({
   encryptedPayer: v.optional(v.string()),
 });
 
-async function findPatient(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
-  return await ctx.db
-    .query("patients")
-    .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
-    .unique();
-}
-
-async function ensurePatient(ctx: MutationCtx, clerkUserId: string) {
-  const patient = await findPatient(ctx, clerkUserId);
-
-  if (patient) {
-    return patient._id;
-  }
-
-  return await ctx.db.insert("patients", {
-    clerkUserId,
-    displayName: "Encrypted patient intake",
-    status: "intake",
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-  });
+async function getPatientById(
+  ctx: QueryCtx | MutationCtx,
+  patientId: Id<"patients">,
+) {
+  return await ctx.db.get(patientId);
 }
 
 async function findInsurance(
   ctx: QueryCtx | MutationCtx,
-  clerkUserId: string,
+  patientId: Id<"patients">,
   order: "primary" | "secondary",
 ) {
   return await ctx.db
     .query("patientInsurance")
-    .withIndex("by_coverage_order", (q) =>
-      q.eq("clerkUserId", clerkUserId).eq("coverageOrder", order),
-    )
+    .withIndex("by_patient", (q) => q.eq("patientId", patientId))
+    .filter((q) => q.eq(q.field("coverageOrder"), order))
     .unique();
 }
 
@@ -76,18 +63,23 @@ async function audit(
 
 export const listMine = query({
   args: {
-    clerkUserId: v.string(),
+    actorClerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
   },
   handler: async (ctx, args) => {
-    const patient = await findPatient(ctx, args.clerkUserId);
+    const { patientId } = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+    );
 
-    if (!patient) {
+    if (!patientId) {
       return [];
     }
 
     return await ctx.db
       .query("patientInsurance")
-      .withIndex("by_patient", (q) => q.eq("patientId", patient._id))
+      .withIndex("by_patient", (q) => q.eq("patientId", patientId))
       .collect();
   },
 });
@@ -95,8 +87,20 @@ export const listMine = query({
 export const saveMine = mutation({
   args: {
     clerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
     coverageStatus,
     coverageOrder,
+    eligibilityMockScenario: v.optional(
+      v.union(
+        v.literal("auto"),
+        v.literal("covered"),
+        v.literal("denied_member_not_found"),
+        v.literal("denied_plan_terminated"),
+        v.literal("prior_auth_required"),
+        v.literal("secondary_only"),
+        v.literal("error"),
+      ),
+    ),
     encryptedFields: encryptedInsuranceFields,
     frontStorageId: v.optional(v.id("_storage")),
     backStorageId: v.optional(v.id("_storage")),
@@ -105,12 +109,25 @@ export const saveMine = mutation({
   },
   handler: async (ctx, args) => {
     const now = Date.now();
-    const patientId = await ensurePatient(ctx, args.clerkUserId);
-    const existing = await findInsurance(
+    const resolved = await resolvePatientIdForActor(
       ctx,
       args.clerkUserId,
-      args.coverageOrder,
+      args.targetPatientId,
+      { createIfMissing: true },
     );
+
+    if (!resolved.patientId) {
+      throw new Error("No patient context found.");
+    }
+
+    const patient = await getPatientById(ctx, resolved.patientId);
+
+    if (!patient) {
+      throw new Error("Patient profile could not be loaded.");
+    }
+
+    const patientId = resolved.patientId;
+    const existing = await findInsurance(ctx, resolved.patientId, args.coverageOrder);
     const retentionPolicy =
       "Insurance card images and billing metadata are retained while needed for eligibility, claims, audit, legal, and payer requirements, then deleted or de-identified under the retention policy.";
     let frontFileAssetId = existing?.frontFileAssetId;
@@ -144,10 +161,11 @@ export const saveMine = mutation({
     }
 
     const patch = {
-      clerkUserId: args.clerkUserId,
+      clerkUserId: patient.clerkUserId ?? args.clerkUserId,
       patientId,
       coverageStatus: args.coverageStatus,
       coverageOrder: args.coverageOrder,
+      eligibilityMockScenario: args.eligibilityMockScenario ?? existing?.eligibilityMockScenario ?? "auto",
       ...args.encryptedFields,
       frontStorageId: args.frontStorageId ?? existing?.frontStorageId,
       backStorageId: args.backStorageId ?? existing?.backStorageId,
@@ -169,6 +187,8 @@ export const saveMine = mutation({
     }
 
     await audit(ctx, args.clerkUserId, "patient_insurance.saved", {
+      targetPatientId: resolved.patientId,
+      contextMode: resolved.mode,
       coverageStatus: args.coverageStatus,
       coverageOrder: args.coverageOrder,
       hasFrontImage: Boolean(patch.frontStorageId),
@@ -176,26 +196,40 @@ export const saveMine = mutation({
       confirmed: args.confirmed,
     });
 
-    return await findInsurance(ctx, args.clerkUserId, args.coverageOrder);
+    // Insurance changes can impact eligibility immediately. We queue a re-check so staff can see it.
+    if (args.coverageOrder === "primary" && args.coverageStatus === "insured" && args.confirmed) {
+      await ctx.scheduler.runAfter(0, api.eligibility.recheckForPatient, {
+        actorClerkUserId: args.clerkUserId,
+        patientId,
+        trigger: "insurance_update",
+      });
+    }
+
+    return await findInsurance(ctx, patientId, args.coverageOrder);
   },
 });
 
 export const getFileUrlForMine = query({
   args: {
-    clerkUserId: v.string(),
+    actorClerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
     storageId: v.id("_storage"),
   },
   handler: async (ctx, args) => {
-    const patient = await findPatient(ctx, args.clerkUserId);
+    const { patientId } = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+    );
 
-    if (!patient) {
+    if (!patientId) {
       return null;
     }
 
     const files = await ctx.db
       .query("fileAssets")
       .withIndex("by_owner", (q) =>
-        q.eq("ownerType", "patient").eq("ownerId", patient._id),
+        q.eq("ownerType", "patient").eq("ownerId", patientId),
       )
       .collect();
     const allowed = files.some((file) => file.storageId === args.storageId);

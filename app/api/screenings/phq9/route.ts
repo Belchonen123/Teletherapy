@@ -4,6 +4,7 @@ import { Resend } from "resend";
 
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
+import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
 import {
   getPhq9Interpretation,
   getQuestionNineScore,
@@ -57,7 +58,10 @@ export async function GET() {
 
   const latest = await getConvexServerClient().query(
     api.screenings.latestPhq9,
-    { clerkUserId: userId },
+    {
+      clerkUserId: userId,
+      targetPatientId: await getActivePatientIdFromCookies(),
+    },
   );
 
   return NextResponse.json({ latest });
@@ -99,6 +103,7 @@ export async function POST(request: Request) {
     api.screenings.recordPhq9,
     {
       clerkUserId: userId,
+      targetPatientId: await getActivePatientIdFromCookies(),
       responses: parsed.data.responses,
       totalScore: score,
       severity: interpretation.severity,

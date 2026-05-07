@@ -3,6 +3,7 @@ export const consentFormTypes = [
   "telehealth_informed_consent",
   "release_of_information",
   "financial_responsibility",
+  "guardian_consent",
 ] as const;
 
 export type ConsentFormType = (typeof consentFormTypes)[number];
@@ -14,12 +15,40 @@ export type ConsentFormDefinition = {
   shortTitle: string;
   stateSpecific?: boolean;
   body: string[];
+  isGuardianOnly?: boolean;
 };
 
-export function getConsentForms(stateOfResidence = "your state") {
-  const state = stateOfResidence || "your state";
+type ConsentFormContext = {
+  isMinor?: boolean;
+  stateCode?: string;
+  minorCanClaimFromAge?: number;
+};
 
-  return [
+function formatStateToken(state: string) {
+  return state.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
+
+const guardianConsentBody = (
+  state: string,
+  claimAge?: number,
+) => [
+  `I am the legal guardian listed as the responsible adult for this minor patient in ${state}.`,
+  "I confirm that I have legal authority to consent to treatment and communicate with the clinic on the minor patient's behalf.",
+  "I understand that some mental health information may be restricted by the minor's state confidentiality rules and the clinician's documented best-interest decision process.",
+  `For this chart, confidentiality and disclosure expectations are set to keep the patient protected until approximately age ${claimAge ?? 18} and follow state law changes when the minor becomes independent.`,
+  "I authorize billing and scheduling actions needed to support treatment and understand these actions can continue until the patient transitions to their own access.",
+];
+
+export function getConsentForms(
+  stateOfResidence = "your state",
+  context: ConsentFormContext = {},
+) {
+  const state = stateOfResidence || "your state";
+  const stateToken = formatStateToken(state);
+  const claimAge = context.minorCanClaimFromAge;
+  const isMinor = Boolean(context.isMinor);
+
+  const forms: ConsentFormDefinition[] = [
     {
       type: "hipaa_acknowledgment",
       version: "2026-05-hipaa-v1",
@@ -33,7 +62,7 @@ export function getConsentForms(stateOfResidence = "your state") {
     },
     {
       type: "telehealth_informed_consent",
-      version: `2026-05-telehealth-${state.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-v1`,
+      version: `2026-05-telehealth-${stateToken}-v1`,
       title: `Telehealth Informed Consent (${state})`,
       shortTitle: "Telehealth consent",
       stateSpecific: true,
@@ -67,9 +96,25 @@ export function getConsentForms(stateOfResidence = "your state") {
         "If I am uninsured or seeking sliding-scale services, I understand that the clinic may request additional information to determine available options.",
       ],
     },
-  ] satisfies ConsentFormDefinition[];
+  ];
+
+  if (!isMinor) {
+    return forms;
+  }
+
+  return [
+    ...forms,
+    {
+      type: "guardian_consent",
+      version: `2026-05-guardian-${stateToken}-v1`,
+      title: `Guardian Consent and Decision-Making Authorization (${state})`,
+      shortTitle: "Guardian consent",
+      isGuardianOnly: true,
+      body: guardianConsentBody(state, claimAge),
+    },
+  ];
 }
 
-export function findConsentForm(type: ConsentFormType, state?: string) {
-  return getConsentForms(state).find((form) => form.type === type);
+export function findConsentForm(type: ConsentFormType, state?: string, context?: ConsentFormContext) {
+  return getConsentForms(state, context).find((form) => form.type === type);
 }

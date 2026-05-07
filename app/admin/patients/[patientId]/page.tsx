@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { assignGad7ToPatient } from "@/app/actions/screening-assignments";
 import { ScreeningTrendChart } from "@/components/admin/screening-trend-chart";
+import { TranscriptSearch } from "@/components/admin/transcript-search";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +17,7 @@ import { type Id } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { decryptField } from "@/lib/field-encryption";
 import { requireRole } from "@/lib/auth/server";
+import { auth } from "@clerk/nextjs/server";
 
 function formatDate(timestamp: number) {
   return new Intl.DateTimeFormat(undefined, {
@@ -30,6 +32,10 @@ export default async function AdminPatientChartPage({
   params: Promise<{ patientId: string }>;
 }) {
   await requireRole("admin");
+  const { userId } = await auth();
+  if (!userId) {
+    notFound();
+  }
 
   const { patientId } = await params;
   const chart = await getConvexServerClient().query(
@@ -130,6 +136,18 @@ export default async function AdminPatientChartPage({
                 ))}
               </div>
             ) : null}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Transcript search</CardTitle>
+            <CardDescription>
+              Search past transcript segments (PHI). Results include edited text when available.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <TranscriptSearch actorClerkUserId={userId} patientId={patientId as Id<"patients">} />
           </CardContent>
         </Card>
 

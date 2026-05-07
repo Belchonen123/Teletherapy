@@ -1,6 +1,9 @@
 import { v } from "convex/values";
 
+import { type Id } from "./_generated/dataModel";
+
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { resolvePatientIdForActor } from "./patientAccess";
 
 const priorTherapy = v.union(
   v.literal("yes"),
@@ -28,42 +31,13 @@ const encryptedIntakeFields = v.object({
   encryptedClinicalSummary: v.optional(v.string()),
 });
 
-async function findPatientByClerkUserId(
-  ctx: QueryCtx | MutationCtx,
-  clerkUserId: string,
-) {
-  return await ctx.db
-    .query("patients")
-    .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
-    .unique();
-}
-
-async function ensurePatient(ctx: MutationCtx, clerkUserId: string) {
-  const existing = await findPatientByClerkUserId(ctx, clerkUserId);
-
-  if (existing) {
-    return existing;
-  }
-
-  const now = Date.now();
-  const patientId = await ctx.db.insert("patients", {
-    clerkUserId,
-    displayName: "Encrypted patient intake",
-    status: "intake",
-    createdAt: now,
-    updatedAt: now,
-  });
-
-  return await ctx.db.get(patientId);
-}
-
 async function findLatestByClerkUserId(
   ctx: QueryCtx | MutationCtx,
-  clerkUserId: string,
+  patientId: Id<"patients">,
 ) {
   return await ctx.db
     .query("intakeResponses")
-    .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
+    .withIndex("by_patient", (q) => q.eq("patientId", patientId))
     .unique();
 }
 
@@ -85,15 +59,29 @@ async function audit(
 }
 
 export const getMine = query({
-  args: { clerkUserId: v.string() },
+  args: {
+    clerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
+  },
   handler: async (ctx, args) => {
-    return await findLatestByClerkUserId(ctx, args.clerkUserId);
+    const context = await resolvePatientIdForActor(
+      ctx,
+      args.clerkUserId,
+      args.targetPatientId,
+    );
+
+    if (!context.patientId) {
+      return null;
+    }
+
+    return await findLatestByClerkUserId(ctx, context.patientId);
   },
 });
 
 export const saveMine = mutation({
   args: {
     clerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
     encryptedFields: encryptedIntakeFields,
     symptoms: v.array(v.string()),
     priorTherapy: v.optional(priorTherapy),
@@ -114,14 +102,20 @@ export const saveMine = mutation({
     ),
   },
   handler: async (ctx, args) => {
-    const patient = await ensurePatient(ctx, args.clerkUserId);
+    const context = await resolvePatientIdForActor(
+      ctx,
+      args.clerkUserId,
+      args.targetPatientId,
+      { createIfMissing: true },
+    );
 
-    if (!patient) {
+    if (!context.patientId) {
       throw new Error("Unable to create patient record.");
     }
 
+    const patientId = context.patientId;
     const now = Date.now();
-    const existing = await findLatestByClerkUserId(ctx, args.clerkUserId);
+    const existing = await findLatestByClerkUserId(ctx, patientId);
     const patch = {
       ...args.encryptedFields,
       symptoms: args.symptoms,
@@ -146,21 +140,27 @@ export const saveMine = mutation({
     } else {
       intakeResponseId = await ctx.db.insert("intakeResponses", {
         clerkUserId: args.clerkUserId,
-        patientId: patient._id,
+        patientId,
         ...patch,
         createdAt: now,
       });
     }
 
-    await audit(ctx, args.clerkUserId, "intake.presenting_concerns.saved", intakeResponseId, {
-      completed: args.completed,
-      savedForLater: args.savedForLater,
-      intakeStep: args.intakeStep,
-      symptomCount: args.symptoms.length,
-      specialtyInterestCount: args.specialtyInterests.length,
-      durationMs: args.durationMs ?? null,
-      summaryStatus: args.summaryStatus ?? null,
-    });
+    await audit(
+      ctx,
+      args.clerkUserId,
+      "intake.presenting_concerns.saved",
+      intakeResponseId,
+      {
+        completed: args.completed,
+        savedForLater: args.savedForLater,
+        intakeStep: args.intakeStep,
+        symptomCount: args.symptoms.length,
+        specialtyInterestCount: args.specialtyInterests.length,
+        durationMs: args.durationMs ?? null,
+        summaryStatus: args.summaryStatus ?? null,
+      },
+    );
 
     return await ctx.db.get(intakeResponseId);
   },
