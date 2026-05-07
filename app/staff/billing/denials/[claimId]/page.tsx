@@ -12,7 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DenialAppealClient } from "./ui";
 
-export default async function DenialDetailPage(props: { params: Promise<{ claimId: string }> }) {
+export default async function DenialDetailPage(props: {
+  params: Promise<{ claimId: string }>;
+}) {
   const user = await currentUser();
   if (!user) redirect("/staff/sign-in");
   const role = await getCurrentRole();
@@ -21,7 +23,10 @@ export default async function DenialDetailPage(props: { params: Promise<{ claimI
   const { claimId } = await props.params;
   const convex = getConvexServerClient();
 
-  const claim = await convex.query(api.claims.listClaimsForStaff, { actorClerkUserId: user.id, status: "denied" });
+  const claim = await convex.query(api.claims.listClaimsForStaff, {
+    actorClerkUserId: user.id,
+    status: "denied",
+  });
   const selected = claim.find((c) => String(c._id) === claimId) ?? null;
 
   if (!selected) {
@@ -41,9 +46,12 @@ export default async function DenialDetailPage(props: { params: Promise<{ claimI
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <Badge variant="secondary">Denied</Badge>
-            <h1 className="text-2xl font-semibold tracking-tight">Appeal workflow</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Appeal workflow
+            </h1>
             <p className="text-sm text-muted-foreground">
-              AI drafts are always editable. Track outcomes and turnaround time here.
+              AI drafts are always editable. Track outcomes and turnaround time
+              here.
             </p>
           </div>
           <Button asChild variant="outline">
@@ -54,10 +62,14 @@ export default async function DenialDetailPage(props: { params: Promise<{ claimI
         <Card className="p-4">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Badge variant="outline">{selected.clearinghouse}</Badge>
-            <Badge variant="outline">Charges: {selected.chargeIds.length}</Badge>
+            <Badge variant="outline">
+              Charges: {selected.chargeIds.length}
+            </Badge>
           </div>
           {selected.rejectionReason ? (
-            <p className="mt-2 text-sm text-destructive">{selected.rejectionReason}</p>
+            <p className="mt-2 text-sm text-destructive">
+              {selected.rejectionReason}
+            </p>
           ) : null}
         </Card>
 
@@ -69,4 +81,3 @@ export default async function DenialDetailPage(props: { params: Promise<{ claimI
     </main>
   );
 }
-

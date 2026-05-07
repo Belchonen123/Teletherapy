@@ -1,7 +1,12 @@
 import { ConvexError, v } from "convex/values";
 import { DateTime } from "luxon";
 
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
@@ -48,8 +53,14 @@ async function audit(
   });
 }
 
-function isActiveForDate(args: { status: string; startDateIso: string; endDateIso: string; dateIso: string }) {
-  if (args.status !== "approved" && args.status !== "partial_approved") return false;
+function isActiveForDate(args: {
+  status: string;
+  startDateIso: string;
+  endDateIso: string;
+  dateIso: string;
+}) {
+  if (args.status !== "approved" && args.status !== "partial_approved")
+    return false;
   return args.dateIso >= args.startDateIso && args.dateIso <= args.endDateIso;
 }
 
@@ -62,8 +73,13 @@ async function countReservedUnits(args: {
   endDateIso: string;
 }) {
   // Conservative: count scheduled + completed appointments tied to this authorization and within date range.
-  const startUtc = DateTime.fromISO(args.startDateIso, { zone: "utc" }).startOf("day").toMillis();
-  const endUtcExclusive = DateTime.fromISO(args.endDateIso, { zone: "utc" }).plus({ days: 1 }).startOf("day").toMillis();
+  const startUtc = DateTime.fromISO(args.startDateIso, { zone: "utc" })
+    .startOf("day")
+    .toMillis();
+  const endUtcExclusive = DateTime.fromISO(args.endDateIso, { zone: "utc" })
+    .plus({ days: 1 })
+    .startOf("day")
+    .toMillis();
 
   const appts = await args.ctx.db
     .query("appointments")
@@ -71,7 +87,10 @@ async function countReservedUnits(args: {
     .filter((q) => q.gte(q.field("startsAt"), startUtc))
     .filter((q) => q.lt(q.field("startsAt"), endUtcExclusive))
     .filter((q) =>
-      q.or(q.eq(q.field("status"), "scheduled"), q.eq(q.field("status"), "completed")),
+      q.or(
+        q.eq(q.field("status"), "scheduled"),
+        q.eq(q.field("status"), "completed"),
+      ),
     )
     .filter((q) => q.eq(q.field("visitType"), args.serviceType))
     .filter((q) => q.eq(q.field("authorizationId"), args.authorizationId))
@@ -88,7 +107,8 @@ export const listForPatient = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const rows = await ctx.db
       .query("authorizations")
@@ -106,7 +126,14 @@ export const upsert = mutation({
     authorizationId: v.optional(v.id("authorizations")),
     patientId: v.id("patients"),
     payerName: v.string(),
-    serviceTypes: v.array(v.union(v.literal("initial"), v.literal("individual"), v.literal("family"), v.literal("group"))),
+    serviceTypes: v.array(
+      v.union(
+        v.literal("initial"),
+        v.literal("individual"),
+        v.literal("family"),
+        v.literal("group"),
+      ),
+    ),
     status: v.union(
       v.literal("draft"),
       v.literal("requested"),
@@ -128,20 +155,26 @@ export const upsert = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const startDateIso = assertIsoDate(args.startDateIso);
     const endDateIso = assertIsoDate(args.endDateIso);
-    if (endDateIso < startDateIso) throw new ConvexError("End date must be on or after start date.");
+    if (endDateIso < startDateIso)
+      throw new ConvexError("End date must be on or after start date.");
 
     const units = Math.max(0, Math.floor(args.authorizedUnits));
-    const partialUnits = args.partialApprovedUnits !== undefined ? Math.max(0, Math.floor(args.partialApprovedUnits)) : undefined;
+    const partialUnits =
+      args.partialApprovedUnits !== undefined
+        ? Math.max(0, Math.floor(args.partialApprovedUnits))
+        : undefined;
 
     const now = Date.now();
     if (args.authorizationId) {
       const existing = await ctx.db.get(args.authorizationId);
       if (!existing) throw new ConvexError("Authorization not found.");
-      if (existing.patientId !== args.patientId) throw new ConvexError("Authorization patient mismatch.");
+      if (existing.patientId !== args.patientId)
+        throw new ConvexError("Authorization patient mismatch.");
 
       await ctx.db.patch(existing._id, {
         payerName: args.payerName.trim().slice(0, 120),
@@ -151,20 +184,32 @@ export const upsert = mutation({
         startDateIso,
         endDateIso,
         authorizationNumber: args.authorizationNumber?.trim().slice(0, 80),
-        clinicalJustification: args.clinicalJustification?.trim().slice(0, 5000),
+        clinicalJustification: args.clinicalJustification
+          ?.trim()
+          .slice(0, 5000),
         denialReason: args.denialReason?.trim().slice(0, 5000),
         partialApprovedUnits: partialUnits,
         updatedByClerkUserId: args.actorClerkUserId,
         updatedAt: now,
-        requestedAt: args.status === "requested" ? existing.requestedAt ?? now : existing.requestedAt,
-        submittedAt: args.status === "submitted" ? existing.submittedAt ?? now : existing.submittedAt,
+        requestedAt:
+          args.status === "requested"
+            ? (existing.requestedAt ?? now)
+            : existing.requestedAt,
+        submittedAt:
+          args.status === "submitted"
+            ? (existing.submittedAt ?? now)
+            : existing.submittedAt,
         decidedAt:
-          args.status === "approved" || args.status === "partial_approved" || args.status === "denied"
-            ? existing.decidedAt ?? now
+          args.status === "approved" ||
+          args.status === "partial_approved" ||
+          args.status === "denied"
+            ? (existing.decidedAt ?? now)
             : existing.decidedAt,
       });
 
-      await audit(ctx, args.actorClerkUserId, existing._id, "updated", { status: args.status });
+      await audit(ctx, args.actorClerkUserId, existing._id, "updated", {
+        status: args.status,
+      });
       return await ctx.db.get(existing._id);
     }
 
@@ -183,7 +228,11 @@ export const upsert = mutation({
       requestedAt: args.status === "requested" ? now : undefined,
       submittedAt: args.status === "submitted" ? now : undefined,
       decidedAt:
-        args.status === "approved" || args.status === "partial_approved" || args.status === "denied" ? now : undefined,
+        args.status === "approved" ||
+        args.status === "partial_approved" ||
+        args.status === "denied"
+          ? now
+          : undefined,
       parentAuthorizationId: undefined,
       createdByClerkUserId: args.actorClerkUserId,
       updatedByClerkUserId: undefined,
@@ -191,7 +240,9 @@ export const upsert = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, id, "created", { status: args.status });
+    await audit(ctx, args.actorClerkUserId, id, "created", {
+      status: args.status,
+    });
     return await ctx.db.get(id);
   },
 });
@@ -204,7 +255,8 @@ export const startReauth = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const existing = await ctx.db.get(args.authorizationId);
     if (!existing) throw new ConvexError("Authorization not found.");
@@ -232,7 +284,9 @@ export const startReauth = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, newId, "reauth_started", { parentAuthorizationId: existing._id });
+    await audit(ctx, args.actorClerkUserId, newId, "reauth_started", {
+      parentAuthorizationId: existing._id,
+    });
     return { authorizationId: newId };
   },
 });
@@ -241,22 +295,41 @@ export const getCoverageSummaryForPatient = query({
   args: {
     actorClerkUserId: v.string(),
     patientId: v.id("patients"),
-    serviceType: v.optional(v.union(v.literal("initial"), v.literal("individual"), v.literal("family"), v.literal("group"))),
+    serviceType: v.optional(
+      v.union(
+        v.literal("initial"),
+        v.literal("individual"),
+        v.literal("family"),
+        v.literal("group"),
+      ),
+    ),
     dateIso: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return null;
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
-    const dateIso = args.dateIso ? assertIsoDate(args.dateIso) : DateTime.now().toUTC().toISODate()!;
+    const dateIso = args.dateIso
+      ? assertIsoDate(args.dateIso)
+      : DateTime.now().toUTC().toISODate()!;
     const rows = await ctx.db
       .query("authorizations")
       .withIndex("by_patient", (q) => q.eq("patientId", args.patientId))
       .collect();
 
-    const relevant = rows.filter((r) => (!args.serviceType ? true : r.serviceTypes.includes(args.serviceType)));
-    const active = relevant.filter((r) => isActiveForDate({ status: r.status, startDateIso: r.startDateIso, endDateIso: r.endDateIso, dateIso }));
+    const relevant = rows.filter((r) =>
+      !args.serviceType ? true : r.serviceTypes.includes(args.serviceType),
+    );
+    const active = relevant.filter((r) =>
+      isActiveForDate({
+        status: r.status,
+        startDateIso: r.startDateIso,
+        endDateIso: r.endDateIso,
+        dateIso,
+      }),
+    );
 
     if (active.length === 0) {
       return {
@@ -267,28 +340,35 @@ export const getCoverageSummaryForPatient = query({
     }
 
     // Pick the authorization with the latest end date.
-    active.sort((a, b) => (a.endDateIso > b.endDateIso ? -1 : a.endDateIso < b.endDateIso ? 1 : 0));
+    active.sort((a, b) =>
+      a.endDateIso > b.endDateIso ? -1 : a.endDateIso < b.endDateIso ? 1 : 0,
+    );
     const chosen = active[0]!;
 
     const unitsCap =
-      chosen.status === "partial_approved" && typeof chosen.partialApprovedUnits === "number"
+      chosen.status === "partial_approved" &&
+      typeof chosen.partialApprovedUnits === "number"
         ? chosen.partialApprovedUnits
         : chosen.authorizedUnits;
 
-    const reserved =
-      args.serviceType
-        ? await countReservedUnits({
-            ctx,
-            patientId: args.patientId,
-            authorizationId: chosen._id,
-            serviceType: args.serviceType,
-            startDateIso: chosen.startDateIso,
-            endDateIso: chosen.endDateIso,
-          })
-        : 0;
+    const reserved = args.serviceType
+      ? await countReservedUnits({
+          ctx,
+          patientId: args.patientId,
+          authorizationId: chosen._id,
+          serviceType: args.serviceType,
+          startDateIso: chosen.startDateIso,
+          endDateIso: chosen.endDateIso,
+        })
+      : 0;
 
-    const remaining = args.serviceType ? Math.max(0, unitsCap - reserved) : null;
-    const daysToEnd = DateTime.fromISO(chosen.endDateIso, { zone: "utc" }).diff(DateTime.fromISO(dateIso, { zone: "utc" }), "days").days;
+    const remaining = args.serviceType
+      ? Math.max(0, unitsCap - reserved)
+      : null;
+    const daysToEnd = DateTime.fromISO(chosen.endDateIso, { zone: "utc" }).diff(
+      DateTime.fromISO(dateIso, { zone: "utc" }),
+      "days",
+    ).days;
     const expiringSoon = daysToEnd <= 14;
 
     const statusColor =
@@ -326,7 +406,8 @@ export const listExpiringSoonForStaff = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const days = Math.max(1, Math.min(60, Math.floor(args.days ?? 14)));
     const todayIso = DateTime.now().toUTC().toISODate()!;
@@ -334,17 +415,23 @@ export const listExpiringSoonForStaff = query({
 
     const rows = await ctx.db
       .query("authorizations")
-      .withIndex("by_status_end", (q) => q.eq("status", "approved").gte("endDateIso", todayIso))
+      .withIndex("by_status_end", (q) =>
+        q.eq("status", "approved").gte("endDateIso", todayIso),
+      )
       .collect();
 
     const partial = await ctx.db
       .query("authorizations")
-      .withIndex("by_status_end", (q) => q.eq("status", "partial_approved").gte("endDateIso", todayIso))
+      .withIndex("by_status_end", (q) =>
+        q.eq("status", "partial_approved").gte("endDateIso", todayIso),
+      )
       .collect();
 
     const merged = [...rows, ...partial]
       .filter((a) => a.endDateIso <= cutoffIso)
-      .sort((a, b) => (a.endDateIso < b.endDateIso ? -1 : a.endDateIso > b.endDateIso ? 1 : 0))
+      .sort((a, b) =>
+        a.endDateIso < b.endDateIso ? -1 : a.endDateIso > b.endDateIso ? 1 : 0,
+      )
       .slice(0, 200);
 
     return merged.map((a) => ({
@@ -354,7 +441,8 @@ export const listExpiringSoonForStaff = query({
       endDateIso: a.endDateIso,
       startDateIso: a.startDateIso,
       authorizedUnits:
-        a.status === "partial_approved" && typeof a.partialApprovedUnits === "number"
+        a.status === "partial_approved" &&
+        typeof a.partialApprovedUnits === "number"
           ? a.partialApprovedUnits
           : a.authorizedUnits,
       serviceTypes: a.serviceTypes,

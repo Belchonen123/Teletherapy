@@ -21,19 +21,19 @@ const financialDecisionAuthoritySchema = z.union([
 
 const guardianPayload = z.object({
   guardianName: z.string().trim().min(1, "Guardian name is required."),
-  guardianEmail: z.string().email().optional().or(z.literal("")).transform((value) => value || undefined),
+  guardianEmail: z
+    .string()
+    .email()
+    .optional()
+    .or(z.literal(""))
+    .transform((value) => value || undefined),
   guardianPhone: z
     .string()
     .trim()
     .min(1, "Guardian phone is required.")
     .optional()
     .transform((value) => value || undefined),
-  guardianRelationship: z
-    .string()
-    .trim()
-    .max(80)
-    .optional()
-    .or(z.literal("")),
+  guardianRelationship: z.string().trim().max(80).optional().or(z.literal("")),
   guardianRole: guardianRole,
   canMakeMedicalDecisions: z.boolean(),
   canMakeFinancialDecisions: z.boolean(),
@@ -49,9 +49,16 @@ const createPayload = z.object({
   dateOfBirth: z.string().min(1, "Date of birth is required."),
   stateOfResidence: z.string().trim().min(2, "Choose a state."),
   financialDecisionAuthority: financialDecisionAuthoritySchema,
-  clinicianConfidentialityNotes: z.string().trim().max(500).optional().or(z.literal("")),
+  clinicianConfidentialityNotes: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .or(z.literal("")),
   claimsEarlyFromAge: z.number().int().min(12).max(18).optional(),
-  guardians: z.array(guardianPayload).min(1, "At least one guardian is required."),
+  guardians: z
+    .array(guardianPayload)
+    .min(1, "At least one guardian is required."),
 });
 
 export async function GET() {
@@ -78,7 +85,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const parsed = createPayload.safeParse(await request.json().catch(() => ({})));
+  const parsed = createPayload.safeParse(
+    await request.json().catch(() => ({})),
+  );
 
   if (!parsed.success) {
     return NextResponse.json(
@@ -133,10 +142,9 @@ export async function POST(request: Request) {
       encryptedFields: {
         encryptedFirstName: encryptField(parsed.data.firstName),
         encryptedLastName: encryptField(parsed.data.lastName),
-        encryptedPreferredName:
-          parsed.data.preferredName?.trim()
-            ? encryptField(parsed.data.preferredName)
-            : undefined,
+        encryptedPreferredName: parsed.data.preferredName?.trim()
+          ? encryptField(parsed.data.preferredName)
+          : undefined,
         encryptedDateOfBirth: encryptField(parsed.data.dateOfBirth),
       },
       stateOfResidence: parsed.data.stateOfResidence,

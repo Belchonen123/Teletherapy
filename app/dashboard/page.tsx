@@ -140,8 +140,8 @@ export default async function DashboardPage() {
               </div>
               <CardTitle>C-SSRS safety check</CardTitle>
               <CardDescription>
-                A short branching safety screener used when extra support may
-                be needed.
+                A short branching safety screener used when extra support may be
+                needed.
               </CardDescription>
             </CardHeader>
             <CardContent>

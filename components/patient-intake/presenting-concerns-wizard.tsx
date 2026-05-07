@@ -233,7 +233,9 @@ export function PresentingConcernsWizard() {
       setStatus({
         type: "error",
         message:
-          error instanceof Error ? error.message : "We could not save this intake.",
+          error instanceof Error
+            ? error.message
+            : "We could not save this intake.",
       });
     } finally {
       setSaving(false);
@@ -353,7 +355,9 @@ export function PresentingConcernsWizard() {
           </CardHeader>
           <CardContent className="space-y-5">
             {status ? (
-              <Alert variant={status.type === "error" ? "destructive" : "default"}>
+              <Alert
+                variant={status.type === "error" ? "destructive" : "default"}
+              >
                 <AlertTitle>
                   {status.type === "error" ? "Needs attention" : "Saved"}
                 </AlertTitle>
@@ -402,7 +406,8 @@ export function PresentingConcernsWizard() {
                       updateField(
                         "priorTherapy",
                         event.target.value
-                          ? (event.target.value as PresentingConcernsDraft["priorTherapy"])
+                          ? (event.target
+                              .value as PresentingConcernsDraft["priorTherapy"])
                           : undefined,
                       )
                     }
@@ -437,9 +442,7 @@ export function PresentingConcernsWizard() {
                   placeholder="Current medications, prescribers, or anything you want your therapist to know"
                 />
                 <div className="rounded-lg border border-border bg-muted/40 p-4">
-                  <p className="mb-4 text-sm font-medium">
-                    Emergency contact
-                  </p>
+                  <p className="mb-4 text-sm font-medium">Emergency contact</p>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="grid gap-2">
                       <Label htmlFor="emergencyName">Name</Label>
@@ -447,7 +450,10 @@ export function PresentingConcernsWizard() {
                         id="emergencyName"
                         value={draft.emergencyContactName}
                         onChange={(event) =>
-                          updateField("emergencyContactName", event.target.value)
+                          updateField(
+                            "emergencyContactName",
+                            event.target.value,
+                          )
                         }
                         aria-invalid={Boolean(errors.emergencyContactName)}
                       />
@@ -463,7 +469,10 @@ export function PresentingConcernsWizard() {
                         id="emergencyPhone"
                         value={draft.emergencyContactPhone}
                         onChange={(event) =>
-                          updateField("emergencyContactPhone", event.target.value)
+                          updateField(
+                            "emergencyContactPhone",
+                            event.target.value,
+                          )
                         }
                         aria-invalid={Boolean(errors.emergencyContactPhone)}
                       />
@@ -474,7 +483,9 @@ export function PresentingConcernsWizard() {
                       ) : null}
                     </div>
                     <div className="grid gap-2 sm:col-span-2">
-                      <Label htmlFor="emergencyRelationship">Relationship</Label>
+                      <Label htmlFor="emergencyRelationship">
+                        Relationship
+                      </Label>
                       <Input
                         id="emergencyRelationship"
                         value={draft.emergencyContactRelationship}
@@ -484,7 +495,9 @@ export function PresentingConcernsWizard() {
                             event.target.value,
                           )
                         }
-                        aria-invalid={Boolean(errors.emergencyContactRelationship)}
+                        aria-invalid={Boolean(
+                          errors.emergencyContactRelationship,
+                        )}
                       />
                       {errors.emergencyContactRelationship ? (
                         <p className="text-xs text-destructive">
@@ -500,14 +513,17 @@ export function PresentingConcernsWizard() {
             {step === 3 ? (
               <div className="space-y-5">
                 <div className="grid gap-2">
-                  <Label htmlFor="therapistGender">Therapist gender preference</Label>
+                  <Label htmlFor="therapistGender">
+                    Therapist gender preference
+                  </Label>
                   <select
                     id="therapistGender"
                     value={draft.therapistGenderPreference}
                     onChange={(event) =>
                       updateField(
                         "therapistGenderPreference",
-                        event.target.value as PresentingConcernsDraft["therapistGenderPreference"],
+                        event.target
+                          .value as PresentingConcernsDraft["therapistGenderPreference"],
                       )
                     }
                     className="h-10 rounded-md border border-input bg-background px-3 text-sm capitalize"
@@ -532,7 +548,9 @@ export function PresentingConcernsWizard() {
                   />
                 ) : null}
                 <div>
-                  <p className="mb-3 text-sm font-medium">Preferred languages</p>
+                  <p className="mb-3 text-sm font-medium">
+                    Preferred languages
+                  </p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {languageOptions.map((language) => (
                       <label
@@ -554,7 +572,9 @@ export function PresentingConcernsWizard() {
                   </div>
                 </div>
                 <div>
-                  <p className="mb-3 text-sm font-medium">Specialty interests</p>
+                  <p className="mb-3 text-sm font-medium">
+                    Specialty interests
+                  </p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {specialtyInterestOptions.map((specialty) => (
                       <label
@@ -583,7 +603,10 @@ export function PresentingConcernsWizard() {
                 {[
                   ["What brings you here", draft.whatBringsYouHere || "Blank"],
                   ["Symptoms", draft.symptoms.join(", ") || "None selected"],
-                  ["Prior therapy", draft.priorTherapy ? labelize(draft.priorTherapy) : "Blank"],
+                  [
+                    "Prior therapy",
+                    draft.priorTherapy ? labelize(draft.priorTherapy) : "Blank",
+                  ],
                   ["Current medications", draft.currentMedications || "Blank"],
                   [
                     "Emergency contact",
@@ -632,7 +655,10 @@ export function PresentingConcernsWizard() {
                   onClick={saveForLater}
                 >
                   {saving ? (
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    <Loader2
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
                   ) : (
                     <Save className="size-4" aria-hidden="true" />
                   )}
@@ -640,7 +666,10 @@ export function PresentingConcernsWizard() {
                 </Button>
                 <Button disabled={saving} onClick={continueNext}>
                   {saving ? (
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    <Loader2
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
                   ) : step === steps.length - 1 ? (
                     <CheckCircle2 className="size-4" aria-hidden="true" />
                   ) : (

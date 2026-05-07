@@ -1,11 +1,21 @@
 import { ConvexError, v } from "convex/values";
 
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { resolvePatientIdForActor } from "./patientAccess";
 import { api } from "./_generated/api";
 
-type CancelReason = "feeling_better" | "scheduling_conflict" | "too_expensive" | "not_a_fit" | "other";
+type CancelReason =
+  | "feeling_better"
+  | "scheduling_conflict"
+  | "too_expensive"
+  | "not_a_fit"
+  | "other";
 type AppointmentEventType =
   | "cancelled"
   | "rescheduled"
@@ -14,7 +24,12 @@ type AppointmentEventType =
   | "late_cancel"
   | "same_day_reschedule"
   | "policy_override";
-type AppointmentOutcome = "kept" | "cancelled" | "late_cancel" | "no_show" | "rescheduled";
+type AppointmentOutcome =
+  | "kept"
+  | "cancelled"
+  | "late_cancel"
+  | "no_show"
+  | "rescheduled";
 
 async function getPolicy(ctx: QueryCtx | MutationCtx) {
   const existing = await ctx.db
@@ -39,8 +54,16 @@ async function audit(
   ctx: MutationCtx,
   actorId: string,
   eventType: AppointmentEventType,
-  appt: { _id: Id<"appointments">; patientId: Id<"patients">; therapistId: Id<"therapists"> },
-  fields: { reason?: CancelReason; note?: string; metadata?: Record<string, unknown> },
+  appt: {
+    _id: Id<"appointments">;
+    patientId: Id<"patients">;
+    therapistId: Id<"therapists">;
+  },
+  fields: {
+    reason?: CancelReason;
+    note?: string;
+    metadata?: Record<string, unknown>;
+  },
 ) {
   await ctx.db.insert("appointmentEvents", {
     appointmentId: appt._id,
@@ -87,7 +110,9 @@ export const getStatsForTherapistView = query({
     // Staff-only: therapist/supervisor/admin.
     const user = await ctx.db
       .query("appUsers")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.actorClerkUserId),
+      )
       .unique();
     if (!user || user.deletedAt) return null;
     if (user.role === "patient") return null;
@@ -121,8 +146,13 @@ export const cancelByPatient = mutation({
     if (!appt) throw new ConvexError("Appointment not found.");
     if (appt.status !== "scheduled") return;
 
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, args.targetPatientId ?? appt.patientId);
-    if (!resolved.patientId || resolved.patientId !== appt.patientId) throw new ConvexError("Not authorized.");
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId ?? appt.patientId,
+    );
+    if (!resolved.patientId || resolved.patientId !== appt.patientId)
+      throw new ConvexError("Not authorized.");
 
     const policy = await getPolicy(ctx);
     const now = Date.now();
@@ -139,9 +169,14 @@ export const cancelByPatient = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "cancelled", appt, { reason: args.reason, note: args.note });
+    await audit(ctx, args.actorClerkUserId, "cancelled", appt, {
+      reason: args.reason,
+      note: args.note,
+    });
     if (late && !overridden) {
-      await audit(ctx, args.actorClerkUserId, "late_cancel", appt, { reason: args.reason });
+      await audit(ctx, args.actorClerkUserId, "late_cancel", appt, {
+        reason: args.reason,
+      });
       const stats = await getOrCreateStats(ctx, appt.patientId);
       await ctx.db.patch(stats._id, {
         lateCancelCount: stats.lateCancelCount + 1,
@@ -183,10 +218,16 @@ export const rescheduleByPatient = mutation({
   handler: async (ctx, args) => {
     const existing = await ctx.db.get(args.appointmentId);
     if (!existing) throw new ConvexError("Appointment not found.");
-    if (existing.status !== "scheduled") throw new ConvexError("Only scheduled appointments can be rescheduled.");
+    if (existing.status !== "scheduled")
+      throw new ConvexError("Only scheduled appointments can be rescheduled.");
 
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, args.targetPatientId ?? existing.patientId);
-    if (!resolved.patientId || resolved.patientId !== existing.patientId) throw new ConvexError("Not authorized.");
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId ?? existing.patientId,
+    );
+    if (!resolved.patientId || resolved.patientId !== existing.patientId)
+      throw new ConvexError("Not authorized.");
 
     const policy = await getPolicy(ctx);
     const now = Date.now();
@@ -204,11 +245,20 @@ export const rescheduleByPatient = mutation({
     });
 
     await audit(ctx, args.actorClerkUserId, "rescheduled", existing, {
-      metadata: { fromStartUtcMs: existing.startsAt, toStartUtcMs: args.newStartUtcMs },
+      metadata: {
+        fromStartUtcMs: existing.startsAt,
+        toStartUtcMs: args.newStartUtcMs,
+      },
     });
 
     if (sameDay) {
-      await audit(ctx, args.actorClerkUserId, "same_day_reschedule", existing, {});
+      await audit(
+        ctx,
+        args.actorClerkUserId,
+        "same_day_reschedule",
+        existing,
+        {},
+      );
       const stats = await getOrCreateStats(ctx, existing.patientId);
       await ctx.db.patch(stats._id, {
         sameDayRescheduleCount: stats.sameDayRescheduleCount + 1,
@@ -226,20 +276,27 @@ export const rescheduleByPatient = mutation({
     });
 
     // Create new appointment (conflict check).
-    const minutes = Math.max(15, Math.min(180, Math.floor(args.durationMinutes)));
+    const minutes = Math.max(
+      15,
+      Math.min(180, Math.floor(args.durationMinutes)),
+    );
     const startsAt = Math.floor(args.newStartUtcMs);
     const endsAt = startsAt + minutes * 60 * 1000;
 
     const conflicts = await ctx.db
       .query("appointments")
-      .withIndex("by_therapist", (q) => q.eq("therapistId", existing.therapistId))
+      .withIndex("by_therapist", (q) =>
+        q.eq("therapistId", existing.therapistId),
+      )
       .filter((q) => q.lt(q.field("startsAt"), endsAt))
       .filter((q) => q.gt(q.field("endsAt"), startsAt))
       .filter((q) => q.eq(q.field("status"), "scheduled"))
       .collect();
 
     if (conflicts.length > 0) {
-      throw new ConvexError("That time was just booked. Please pick another slot.");
+      throw new ConvexError(
+        "That time was just booked. Please pick another slot.",
+      );
     }
 
     const newId = await ctx.db.insert("appointments", {
@@ -263,8 +320,14 @@ export const rescheduleByPatient = mutation({
     });
 
     // Schedule reminders for the new appointment.
-    await ctx.scheduler.runAfter(0, api.reminders.scheduleForAppointment, { appointmentId: newId });
-    await ctx.scheduler.runAfter(0, api.noShowPredictions.computeForAppointment, { appointmentId: newId });
+    await ctx.scheduler.runAfter(0, api.reminders.scheduleForAppointment, {
+      appointmentId: newId,
+    });
+    await ctx.scheduler.runAfter(
+      0,
+      api.noShowPredictions.computeForAppointment,
+      { appointmentId: newId },
+    );
 
     return { newAppointmentId: newId };
   },
@@ -279,13 +342,16 @@ export const overridePolicyForAppointment = mutation({
   handler: async (ctx, args) => {
     const actor = await ctx.db
       .query("appUsers")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.actorClerkUserId),
+      )
       .unique();
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
     if (actor.role === "patient") throw new ConvexError("Not authorized.");
 
     const policy = await getPolicy(ctx);
-    if (!policy.allowTherapistOverride) throw new ConvexError("Policy overrides are disabled.");
+    if (!policy.allowTherapistOverride)
+      throw new ConvexError("Policy overrides are disabled.");
 
     const appt = await ctx.db.get(args.appointmentId);
     if (!appt) throw new ConvexError("Appointment not found.");
@@ -297,7 +363,9 @@ export const overridePolicyForAppointment = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "policy_override", appt, { note: args.reason });
+    await audit(ctx, args.actorClerkUserId, "policy_override", appt, {
+      note: args.reason,
+    });
   },
 });
 
@@ -310,7 +378,9 @@ export const markNoShow = mutation({
   handler: async (ctx, args) => {
     const actor = await ctx.db
       .query("appUsers")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.actorClerkUserId),
+      )
       .unique();
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
     if (actor.role === "patient") throw new ConvexError("Not authorized.");
@@ -321,7 +391,9 @@ export const markNoShow = mutation({
 
     const now = Date.now();
     await ctx.db.patch(appt._id, { status: "no_show", updatedAt: now });
-    await audit(ctx, args.actorClerkUserId, "no_show_marked", appt, { note: args.note });
+    await audit(ctx, args.actorClerkUserId, "no_show_marked", appt, {
+      note: args.note,
+    });
 
     const stats = await getOrCreateStats(ctx, appt.patientId);
     await ctx.db.patch(stats._id, {
@@ -349,7 +421,9 @@ export const markKept = mutation({
   handler: async (ctx, args) => {
     const actor = await ctx.db
       .query("appUsers")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.actorClerkUserId),
+      )
       .unique();
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
     if (actor.role === "patient") throw new ConvexError("Not authorized.");

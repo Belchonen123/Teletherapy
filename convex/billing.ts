@@ -1,5 +1,10 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 
@@ -14,7 +19,10 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
     .unique();
 }
 
-async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
+async function resolveTherapistIdForActor(
+  ctx: QueryCtx | MutationCtx,
+  clerkUserId: string,
+) {
   const user = await getAppUser(ctx, clerkUserId);
   if (!user || user.deletedAt) return null;
   if (!isStaff(user.role as AppRole)) return null;
@@ -30,7 +38,8 @@ async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUser
       .query("therapists")
       .withIndex("by_email", (q) => q.eq("email", user.email ?? ""))
       .unique();
-    if (byEmail) return { role: user.role as AppRole, therapistId: byEmail._id };
+    if (byEmail)
+      return { role: user.role as AppRole, therapistId: byEmail._id };
   }
   return { role: user.role as AppRole, therapistId: null };
 }
@@ -56,17 +65,37 @@ function suggestBilling(args: {
   else cpt = "90832";
 
   const modifier95 = args.modality === "telehealth";
-  const pos = args.modality === "telehealth" ? (args.patientAtHome === false ? "02" : "10") : null;
+  const pos =
+    args.modality === "telehealth"
+      ? args.patientAtHome === false
+        ? "02"
+        : "10"
+      : null;
 
   const denialRiskFlags: string[] = [];
   if (args.modality === "telehealth") {
-    if (!modifier95) denialRiskFlags.push("Telehealth visit: modifier 95 usually required");
-    if (!pos) denialRiskFlags.push("Telehealth visit: POS usually required (02 or 10)");
+    if (!modifier95)
+      denialRiskFlags.push("Telehealth visit: modifier 95 usually required");
+    if (!pos)
+      denialRiskFlags.push("Telehealth visit: POS usually required (02 or 10)");
   }
-  if (cpt === "90837") denialRiskFlags.push("90837 requires sufficient time; confirm duration threshold was met");
-  if (cpt === "90834") denialRiskFlags.push("90834 duration boundary: ensure >=38 minutes of psychotherapy time");
-  denialRiskFlags.push(args.medicaidState ? `State Medicaid: ${args.medicaidState}` : "State Medicaid rules not configured");
-  if (args.visitType === "individual" && args.participantCount > 2) denialRiskFlags.push("Multiple participants detected; confirm individual vs family/group coding");
+  if (cpt === "90837")
+    denialRiskFlags.push(
+      "90837 requires sufficient time; confirm duration threshold was met",
+    );
+  if (cpt === "90834")
+    denialRiskFlags.push(
+      "90834 duration boundary: ensure >=38 minutes of psychotherapy time",
+    );
+  denialRiskFlags.push(
+    args.medicaidState
+      ? `State Medicaid: ${args.medicaidState}`
+      : "State Medicaid rules not configured",
+  );
+  if (args.visitType === "individual" && args.participantCount > 2)
+    denialRiskFlags.push(
+      "Multiple participants detected; confirm individual vs family/group coding",
+    );
 
   return {
     cpt,
@@ -83,7 +112,8 @@ export const suggestForSession = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new ConvexError("Session not found.");
@@ -91,19 +121,32 @@ export const suggestForSession = query({
     if (!appt) throw new ConvexError("Appointment not found.");
 
     if (actor.role === "therapist") {
-      const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-      if (!resolved?.therapistId || resolved.therapistId !== session.therapistId) throw new ConvexError("Not authorized.");
+      const resolved = await resolveTherapistIdForActor(
+        ctx,
+        args.actorClerkUserId,
+      );
+      if (
+        !resolved?.therapistId ||
+        resolved.therapistId !== session.therapistId
+      )
+        throw new ConvexError("Not authorized.");
     }
 
     const started = session.startedAt ?? appt.startsAt;
     const ended = session.endedAt ?? appt.endsAt;
     const minutes = Math.max(0, Math.round((ended - started) / 60000));
-    const modality = (appt.modality ?? "telehealth") as "telehealth" | "in_person";
+    const modality = (appt.modality ?? "telehealth") as
+      | "telehealth"
+      | "in_person";
 
     // Participant count is not modeled yet; default to patient+therapist.
-    const participantCount = appt.visitType === "group" ? 6 : appt.visitType === "family" ? 3 : 2;
+    const participantCount =
+      appt.visitType === "group" ? 6 : appt.visitType === "family" ? 3 : 2;
 
-    const handoff = await ctx.db.query("sessionHandoffs").withIndex("by_session", (q) => q.eq("sessionId", session._id)).unique();
+    const handoff = await ctx.db
+      .query("sessionHandoffs")
+      .withIndex("by_session", (q) => q.eq("sessionId", session._id))
+      .unique();
     const patientAtHome = modality === "telehealth" ? true : null;
     const medicaidState = null;
     const interactiveComplexity = Boolean(handoff?.billingAddOn90785);
@@ -144,14 +187,18 @@ export const confirmSelection = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new ConvexError("Session not found.");
     const appt = await ctx.db.get(session.appointmentId);
     if (!appt) throw new ConvexError("Appointment not found.");
 
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     const therapistId = resolved?.therapistId;
     if (!therapistId) throw new ConvexError("Not authorized.");
 
@@ -159,13 +206,20 @@ export const confirmSelection = mutation({
 
     // Staff role tagging: therapists vs billing staff not modeled; supervisors/admin treated as billing-capable.
     const selectedByRole =
-      actor.role === "therapist" ? ("therapist" as const) : actor.role === "supervisor" ? ("supervisor" as const) : ("admin" as const);
+      actor.role === "therapist"
+        ? ("therapist" as const)
+        : actor.role === "supervisor"
+          ? ("supervisor" as const)
+          : ("admin" as const);
 
     const started = session.startedAt ?? appt.startsAt;
     const ended = session.endedAt ?? appt.endsAt;
     const minutes = Math.max(0, Math.round((ended - started) / 60000));
-    const modality = (appt.modality ?? "telehealth") as "telehealth" | "in_person";
-    const participantCount = appt.visitType === "group" ? 6 : appt.visitType === "family" ? 3 : 2;
+    const modality = (appt.modality ?? "telehealth") as
+      | "telehealth"
+      | "in_person";
+    const participantCount =
+      appt.visitType === "group" ? 6 : appt.visitType === "family" ? 3 : 2;
 
     await ctx.db.insert("billingCodeSelections", {
       appointmentId: appt._id,
@@ -183,12 +237,17 @@ export const confirmSelection = mutation({
       visitType: appt.visitType,
       minutes,
       participantCount,
-      denialRiskFlags: args.denialRiskFlags.slice(0, 12).map((s) => String(s).slice(0, 120)),
+      denialRiskFlags: args.denialRiskFlags
+        .slice(0, 12)
+        .map((s) => String(s).slice(0, 120)),
       createdAt: now,
     });
 
     // Also persist on handoff for continuity.
-    const handoff = await ctx.db.query("sessionHandoffs").withIndex("by_session", (q) => q.eq("sessionId", session._id)).unique();
+    const handoff = await ctx.db
+      .query("sessionHandoffs")
+      .withIndex("by_session", (q) => q.eq("sessionId", session._id))
+      .unique();
     if (handoff) {
       await ctx.db.patch(handoff._id, {
         billingCptCode: args.cpt.trim().slice(0, 20),
@@ -196,7 +255,9 @@ export const confirmSelection = mutation({
         billingPosCode: args.pos,
         billingAddOn90785: args.addOn90785,
         billingAddOn99354: args.addOn99354,
-        billingDenialRiskFlags: args.denialRiskFlags.slice(0, 12).map((s) => String(s).slice(0, 120)),
+        billingDenialRiskFlags: args.denialRiskFlags
+          .slice(0, 12)
+          .map((s) => String(s).slice(0, 120)),
         billingCaptured: true,
         updatedAt: now,
       });
@@ -207,7 +268,11 @@ export const confirmSelection = mutation({
       action: "billing.codes_confirmed",
       resourceType: "appointment",
       resourceId: String(appt._id),
-      metadata: JSON.stringify({ cpt: args.cpt, modifier95: args.modifier95, pos: args.pos }).slice(0, 5000),
+      metadata: JSON.stringify({
+        cpt: args.cpt,
+        modifier95: args.modifier95,
+        pos: args.pos,
+      }).slice(0, 5000),
       createdAt: now,
     });
   },
@@ -217,18 +282,27 @@ export const recordClaimEvent = mutation({
   args: {
     actorClerkUserId: v.string(),
     appointmentId: v.id("appointments"),
-    eventType: v.union(v.literal("submitted"), v.literal("paid"), v.literal("denied")),
+    eventType: v.union(
+      v.literal("submitted"),
+      v.literal("paid"),
+      v.literal("denied"),
+    ),
     denialReason: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (actor.role !== "admin" && actor.role !== "supervisor") throw new ConvexError("Not authorized.");
+    if (actor.role !== "admin" && actor.role !== "supervisor")
+      throw new ConvexError("Not authorized.");
 
     const appt = await ctx.db.get(args.appointmentId);
     if (!appt) throw new ConvexError("Appointment not found.");
 
-    const last = await ctx.db.query("billingCodeSelections").withIndex("by_appointment", (q) => q.eq("appointmentId", appt._id)).order("desc").take(1);
+    const last = await ctx.db
+      .query("billingCodeSelections")
+      .withIndex("by_appointment", (q) => q.eq("appointmentId", appt._id))
+      .order("desc")
+      .take(1);
     const sel = last[0] ?? null;
 
     await ctx.db.insert("billingClaimEvents", {
@@ -250,9 +324,13 @@ export const denialSummary = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (actor.role !== "admin" && actor.role !== "supervisor") throw new ConvexError("Not authorized.");
+    if (actor.role !== "admin" && actor.role !== "supervisor")
+      throw new ConvexError("Not authorized.");
 
-    const days = Math.min(365, Math.max(1, Math.floor(args.lookbackDays ?? 90)));
+    const days = Math.min(
+      365,
+      Math.max(1, Math.floor(args.lookbackDays ?? 90)),
+    );
     const since = Date.now() - days * 24 * 60 * 60 * 1000;
 
     const rows = await ctx.db

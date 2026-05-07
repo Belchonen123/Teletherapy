@@ -105,7 +105,9 @@ export function Phq9Screening() {
     setStatus(null);
 
     if (currentQuestion.id === "selfHarm" && score > 0) {
-      const interpretation = getPhq9Interpretation(scorePhq9(responsesToArray(nextResponses)));
+      const interpretation = getPhq9Interpretation(
+        scorePhq9(responsesToArray(nextResponses)),
+      );
       setCrisis({
         score: scorePhq9(responsesToArray(nextResponses)),
         label: interpretation.label,
@@ -183,7 +185,9 @@ export function Phq9Screening() {
             <CardContent className="space-y-5">
               <Alert variant="destructive">
                 <AlertTriangle className="size-4" aria-hidden="true" />
-                <AlertTitle>Call or text 988 now if you might hurt yourself.</AlertTitle>
+                <AlertTitle>
+                  Call or text 988 now if you might hurt yourself.
+                </AlertTitle>
                 <AlertDescription>
                   The 988 Suicide and Crisis Lifeline is available 24/7 in the
                   United States. If there is immediate danger, call 911 or go to
@@ -202,8 +206,8 @@ export function Phq9Screening() {
 
               <div className="rounded-lg border border-border bg-muted/50 p-4 text-sm leading-6 text-muted-foreground">
                 <p>
-                  Your responses suggest {crisis.label}. The item about
-                  thoughts of death or self-harm was answered above zero
+                  Your responses suggest {crisis.label}. The item about thoughts
+                  of death or self-harm was answered above zero
                   {q9Score === 3 ? " nearly every day" : ""}, so this has been
                   moved to the top of the clinical queue.
                 </p>
@@ -320,7 +324,8 @@ export function Phq9Screening() {
               />
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              Current responses suggest {getPhq9Interpretation(currentScore).label}.
+              Current responses suggest{" "}
+              {getPhq9Interpretation(currentScore).label}.
             </p>
           </div>
         </div>
@@ -343,7 +348,11 @@ export function Phq9Screening() {
               </Alert>
             ) : null}
 
-            <div className="grid gap-3" role="radiogroup" aria-label={currentQuestion.prompt}>
+            <div
+              className="grid gap-3"
+              role="radiogroup"
+              aria-label={currentQuestion.prompt}
+            >
               {phq9AnswerChoices.map((choice) => (
                 <Button
                   key={choice.value}

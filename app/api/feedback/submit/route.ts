@@ -20,11 +20,13 @@ export async function POST(request: Request) {
   }
 
   try {
-    await getConvexServerClient().mutation(api.feedback.submitByToken, parsed.data);
+    await getConvexServerClient().mutation(
+      api.feedback.submitByToken,
+      parsed.data,
+    );
     return Response.json({ ok: true });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "submit_failed";
     return Response.json({ ok: false, error: msg }, { status: 400 });
   }
 }
-

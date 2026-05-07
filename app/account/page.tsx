@@ -43,7 +43,7 @@ const patientTasks = [
     label: "Join next session",
     detail: "Your video room will open when an appointment is scheduled.",
     status: "Waiting",
-    href: "/account",
+    href: "/patient/appointments",
     icon: Video,
   },
   {
@@ -84,7 +84,7 @@ const workspaceCards = [
     title: "Appointments",
     description:
       "Upcoming sessions, booking, reminders, and video visit readiness.",
-    href: "/account",
+    href: "/patient/appointments",
     icon: CalendarCheck,
     action: "View schedule",
   },
@@ -92,7 +92,7 @@ const workspaceCards = [
     title: "Secure messages",
     description:
       "Clinic messages, follow-ups, appointment updates, and care-team notes.",
-    href: "/account",
+    href: "/patient/messages",
     icon: MessageSquareText,
     action: "Open inbox",
   },
@@ -100,7 +100,7 @@ const workspaceCards = [
     title: "Billing readiness",
     description:
       "Insurance status, eligibility checks, copays, and claim preparation.",
-    href: "/account",
+    href: "/patient/billing",
     icon: ReceiptText,
     action: "Review billing",
   },
@@ -181,19 +181,31 @@ export default async function AccountPage() {
                     Patient Intake
                   </Link>
                 </Button>
-                <Button className="w-full justify-start" variant="outline" asChild>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
                   <Link href="/patient/dependents">
                     <Users className="size-4" aria-hidden="true" />
                     Manage dependents
                   </Link>
                 </Button>
-                <Button className="w-full justify-start" variant="outline" asChild>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
                   <Link href="/settings">
                     <Settings className="size-4" aria-hidden="true" />
                     Profile Settings
                   </Link>
                 </Button>
-                <Button className="w-full justify-start" variant="outline" asChild>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
                   <Link href="/sign-out">Sign Out</Link>
                 </Button>
               </CardContent>

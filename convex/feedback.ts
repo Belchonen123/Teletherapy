@@ -1,5 +1,11 @@
 import { ConvexError, v } from "convex/values";
-import { action, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  action,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { api } from "./_generated/api";
 
@@ -8,12 +14,16 @@ type StaffRole = "therapist" | "supervisor" | "admin";
 function toBasicAuth(user: string, pass: string) {
   const raw = `${user}:${pass}`;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const maybeBuffer = (globalThis as any).Buffer as undefined | { from: (s: string) => { toString: (e: string) => string } };
+  const maybeBuffer = (globalThis as any).Buffer as
+    | undefined
+    | { from: (s: string) => { toString: (e: string) => string } };
   if (maybeBuffer?.from) {
     return maybeBuffer.from(raw).toString("base64");
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const btoaFn = (globalThis as any).btoa as undefined | ((s: string) => string);
+  const btoaFn = (globalThis as any).btoa as
+    | undefined
+    | ((s: string) => string);
   if (btoaFn) return btoaFn(raw);
   throw new Error("Base64 encoding not available.");
 }
@@ -25,11 +35,15 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
     .unique();
 }
 
-async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
+async function resolveTherapistIdForActor(
+  ctx: QueryCtx | MutationCtx,
+  clerkUserId: string,
+) {
   const appUser = await getAppUser(ctx, clerkUserId);
   if (!appUser || appUser.deletedAt) return null;
   const role = appUser.role as StaffRole | string;
-  if (role !== "therapist" && role !== "supervisor" && role !== "admin") return null;
+  if (role !== "therapist" && role !== "supervisor" && role !== "admin")
+    return null;
 
   const byClerk = await ctx.db
     .query("therapists")
@@ -47,21 +61,28 @@ async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUser
 }
 
 function feedbackLink(token: string) {
-  const base = process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const base =
+    process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
   return base ? `${base}/feedback/${token}` : "";
 }
 
 export const sendSessionFeedbackRequest = action({
   args: { sessionId: v.id("sessions") },
   handler: async (ctx, args) => {
-    const session = await ctx.runQuery(api.video.getSessionInternal, { sessionId: args.sessionId });
+    const session = await ctx.runQuery(api.video.getSessionInternal, {
+      sessionId: args.sessionId,
+    });
     if (!session) return;
 
-    const sessionRow = await ctx.runQuery(api.feedback.getRequestContext, { sessionId: args.sessionId });
+    const sessionRow = await ctx.runQuery(api.feedback.getRequestContext, {
+      sessionId: args.sessionId,
+    });
     if (!sessionRow) return;
     if (!sessionRow.patient.clerkUserId) return;
 
-    const existing = await ctx.runQuery(api.feedback.getRequestBySession, { sessionId: args.sessionId });
+    const existing = await ctx.runQuery(api.feedback.getRequestBySession, {
+      sessionId: args.sessionId,
+    });
     const token = existing?.token ?? crypto.randomUUID();
 
     const link = feedbackLink(token);
@@ -93,7 +114,9 @@ export const sendSessionFeedbackRequest = action({
         const { Resend } = await import("resend");
         const resend = new Resend(process.env.RESEND_API_KEY);
         await resend.emails.send({
-          from: process.env.DEMO_REQUEST_FROM_EMAIL ?? "Teletherapy <onboarding@resend.dev>",
+          from:
+            process.env.DEMO_REQUEST_FROM_EMAIL ??
+            "Teletherapy <onboarding@resend.dev>",
           to: sessionRow.patient.email,
           subject: "How was your session?",
           text: message,
@@ -117,14 +140,22 @@ export const sendSessionFeedbackRequest = action({
           const params = new URLSearchParams();
           params.set("To", sessionRow.patient.phone);
           params.set("Body", message);
-          if (messagingServiceSid) params.set("MessagingServiceSid", messagingServiceSid);
+          if (messagingServiceSid)
+            params.set("MessagingServiceSid", messagingServiceSid);
           else if (from) params.set("From", from);
-          const resp = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-            method: "POST",
-            headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded" },
-            body: params.toString(),
-          });
-          if (!resp.ok) throw new Error(`Twilio SMS failed with ${resp.status}`);
+          const resp = await fetch(
+            `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Basic ${basic}`,
+                "Content-Type": "application/x-www-form-urlencoded",
+              },
+              body: params.toString(),
+            },
+          );
+          if (!resp.ok)
+            throw new Error(`Twilio SMS failed with ${resp.status}`);
           smsStatus = "sent";
         } catch (err) {
           smsStatus = "failed";
@@ -143,7 +174,11 @@ export const sendSessionFeedbackRequest = action({
     await ctx.runMutation(api.feedback.auditRequest, {
       sessionId: args.sessionId,
       action: "feedback.request_sent",
-      metadata: JSON.stringify({ requestId: String(requestId), emailStatus, smsStatus }),
+      metadata: JSON.stringify({
+        requestId: String(requestId),
+        emailStatus,
+        smsStatus,
+      }),
     });
   },
 });
@@ -162,14 +197,18 @@ export const getRequestContext = query({
     const settings = patient.clerkUserId
       ? await ctx.db
           .query("userSettings")
-          .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", patient.clerkUserId ?? ""))
+          .withIndex("by_clerk_user_id", (q) =>
+            q.eq("clerkUserId", patient.clerkUserId ?? ""),
+          )
           .unique()
       : null;
 
     const appUser = patient.clerkUserId
       ? await ctx.db
           .query("appUsers")
-          .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", patient.clerkUserId ?? ""))
+          .withIndex("by_clerk_user_id", (q) =>
+            q.eq("clerkUserId", patient.clerkUserId ?? ""),
+          )
           .unique()
       : null;
 
@@ -199,7 +238,13 @@ export const getRequestBySession = query({
 });
 
 export const createRequest = mutation({
-  args: { sessionId: v.id("sessions"), appointmentId: v.id("appointments"), patientId: v.id("patients"), therapistId: v.id("therapists"), token: v.string() },
+  args: {
+    sessionId: v.id("sessions"),
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    token: v.string(),
+  },
   handler: async (ctx, args) => {
     const now = Date.now();
     const id = await ctx.db.insert("sessionFeedbackRequests", {
@@ -214,8 +259,16 @@ export const createRequest = mutation({
 export const markRequestSent = mutation({
   args: {
     requestId: v.id("sessionFeedbackRequests"),
-    emailStatus: v.union(v.literal("sent"), v.literal("skipped"), v.literal("failed")),
-    smsStatus: v.union(v.literal("sent"), v.literal("skipped"), v.literal("failed")),
+    emailStatus: v.union(
+      v.literal("sent"),
+      v.literal("skipped"),
+      v.literal("failed"),
+    ),
+    smsStatus: v.union(
+      v.literal("sent"),
+      v.literal("skipped"),
+      v.literal("failed"),
+    ),
     error: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -233,7 +286,11 @@ export const markRequestSent = mutation({
 });
 
 export const auditRequest = mutation({
-  args: { sessionId: v.id("sessions"), action: v.string(), metadata: v.optional(v.string()) },
+  args: {
+    sessionId: v.id("sessions"),
+    action: v.string(),
+    metadata: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     await ctx.db.insert("auditEvents", {
       actorId: "system",
@@ -247,7 +304,12 @@ export const auditRequest = mutation({
 });
 
 export const submitByToken = mutation({
-  args: { token: v.string(), rating: v.number(), feltHeard: v.boolean(), freeText: v.optional(v.string()) },
+  args: {
+    token: v.string(),
+    rating: v.number(),
+    feltHeard: v.boolean(),
+    freeText: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     const req = await ctx.db
       .query("sessionFeedbackRequests")
@@ -280,13 +342,18 @@ export const submitByToken = mutation({
       action: "feedback.submitted",
       resourceType: "session",
       resourceId: String(req.sessionId),
-      metadata: JSON.stringify({ rating, feltHeard: args.feltHeard }).slice(0, 5000),
+      metadata: JSON.stringify({ rating, feltHeard: args.feltHeard }).slice(
+        0,
+        5000,
+      ),
       createdAt: now,
     });
 
     // Low score alert for supervisors/admins.
     if (rating <= 2 || !args.feltHeard) {
-      await ctx.scheduler.runAfter(0, api.feedback.notifyLowScore, { responseId: id });
+      await ctx.scheduler.runAfter(0, api.feedback.notifyLowScore, {
+        responseId: id,
+      });
     }
 
     return { ok: true };
@@ -296,7 +363,9 @@ export const submitByToken = mutation({
 export const notifyLowScore = action({
   args: { responseId: v.id("sessionFeedbackResponses") },
   handler: async (ctx, args) => {
-    const resp = await ctx.runQuery(api.feedback.getResponseForAlert, { responseId: args.responseId });
+    const resp = await ctx.runQuery(api.feedback.getResponseForAlert, {
+      responseId: args.responseId,
+    });
     if (!resp) return;
 
     const emails = await ctx.runQuery(api.feedback.supervisorEmails, {});
@@ -305,7 +374,9 @@ export const notifyLowScore = action({
     const { Resend } = await import("resend");
     const resend = new Resend(process.env.RESEND_API_KEY);
     await resend.emails.send({
-      from: process.env.CLINICAL_ALERT_FROM_EMAIL ?? "Teletherapy <onboarding@resend.dev>",
+      from:
+        process.env.CLINICAL_ALERT_FROM_EMAIL ??
+        "Teletherapy <onboarding@resend.dev>",
       to: emails,
       subject: "Low patient feedback score",
       text: `A patient submitted low feedback (rating ${resp.rating}, felt heard: ${resp.feltHeard ? "yes" : "no"}). Session: ${String(resp.sessionId)}. Follow up per policy.`,
@@ -324,7 +395,9 @@ export const supervisorEmails = query({
       .query("appUsers")
       .withIndex("by_role", (q) => q.eq("role", "supervisor"))
       .collect();
-    const emails = [...admins, ...supervisors].map((u) => u.email).filter((e): e is string => Boolean(e));
+    const emails = [...admins, ...supervisors]
+      .map((u) => u.email)
+      .filter((e): e is string => Boolean(e));
     return Array.from(new Set(emails)).slice(0, 25);
   },
 });
@@ -334,25 +407,41 @@ export const getResponseForAlert = query({
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.responseId);
     if (!row) return null;
-    return { sessionId: row.sessionId, rating: row.rating, feltHeard: row.feltHeard };
+    return {
+      sessionId: row.sessionId,
+      rating: row.rating,
+      feltHeard: row.feltHeard,
+    };
   },
 });
 
 export const therapistAggregate = query({
-  args: { actorClerkUserId: v.string(), therapistId: v.id("therapists"), lookbackDays: v.optional(v.number()) },
+  args: {
+    actorClerkUserId: v.string(),
+    therapistId: v.id("therapists"),
+    lookbackDays: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
     const role = actor.role as string;
-    const staff = role === "therapist" || role === "supervisor" || role === "admin";
+    const staff =
+      role === "therapist" || role === "supervisor" || role === "admin";
     if (!staff) throw new ConvexError("Not authorized.");
 
     if (role === "therapist") {
-      const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-      if (!resolved?.therapistId || resolved.therapistId !== args.therapistId) throw new ConvexError("Not authorized.");
+      const resolved = await resolveTherapistIdForActor(
+        ctx,
+        args.actorClerkUserId,
+      );
+      if (!resolved?.therapistId || resolved.therapistId !== args.therapistId)
+        throw new ConvexError("Not authorized.");
     }
 
-    const days = Math.min(365, Math.max(1, Math.floor(args.lookbackDays ?? 30)));
+    const days = Math.min(
+      365,
+      Math.max(1, Math.floor(args.lookbackDays ?? 30)),
+    );
     const since = Date.now() - days * 24 * 60 * 60 * 1000;
 
     const requests = await ctx.db
@@ -370,8 +459,12 @@ export const therapistAggregate = query({
     const responded = responses.length;
     const sent = requests.length;
     const responseRate = sent ? responded / sent : 0;
-    const avg = responded ? responses.reduce((s, r) => s + r.rating, 0) / responded : null;
-    const heardRate = responded ? responses.filter((r) => r.feltHeard).length / responded : null;
+    const avg = responded
+      ? responses.reduce((s, r) => s + r.rating, 0) / responded
+      : null;
+    const heardRate = responded
+      ? responses.filter((r) => r.feltHeard).length / responded
+      : null;
 
     // Trend by day (last 14)
     const buckets: Record<string, { count: number; sum: number }> = {};
@@ -386,28 +479,50 @@ export const therapistAggregate = query({
       .sort((a, b) => (a.day < b.day ? -1 : 1))
       .slice(-14);
 
-    return { lookbackDays: days, sent, responded, responseRate, avgRating: avg, heardRate, trend };
+    return {
+      lookbackDays: days,
+      sent,
+      responded,
+      responseRate,
+      avgRating: avg,
+      heardRate,
+      trend,
+    };
   },
 });
 
 export const summarizeFeedbackForTherapist = action({
-  args: { actorClerkUserId: v.string(), therapistId: v.id("therapists"), lookbackDays: v.optional(v.number()) },
+  args: {
+    actorClerkUserId: v.string(),
+    therapistId: v.id("therapists"),
+    lookbackDays: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
-    const role = await ctx.runQuery(api.feedback.roleForClerkId, { clerkUserId: args.actorClerkUserId });
-    if (role !== "admin" && role !== "supervisor") throw new ConvexError("Not authorized.");
+    const role = await ctx.runQuery(api.feedback.roleForClerkId, {
+      clerkUserId: args.actorClerkUserId,
+    });
+    if (role !== "admin" && role !== "supervisor")
+      throw new ConvexError("Not authorized.");
 
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) throw new ConvexError("Missing ANTHROPIC_API_KEY.");
 
-    const days = Math.min(365, Math.max(1, Math.floor(args.lookbackDays ?? 30)));
+    const days = Math.min(
+      365,
+      Math.max(1, Math.floor(args.lookbackDays ?? 30)),
+    );
     const since = Date.now() - days * 24 * 60 * 60 * 1000;
 
-    const responses = await ctx.runQuery(api.feedback.rawTextForTherapist, { therapistId: args.therapistId, since });
+    const responses = await ctx.runQuery(api.feedback.rawTextForTherapist, {
+      therapistId: args.therapistId,
+      since,
+    });
     const texts = responses
       .map((r: { freeText?: string | undefined }) => r.freeText)
       .filter((t: string | undefined): t is string => Boolean(t))
       .slice(0, 60);
-    if (texts.length === 0) return { ok: true, summary: "No free-text feedback in this period." };
+    if (texts.length === 0)
+      return { ok: true, summary: "No free-text feedback in this period." };
 
     const prompt = `You are helping a therapist improve. Summarize recurring themes and actionable patterns in anonymized, non-identifying language.\n\nFeedback:\n- ${texts.join("\n- ")}\n\nReturn:\n1) 3-6 bullet themes\n2) 3 specific action suggestions\n3) Anything to celebrate (1-2 bullets)\n`;
 
@@ -424,13 +539,18 @@ export const summarizeFeedbackForTherapist = action({
         messages: [{ role: "user", content: prompt }],
       }),
     });
-    const json = (await resp.json().catch(() => null)) as
-      | { content?: Array<{ text?: unknown }> }
-      | null;
+    const json = (await resp.json().catch(() => null)) as {
+      content?: Array<{ text?: unknown }>;
+    } | null;
     const summaryText = json?.content?.[0]?.text;
-    if (!resp.ok || typeof summaryText !== "string") throw new ConvexError("Summarization failed.");
+    if (!resp.ok || typeof summaryText !== "string")
+      throw new ConvexError("Summarization failed.");
 
-    await ctx.runMutation(api.feedback.storeTherapistSummary, { therapistId: args.therapistId, lookbackDays: days, summary: summaryText });
+    await ctx.runMutation(api.feedback.storeTherapistSummary, {
+      therapistId: args.therapistId,
+      lookbackDays: days,
+      summary: summaryText,
+    });
     return { ok: true, summary: summaryText };
   },
 });
@@ -440,7 +560,9 @@ export const roleForClerkId = query({
   handler: async (ctx, args) => {
     const user = await ctx.db
       .query("appUsers")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.clerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.clerkUserId),
+      )
       .unique();
     return (user?.role ?? "patient") as string;
   },
@@ -458,7 +580,11 @@ export const rawTextForTherapist = query({
 });
 
 export const storeTherapistSummary = mutation({
-  args: { therapistId: v.id("therapists"), lookbackDays: v.number(), summary: v.string() },
+  args: {
+    therapistId: v.id("therapists"),
+    lookbackDays: v.number(),
+    summary: v.string(),
+  },
   handler: async (ctx, args) => {
     await ctx.db.insert("therapistFeedbackSummaries", {
       therapistId: args.therapistId,

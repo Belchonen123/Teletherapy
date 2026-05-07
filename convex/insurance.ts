@@ -127,7 +127,11 @@ export const saveMine = mutation({
     }
 
     const patientId = resolved.patientId;
-    const existing = await findInsurance(ctx, resolved.patientId, args.coverageOrder);
+    const existing = await findInsurance(
+      ctx,
+      resolved.patientId,
+      args.coverageOrder,
+    );
     const retentionPolicy =
       "Insurance card images and billing metadata are retained while needed for eligibility, claims, audit, legal, and payer requirements, then deleted or de-identified under the retention policy.";
     let frontFileAssetId = existing?.frontFileAssetId;
@@ -165,7 +169,10 @@ export const saveMine = mutation({
       patientId,
       coverageStatus: args.coverageStatus,
       coverageOrder: args.coverageOrder,
-      eligibilityMockScenario: args.eligibilityMockScenario ?? existing?.eligibilityMockScenario ?? "auto",
+      eligibilityMockScenario:
+        args.eligibilityMockScenario ??
+        existing?.eligibilityMockScenario ??
+        "auto",
       ...args.encryptedFields,
       frontStorageId: args.frontStorageId ?? existing?.frontStorageId,
       backStorageId: args.backStorageId ?? existing?.backStorageId,
@@ -197,7 +204,11 @@ export const saveMine = mutation({
     });
 
     // Insurance changes can impact eligibility immediately. We queue a re-check so staff can see it.
-    if (args.coverageOrder === "primary" && args.coverageStatus === "insured" && args.confirmed) {
+    if (
+      args.coverageOrder === "primary" &&
+      args.coverageStatus === "insured" &&
+      args.confirmed
+    ) {
       await ctx.scheduler.runAfter(0, api.eligibility.recheckForPatient, {
         actorClerkUserId: args.clerkUserId,
         patientId,

@@ -1,5 +1,10 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { api } from "./_generated/api";
 
@@ -89,13 +94,21 @@ function build837PPlaceholder(args: {
   const time = nowHHMM();
 
   const segments: string[] = [];
-  segments.push(`ISA${el}00${el}${"".padEnd(10, " ")}${el}00${el}${"".padEnd(10, " ")}${el}ZZ${el}${"TELETHERAPY".padEnd(15, " ")}${el}ZZ${el}${"CLEARINGHOUSE".padEnd(15, " ")}${el}${date}${el}${time}${el}^${el}00501${el}${cn}${el}0${el}T${el}:${seg}`);
-  segments.push(`GS${el}HC${el}TELETHERAPY${el}CLEARINGHOUSE${el}20${date}${el}${time}${el}${gsCn}${el}X${el}005010X222A1${seg}`);
+  segments.push(
+    `ISA${el}00${el}${"".padEnd(10, " ")}${el}00${el}${"".padEnd(10, " ")}${el}ZZ${el}${"TELETHERAPY".padEnd(15, " ")}${el}ZZ${el}${"CLEARINGHOUSE".padEnd(15, " ")}${el}${date}${el}${time}${el}^${el}00501${el}${cn}${el}0${el}T${el}:${seg}`,
+  );
+  segments.push(
+    `GS${el}HC${el}TELETHERAPY${el}CLEARINGHOUSE${el}20${date}${el}${time}${el}${gsCn}${el}X${el}005010X222A1${seg}`,
+  );
   segments.push(`ST${el}837${el}${stCn}${el}005010X222A1${seg}`);
-  segments.push(`BHT${el}0019${el}00${el}${cn}${el}20${date}${el}${time}${el}CH${seg}`);
+  segments.push(
+    `BHT${el}0019${el}00${el}${cn}${el}20${date}${el}${time}${el}CH${seg}`,
+  );
 
   // Billing provider (placeholder)
-  segments.push(`NM1${el}85${el}2${el}TELETHERAPY CLINIC${el}${el}${el}${el}XX${el}1234567893${seg}`);
+  segments.push(
+    `NM1${el}85${el}2${el}TELETHERAPY CLINIC${el}${el}${el}${el}XX${el}1234567893${seg}`,
+  );
   segments.push(`N3${el}123 MAIN ST${seg}`);
   segments.push(`N4${el}ANYTOWN${el}NY${el}10001${seg}`);
 
@@ -110,7 +123,9 @@ function build837PPlaceholder(args: {
     const dosIso = `${dosY}${dosM}${dosD}`;
 
     segments.push(`LX${el}${lx}${seg}`);
-    segments.push(`SV1${el}HC${sub}${c.cpt}${sub}${c.modifiers.filter(Boolean).join(sub)}${el}0${el}UN${el}1${el}${c.pos ?? ""}${el}${el}${el}${el}${seg}`);
+    segments.push(
+      `SV1${el}HC${sub}${c.cpt}${sub}${c.modifiers.filter(Boolean).join(sub)}${el}0${el}UN${el}1${el}${c.pos ?? ""}${el}${el}${el}${el}${seg}`,
+    );
     segments.push(`DTP${el}472${el}D8${el}${dosIso}${seg}`);
     if (c.authNumber) {
       segments.push(`REF${el}G1${el}${c.authNumber}${seg}`);
@@ -124,20 +139,36 @@ function build837PPlaceholder(args: {
   return segments.join("");
 }
 
-function mock277caFor837(args: { accepted: boolean; controlNumber: number; reason?: string }) {
+function mock277caFor837(args: {
+  accepted: boolean;
+  controlNumber: number;
+  reason?: string;
+}) {
   const el = "*";
   const seg = "~";
   const cn = pad(args.controlNumber, 9);
   const date = nowYYMMDD();
   const time = nowHHMM();
   const segments: string[] = [];
-  segments.push(`ISA${el}00${el}${"".padEnd(10, " ")}${el}00${el}${"".padEnd(10, " ")}${el}ZZ${el}${"CLEARINGHOUSE".padEnd(15, " ")}${el}ZZ${el}${"TELETHERAPY".padEnd(15, " ")}${el}${date}${el}${time}${el}^${el}00501${el}${cn}${el}0${el}T${el}:${seg}`);
-  segments.push(`GS${el}HN${el}CLEARINGHOUSE${el}TELETHERAPY${el}20${date}${el}${time}${el}${cn}${el}X${el}005010X214${seg}`);
-  segments.push(`ST${el}277${el}${pad(args.controlNumber, 4)}${el}005010X214${seg}`);
-  segments.push(`BHT${el}0010${el}08${el}${cn}${el}20${date}${el}${time}${seg}`);
+  segments.push(
+    `ISA${el}00${el}${"".padEnd(10, " ")}${el}00${el}${"".padEnd(10, " ")}${el}ZZ${el}${"CLEARINGHOUSE".padEnd(15, " ")}${el}ZZ${el}${"TELETHERAPY".padEnd(15, " ")}${el}${date}${el}${time}${el}^${el}00501${el}${cn}${el}0${el}T${el}:${seg}`,
+  );
+  segments.push(
+    `GS${el}HN${el}CLEARINGHOUSE${el}TELETHERAPY${el}20${date}${el}${time}${el}${cn}${el}X${el}005010X214${seg}`,
+  );
+  segments.push(
+    `ST${el}277${el}${pad(args.controlNumber, 4)}${el}005010X214${seg}`,
+  );
+  segments.push(
+    `BHT${el}0010${el}08${el}${cn}${el}20${date}${el}${time}${seg}`,
+  );
   segments.push(`TRN${el}1${el}${cn}${el}CLEARINGHOUSE${seg}`);
-  segments.push(`STC${el}${args.accepted ? "A1" : "R3"}${el}${date}${el}${time}${el}${args.accepted ? "" : (args.reason ?? "Rejected by clearinghouse")}${seg}`);
-  segments.push(`SE${el}${segments.length + 1}${el}${pad(args.controlNumber, 4)}${seg}`);
+  segments.push(
+    `STC${el}${args.accepted ? "A1" : "R3"}${el}${date}${el}${time}${el}${args.accepted ? "" : (args.reason ?? "Rejected by clearinghouse")}${seg}`,
+  );
+  segments.push(
+    `SE${el}${segments.length + 1}${el}${pad(args.controlNumber, 4)}${seg}`,
+  );
   segments.push(`GE${el}1${el}${cn}${seg}`);
   segments.push(`IEA${el}1${el}${cn}${seg}`);
   return segments.join("");
@@ -148,7 +179,8 @@ export const createDraftChargeFromSession = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new ConvexError("Session not found.");
@@ -208,11 +240,18 @@ export const createDraftChargeFromSession = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "charge.created", "charge", String(chargeId), {
-      sessionId: session._id,
-      appointmentId: appt._id,
-      cpt,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "charge.created",
+      "charge",
+      String(chargeId),
+      {
+        sessionId: session._id,
+        appointmentId: appt._id,
+        cpt,
+      },
+    );
 
     return { chargeId };
   },
@@ -223,7 +262,8 @@ export const approveCharge = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const charge = await ctx.db.get(args.chargeId);
     if (!charge) throw new ConvexError("Charge not found.");
@@ -236,7 +276,14 @@ export const approveCharge = mutation({
       approvedByClerkUserId: args.actorClerkUserId,
       updatedAt: now,
     });
-    await audit(ctx, args.actorClerkUserId, "charge.approved", "charge", String(charge._id), {});
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "charge.approved",
+      "charge",
+      String(charge._id),
+      {},
+    );
   },
 });
 
@@ -259,16 +306,23 @@ export const listClaimsForStaff = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const status = args.status ?? null;
     const rows = status
       ? await ctx.db
           .query("claims")
-          .withIndex("by_status", (q) => q.eq("status", status).gte("updatedAt", 0))
+          .withIndex("by_status", (q) =>
+            q.eq("status", status).gte("updatedAt", 0),
+          )
           .order("desc")
           .take(100)
-      : await ctx.db.query("claims").withIndex("by_created_at", (q) => q.gte("createdAt", 0)).order("desc").take(100);
+      : await ctx.db
+          .query("claims")
+          .withIndex("by_created_at", (q) => q.gte("createdAt", 0))
+          .order("desc")
+          .take(100);
 
     return rows;
   },
@@ -296,13 +350,17 @@ export const submitApprovedChargesMock = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
-    const charges = await Promise.all(args.chargeIds.map(async (id) => ({ id, row: await ctx.db.get(id) })));
+    const charges = await Promise.all(
+      args.chargeIds.map(async (id) => ({ id, row: await ctx.db.get(id) })),
+    );
     const approved = charges
       .filter((c) => c.row && c.row.status === "approved")
       .map((c) => c.row!);
-    if (approved.length === 0) throw new ConvexError("No approved charges selected.");
+    if (approved.length === 0)
+      throw new ConvexError("No approved charges selected.");
 
     // Billing Bot: scrub before submission. Block unless explicitly overridden.
     const scrub = await ctx.runMutation(api.billingBot.runScrub, {
@@ -315,7 +373,9 @@ export const submitApprovedChargesMock = mutation({
       overrideReason: args.overrideReason,
     });
     if (scrub.blockerCount > 0 && !args.overrideScrubBlockers) {
-      throw new ConvexError(`Billing Bot found ${scrub.blockerCount} blockers. Fix before submitting (scrubRun=${scrub.runId}).`);
+      throw new ConvexError(
+        `Billing Bot found ${scrub.blockerCount} blockers. Fix before submitting (scrubRun=${scrub.runId}).`,
+      );
     }
 
     const controlNumber = Math.floor(Math.random() * 900000000) + 100000000;
@@ -334,7 +394,10 @@ export const submitApprovedChargesMock = mutation({
 
     const now = Date.now();
     const earliestDos = Math.min(...approved.map((c) => c.dateOfServiceUtcMs));
-    const daysFromDosToSubmission = Math.max(0, Math.floor((now - earliestDos) / (24 * 60 * 60 * 1000)));
+    const daysFromDosToSubmission = Math.max(
+      0,
+      Math.floor((now - earliestDos) / (24 * 60 * 60 * 1000)),
+    );
 
     const claimId = await ctx.db.insert("claims", {
       chargeIds: approved.map((c) => c._id),
@@ -356,11 +419,25 @@ export const submitApprovedChargesMock = mutation({
       updatedAt: now,
     });
 
-    await event(ctx, claimId, args.actorClerkUserId, "submitted", { chargeCount: approved.length, controlNumber });
-    await audit(ctx, args.actorClerkUserId, "claim.submitted", "claim", String(claimId), { controlNumber });
+    await event(ctx, claimId, args.actorClerkUserId, "submitted", {
+      chargeCount: approved.length,
+      controlNumber,
+    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "claim.submitted",
+      "claim",
+      String(claimId),
+      { controlNumber },
+    );
 
     for (const c of approved) {
-      await ctx.db.patch(c._id, { status: "submitted", submittedAt: now, updatedAt: now });
+      await ctx.db.patch(c._id, {
+        status: "submitted",
+        submittedAt: now,
+        updatedAt: now,
+      });
     }
 
     const accepted = (args.mockResult ?? "accept") === "accept";
@@ -377,7 +454,9 @@ export const submitApprovedChargesMock = mutation({
         acceptedAt: Date.now(),
         updatedAt: Date.now(),
       });
-      await event(ctx, claimId, args.actorClerkUserId, "277ca_received", { status: "accepted_by_clearinghouse" });
+      await event(ctx, claimId, args.actorClerkUserId, "277ca_received", {
+        status: "accepted_by_clearinghouse",
+      });
     } else {
       await ctx.db.patch(claimId, {
         status: "rejected_by_clearinghouse",
@@ -386,9 +465,15 @@ export const submitApprovedChargesMock = mutation({
         rejectionReason: "Rejected by clearinghouse (mock)",
         updatedAt: Date.now(),
       });
-      await event(ctx, claimId, args.actorClerkUserId, "277ca_received", { status: "rejected_by_clearinghouse" });
+      await event(ctx, claimId, args.actorClerkUserId, "277ca_received", {
+        status: "rejected_by_clearinghouse",
+      });
       for (const c of approved) {
-        await ctx.db.patch(c._id, { status: "rejected", rejectedAt: Date.now(), updatedAt: Date.now() });
+        await ctx.db.patch(c._id, {
+          status: "rejected",
+          rejectedAt: Date.now(),
+          updatedAt: Date.now(),
+        });
       }
     }
 

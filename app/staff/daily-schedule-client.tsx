@@ -34,50 +34,52 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
-type Schedule = NonNullable<
-  {
-    therapistId: Id<"therapists">;
-    therapistTimezone: string;
-    dayIso: string | null;
-    appointments: Array<{
-      appointmentId: Id<"appointments">;
-      patientId: Id<"patients">;
-      patientDisplayName: string;
-      startsAt: number;
-      endsAt: number;
-      visitType: "initial" | "individual" | "family" | "group";
-      modality: "telehealth" | "in_person";
-      runningLateAt: number | null;
-      noShowProbability: number | null;
-      noShowRisk: string;
-      noShowRationale: string | null;
-      pendingNotesForAppointment: number;
-      authorizationId?: Id<"authorizations"> | null;
-      authorizationNumber?: string | null;
-      authorizationUnitsRemaining?: number | null;
-      authorizationExpiringSoon?: boolean | null;
-      authorizationEndsOn?: string | null;
-    }>;
-    totals: {
-      totalSessions: number;
-      billableMinutes: number;
-      pendingNotesCount: number;
-    };
-  }
->;
+type Schedule = NonNullable<{
+  therapistId: Id<"therapists">;
+  therapistTimezone: string;
+  dayIso: string | null;
+  appointments: Array<{
+    appointmentId: Id<"appointments">;
+    patientId: Id<"patients">;
+    patientDisplayName: string;
+    startsAt: number;
+    endsAt: number;
+    visitType: "initial" | "individual" | "family" | "group";
+    modality: "telehealth" | "in_person";
+    runningLateAt: number | null;
+    noShowProbability: number | null;
+    noShowRisk: string;
+    noShowRationale: string | null;
+    pendingNotesForAppointment: number;
+    authorizationId?: Id<"authorizations"> | null;
+    authorizationNumber?: string | null;
+    authorizationUnitsRemaining?: number | null;
+    authorizationExpiringSoon?: boolean | null;
+    authorizationEndsOn?: string | null;
+  }>;
+  totals: {
+    totalSessions: number;
+    billableMinutes: number;
+    pendingNotesCount: number;
+  };
+}>;
 
 type Appointment = Schedule["appointments"][number];
 
 function visitColor(visitType: Appointment["visitType"], crisis: boolean) {
   if (crisis) return "bg-destructive/10 border-destructive/30 text-destructive";
-  if (visitType === "initial") return "bg-emerald-50 border-emerald-200 text-emerald-900";
-  if (visitType === "group") return "bg-purple-50 border-purple-200 text-purple-900";
+  if (visitType === "initial")
+    return "bg-emerald-50 border-emerald-200 text-emerald-900";
+  if (visitType === "group")
+    return "bg-purple-50 border-purple-200 text-purple-900";
   if (visitType === "family") return "bg-sky-50 border-sky-200 text-sky-900";
   return "bg-blue-50 border-blue-200 text-blue-900"; // individual
 }
 
 function formatLocalTime(utcMs: number, zone: string) {
-  return DateTime.fromMillis(utcMs, { zone: "utc" }).setZone(zone).toFormat("h:mm a");
+  return DateTime.fromMillis(utcMs, { zone: "utc" })
+    .setZone(zone)
+    .toFormat("h:mm a");
 }
 
 function minutesUntil(utcMs: number) {
@@ -99,12 +101,14 @@ export function DailyScheduleClient({
   crisisPatientIds: string[];
 }) {
   const schedule =
-    ((useQuery(api.staffSchedule.getDayForTherapist, {
+    (useQuery(api.staffSchedule.getDayForTherapist, {
       actorClerkUserId: clerkUserId,
       dayIso: initial.dayIso ?? undefined,
-    }) as Schedule | null) ?? initial);
+    }) as Schedule | null) ?? initial;
 
-  const [selectedId, setSelectedId] = useState<Id<"appointments"> | null>(schedule.appointments[0]?.appointmentId ?? null);
+  const [selectedId, setSelectedId] = useState<Id<"appointments"> | null>(
+    schedule.appointments[0]?.appointmentId ?? null,
+  );
   const selected =
     schedule.appointments.find((a) => a.appointmentId === selectedId) ?? null;
 
@@ -115,11 +119,16 @@ export function DailyScheduleClient({
       : "skip",
   );
 
-  const waiting = useQuery(api.video.listWaitingForTherapist, { actorClerkUserId: clerkUserId }) ?? [];
+  const waiting =
+    useQuery(api.video.listWaitingForTherapist, {
+      actorClerkUserId: clerkUserId,
+    }) ?? [];
   const admitFromWaitingRoom = useMutation(api.video.admitFromWaitingRoom);
 
   const markRunningLate = useMutation(api.reminders.markRunningLate);
-  const rescheduleWithinDay = useMutation(api.staffSchedule.rescheduleWithinDay);
+  const rescheduleWithinDay = useMutation(
+    api.staffSchedule.rescheduleWithinDay,
+  );
 
   const nextUp = useMemo(() => findNextUp(schedule.appointments), [schedule]);
   const [countdown, setCountdown] = useState<string>("");
@@ -138,7 +147,9 @@ export function DailyScheduleClient({
     return () => clearInterval(t);
   }, [nextUp]);
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+  );
 
   const sortableIds = schedule.appointments.map((a) => a.appointmentId);
 
@@ -150,8 +161,12 @@ export function DailyScheduleClient({
     if (activeId === overId) return;
 
     // Drag reorder within list => snap to the target item's start time.
-    const dragged = schedule.appointments.find((a) => String(a.appointmentId) === activeId);
-    const target = schedule.appointments.find((a) => String(a.appointmentId) === overId);
+    const dragged = schedule.appointments.find(
+      (a) => String(a.appointmentId) === activeId,
+    );
+    const target = schedule.appointments.find(
+      (a) => String(a.appointmentId) === overId,
+    );
     if (!dragged || !target) return;
 
     try {
@@ -170,7 +185,8 @@ export function DailyScheduleClient({
     }
   }
 
-  const billableHours = Math.round((schedule.totals.billableMinutes / 60) * 10) / 10;
+  const billableHours =
+    Math.round((schedule.totals.billableMinutes / 60) * 10) / 10;
 
   const [chimed, setChimed] = useState(false);
   useEffect(() => {
@@ -184,7 +200,8 @@ export function DailyScheduleClient({
     try {
       const AudioCtx =
         window.AudioContext ||
-        (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        (window as Window & { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
       const osc = ctx.createOscillator();
@@ -218,11 +235,17 @@ export function DailyScheduleClient({
             </CardHeader>
             <CardContent className="space-y-2">
               {waiting.map((w) => (
-                <div key={w.sessionId} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+                <div
+                  key={w.sessionId}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+                >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{w.patientDisplayName}</p>
+                    <p className="truncate text-sm font-semibold">
+                      {w.patientDisplayName}
+                    </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Scheduled: {formatLocalTime(w.startsAt, schedule.therapistTimezone)}
+                      Scheduled:{" "}
+                      {formatLocalTime(w.startsAt, schedule.therapistTimezone)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -237,7 +260,11 @@ export function DailyScheduleClient({
                     >
                       Admit
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => setSelectedId(w.appointmentId)}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSelectedId(w.appointmentId)}
+                    >
                       Open
                     </Button>
                   </div>
@@ -259,9 +286,13 @@ export function DailyScheduleClient({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">{schedule.totals.totalSessions} sessions</Badge>
+              <Badge variant="secondary">
+                {schedule.totals.totalSessions} sessions
+              </Badge>
               <Badge variant="secondary">{billableHours} billable hours</Badge>
-              <Badge variant="secondary">{schedule.totals.pendingNotesCount} pending notes</Badge>
+              <Badge variant="secondary">
+                {schedule.totals.pendingNotesCount} pending notes
+              </Badge>
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -271,23 +302,42 @@ export function DailyScheduleClient({
                   <div className="min-w-0">
                     <p className="text-xs text-muted-foreground">Next up</p>
                     <p className="truncate text-sm font-semibold">
-                      {formatLocalTime(nextUp.startsAt, schedule.therapistTimezone)} · {nextUp.patientDisplayName}
+                      {formatLocalTime(
+                        nextUp.startsAt,
+                        schedule.therapistTimezone,
+                      )}{" "}
+                      · {nextUp.patientDisplayName}
                     </p>
-                    <p className="mt-1 text-xs text-muted-foreground">{countdown}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {countdown}
+                    </p>
                   </div>
-                  <Button size="sm" variant="outline" onClick={() => setSelectedId(nextUp.appointmentId)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSelectedId(nextUp.appointmentId)}
+                  >
                     Open
                   </Button>
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">No more sessions today.</p>
+              <p className="text-sm text-muted-foreground">
+                No more sessions today.
+              </p>
             )}
 
             <Separator />
 
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-              <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={onDragEnd}
+            >
+              <SortableContext
+                items={sortableIds}
+                strategy={verticalListSortingStrategy}
+              >
                 <div className="space-y-2">
                   {schedule.appointments.map((appt) => (
                     <ScheduleRow
@@ -325,9 +375,15 @@ export function DailyScheduleClient({
             {selected ? (
               <>
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold">{selected.patientDisplayName}</p>
+                  <p className="text-sm font-semibold">
+                    {selected.patientDisplayName}
+                  </p>
                   <p className="text-xs text-muted-foreground">
-                    {formatLocalTime(selected.startsAt, schedule.therapistTimezone)} · {selected.visitType}
+                    {formatLocalTime(
+                      selected.startsAt,
+                      schedule.therapistTimezone,
+                    )}{" "}
+                    · {selected.visitType}
                   </p>
                   {selected.noShowRisk === "high" ? (
                     <div className="mt-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
@@ -335,7 +391,9 @@ export function DailyScheduleClient({
                       {typeof selected.noShowProbability === "number"
                         ? ` (${Math.round(selected.noShowProbability * 100)}%)`
                         : ""}
-                      {selected.noShowRationale ? ` - ${selected.noShowRationale}` : ""}
+                      {selected.noShowRationale
+                        ? ` - ${selected.noShowRationale}`
+                        : ""}
                     </div>
                   ) : null}
                 </div>
@@ -343,23 +401,34 @@ export function DailyScheduleClient({
                 <Separator />
 
                 <div className="grid gap-2">
-                  <p className="text-xs font-semibold text-muted-foreground">Quick links</p>
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    Quick links
+                  </p>
                   <div className="grid gap-2">
                     <Button asChild variant="outline" className="justify-start">
                       <a href={`/staff/session/${selected.appointmentId}`}>
-                        <PlayCircle className="mr-2 size-4" aria-hidden="true" />
+                        <PlayCircle
+                          className="mr-2 size-4"
+                          aria-hidden="true"
+                        />
                         Start session
                       </a>
                     </Button>
                     <Button asChild variant="outline" className="justify-start">
                       <a href={`/staff/notes`}>
-                        <ClipboardPenLine className="mr-2 size-4" aria-hidden="true" />
+                        <ClipboardPenLine
+                          className="mr-2 size-4"
+                          aria-hidden="true"
+                        />
                         View notes
                       </a>
                     </Button>
                     <Button asChild variant="outline" className="justify-start">
                       <a href={`/staff/messages?patient=${selected.patientId}`}>
-                        <MessageSquareText className="mr-2 size-4" aria-hidden="true" />
+                        <MessageSquareText
+                          className="mr-2 size-4"
+                          aria-hidden="true"
+                        />
                         Send message
                       </a>
                     </Button>
@@ -370,11 +439,16 @@ export function DailyScheduleClient({
 
                 <div className="space-y-3">
                   <div>
-                    <p className="text-xs font-semibold text-muted-foreground">Latest screenings</p>
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      Latest screenings
+                    </p>
                     {prep?.latestScreenings?.length ? (
                       <div className="mt-2 grid gap-2">
                         {prep.latestScreenings.slice(0, 3).map((s) => (
-                          <div key={`${s.type}:${s.completedAt}`} className="flex items-center justify-between text-sm">
+                          <div
+                            key={`${s.type}:${s.completedAt}`}
+                            className="flex items-center justify-between text-sm"
+                          >
                             <span className="capitalize">{s.type}</span>
                             <span className="text-muted-foreground">
                               {s.score} · {s.severity}
@@ -383,46 +457,73 @@ export function DailyScheduleClient({
                         ))}
                       </div>
                     ) : (
-                      <p className="mt-2 text-sm text-muted-foreground">No recent screenings.</p>
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        No recent screenings.
+                      </p>
                     )}
                   </div>
 
                   <div>
-                    <p className="text-xs font-semibold text-muted-foreground">Recent notes</p>
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      Recent notes
+                    </p>
                     {prep?.recentNotes?.length ? (
                       <div className="mt-2 grid gap-2">
                         {prep.recentNotes.slice(0, 3).map((n) => (
                           <div key={n.noteId} className="text-sm">
-                            <span className="capitalize">{n.status.replaceAll("_", " ")}</span>
-                            <span className="text-muted-foreground"> · due {DateTime.fromMillis(n.dueAt).toLocaleString(DateTime.DATE_MED)}</span>
+                            <span className="capitalize">
+                              {n.status.replaceAll("_", " ")}
+                            </span>
+                            <span className="text-muted-foreground">
+                              {" "}
+                              · due{" "}
+                              {DateTime.fromMillis(n.dueAt).toLocaleString(
+                                DateTime.DATE_MED,
+                              )}
+                            </span>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="mt-2 text-sm text-muted-foreground">No notes on file yet.</p>
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        No notes on file yet.
+                      </p>
                     )}
                   </div>
 
                   <div>
-                    <p className="text-xs font-semibold text-muted-foreground">Attendance pattern</p>
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      Attendance pattern
+                    </p>
                     <p className="mt-2 text-sm text-muted-foreground">
-                      No-shows: {prep?.stats?.noShowCount ?? 0} · Late cancels: {prep?.stats?.lateCancelCount ?? 0}
+                      No-shows: {prep?.stats?.noShowCount ?? 0} · Late cancels:{" "}
+                      {prep?.stats?.lateCancelCount ?? 0}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs font-semibold text-muted-foreground">Messages</p>
-                    <p className="mt-2 text-sm text-muted-foreground">Messaging surface is coming next.</p>
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      Messages
+                    </p>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Messaging surface is coming next.
+                    </p>
                   </div>
 
                   <div>
-                    <p className="text-xs font-semibold text-muted-foreground">Treatment goals</p>
-                    <p className="mt-2 text-sm text-muted-foreground">Goals will appear here once captured.</p>
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      Treatment goals
+                    </p>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Goals will appear here once captured.
+                    </p>
                   </div>
                 </div>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">Select an appointment to see prep info.</p>
+              <p className="text-sm text-muted-foreground">
+                Select an appointment to see prep info.
+              </p>
             )}
           </CardContent>
         </Card>
@@ -431,12 +532,16 @@ export function DailyScheduleClient({
           <Card className="border-destructive/30">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <ShieldAlert className="size-4 text-destructive" aria-hidden="true" />
+                <ShieldAlert
+                  className="size-4 text-destructive"
+                  aria-hidden="true"
+                />
                 High-risk ops actions
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm text-muted-foreground">
-              Extra reminders and optional front desk outreach will trigger automatically based on preferences and keys.
+              Extra reminders and optional front desk outreach will trigger
+              automatically based on preferences and keys.
             </CardContent>
           </Card>
         ) : null}
@@ -460,7 +565,14 @@ function ScheduleRow({
   onSelect: () => void;
   onRunningLateToggle: () => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
     id: appointment.appointmentId,
   });
 
@@ -505,14 +617,17 @@ function ScheduleRow({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold">
-            {time} | <span className="truncate">{appointment.patientDisplayName}</span>
+            {time} |{" "}
+            <span className="truncate">{appointment.patientDisplayName}</span>
           </p>
           <p className="mt-1 text-xs opacity-80">
-            {appointment.visitType} | {appointment.modality === "in_person" ? "In-person" : "Telehealth"}
+            {appointment.visitType} |{" "}
+            {appointment.modality === "in_person" ? "In-person" : "Telehealth"}
           </p>
           {appointment.noShowRisk === "high" ? (
             <p className="mt-1 text-xs text-destructive">
-              High no-show risk{typeof appointment.noShowProbability === "number"
+              High no-show risk
+              {typeof appointment.noShowProbability === "number"
                 ? ` (${Math.round(appointment.noShowProbability * 100)}%)`
                 : ""}
             </p>
@@ -525,7 +640,10 @@ function ScheduleRow({
               {authBadge.label}
             </Badge>
           ) : null}
-          <Badge variant={appointment.runningLateAt ? "destructive" : "secondary"} className="whitespace-nowrap">
+          <Badge
+            variant={appointment.runningLateAt ? "destructive" : "secondary"}
+            className="whitespace-nowrap"
+          >
             {appointment.runningLateAt ? "Running late" : "On time"}
           </Badge>
           <Button

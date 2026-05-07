@@ -4,11 +4,7 @@ import { NextResponse } from "next/server";
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
-import {
-  gad7SubmitSchema,
-  getGad7Interpretation,
-  scoreGad7,
-} from "@/lib/gad7";
+import { gad7SubmitSchema, getGad7Interpretation, scoreGad7 } from "@/lib/gad7";
 
 export const runtime = "nodejs";
 

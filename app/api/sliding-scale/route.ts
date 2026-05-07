@@ -22,7 +22,9 @@ export async function GET() {
   const activePatientId = await getActivePatientIdFromCookies();
   const profile = await convex.query(api.slidingScale.getMyProfile, {
     actorClerkUserId: userId,
-    targetPatientId: (activePatientId ?? undefined) as Id<"patients"> | undefined,
+    targetPatientId: (activePatientId ?? undefined) as
+      | Id<"patients">
+      | undefined,
   });
   return Response.json({ profile });
 }
@@ -39,18 +41,22 @@ export async function PATCH(req: Request) {
   }
 
   const parsed = patchSchema.safeParse(body);
-  if (!parsed.success) return Response.json({ error: "Invalid input" }, { status: 400 });
+  if (!parsed.success)
+    return Response.json({ error: "Invalid input" }, { status: 400 });
 
   const convex = getConvexServerClient();
   const activePatientId = await getActivePatientIdFromCookies();
   const annualIncomeCents = parsed.data.annualIncomeDollars * 100;
 
-  const storageIds = parsed.data.incomeDocStorageIds
-    .filter((s) => typeof s === "string" && s.length > 0) as Array<Id<"_storage">>;
+  const storageIds = parsed.data.incomeDocStorageIds.filter(
+    (s) => typeof s === "string" && s.length > 0,
+  ) as Array<Id<"_storage">>;
 
   const profile = await convex.mutation(api.slidingScale.upsertMyProfile, {
     clerkUserId: userId,
-    targetPatientId: (activePatientId ?? undefined) as Id<"patients"> | undefined,
+    targetPatientId: (activePatientId ?? undefined) as
+      | Id<"patients">
+      | undefined,
     householdSize: parsed.data.householdSize,
     annualIncomeCents,
     incomeDocStorageIds: storageIds,
@@ -58,4 +64,3 @@ export async function PATCH(req: Request) {
 
   return Response.json({ profile });
 }
-

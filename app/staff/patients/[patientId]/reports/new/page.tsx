@@ -2,13 +2,21 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requireRole } from "@/lib/auth/server";
 import { initiateMandatoryReport } from "@/app/actions/mandatory-report";
 
-export default async function NewReportPage(props: { params: Promise<{ patientId: string }> }) {
+export default async function NewReportPage(props: {
+  params: Promise<{ patientId: string }>;
+}) {
   await requireRole(["therapist", "supervisor", "admin"]);
   const { patientId } = await props.params;
 
@@ -20,9 +28,12 @@ export default async function NewReportPage(props: { params: Promise<{ patientId
             <Badge variant="secondary" className="mb-3">
               Staff
             </Badge>
-            <h1 className="text-3xl font-semibold tracking-tight">Initiate report</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">
+              Initiate report
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Creates a restricted report record and notifies supervisor/legal admin for awareness.
+              Creates a restricted report record and notifies supervisor/legal
+              admin for awareness.
             </p>
           </div>
           <Button asChild variant="outline">
@@ -34,7 +45,8 @@ export default async function NewReportPage(props: { params: Promise<{ patientId
           <CardHeader>
             <CardTitle>Report details</CardTitle>
             <CardDescription>
-              Optionally attach a session id to pull transcript snippets into the context snapshot.
+              Optionally attach a session id to pull transcript snippets into
+              the context snapshot.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -50,14 +62,22 @@ export default async function NewReportPage(props: { params: Promise<{ patientId
                   defaultValue="child_abuse"
                 >
                   <option value="child_abuse">Child abuse / neglect</option>
-                  <option value="elder_abuse">Elder / vulnerable adult abuse</option>
-                  <option value="duty_to_warn">Duty to warn / protect (Tarasoff-style)</option>
+                  <option value="elder_abuse">
+                    Elder / vulnerable adult abuse
+                  </option>
+                  <option value="duty_to_warn">
+                    Duty to warn / protect (Tarasoff-style)
+                  </option>
                 </select>
               </div>
 
               <div className="grid gap-2">
                 <Label htmlFor="sessionId">Session id (optional)</Label>
-                <Input id="sessionId" name="sessionId" placeholder="convex session id" />
+                <Input
+                  id="sessionId"
+                  name="sessionId"
+                  placeholder="convex session id"
+                />
               </div>
 
               <Button type="submit">Create report</Button>
@@ -68,4 +88,3 @@ export default async function NewReportPage(props: { params: Promise<{ patientId
     </main>
   );
 }
-

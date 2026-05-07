@@ -4,12 +4,16 @@ import { DateTime } from "luxon";
 function toBasicAuth(user: string, pass: string) {
   const raw = `${user}:${pass}`;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const maybeBuffer = (globalThis as any).Buffer as undefined | { from: (s: string) => { toString: (e: string) => string } };
+  const maybeBuffer = (globalThis as any).Buffer as
+    | undefined
+    | { from: (s: string) => { toString: (e: string) => string } };
   if (maybeBuffer?.from) {
     return maybeBuffer.from(raw).toString("base64");
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const btoaFn = (globalThis as any).btoa as undefined | ((s: string) => string);
+  const btoaFn = (globalThis as any).btoa as
+    | undefined
+    | ((s: string) => string);
   if (btoaFn) return btoaFn(raw);
   throw new Error("Base64 encoding not available.");
 }
@@ -20,8 +24,15 @@ function normalizeTime(value: string | undefined, fallback: string) {
   return fallback;
 }
 
-function isQuietHours(args: { zone: string; quietStart: string; quietEnd: string; whenUtcMs: number }) {
-  const local = DateTime.fromMillis(args.whenUtcMs, { zone: "utc" }).setZone(args.zone);
+function isQuietHours(args: {
+  zone: string;
+  quietStart: string;
+  quietEnd: string;
+  whenUtcMs: number;
+}) {
+  const local = DateTime.fromMillis(args.whenUtcMs, { zone: "utc" }).setZone(
+    args.zone,
+  );
   const [sh, sm] = args.quietStart.split(":").map(Number);
   const [eh, em] = args.quietEnd.split(":").map(Number);
   const startMin = sh * 60 + sm;
@@ -55,13 +66,19 @@ export const sendDueHomeworkReminders = internalMutation({
     const assignments = await ctx.db
       .query("homeworkAssignments")
       .filter((q) => q.neq(q.field("status"), "completed"))
-      .filter((q) => q.or(q.eq(q.field("dueAt"), undefined), q.lte(q.field("dueAt"), horizon)))
+      .filter((q) =>
+        q.or(
+          q.eq(q.field("dueAt"), undefined),
+          q.lte(q.field("dueAt"), horizon),
+        ),
+      )
       .order("desc")
       .take(200);
 
     let attempted = 0;
     for (const assignment of assignments) {
-      const cadenceMs = Math.max(1, assignment.reminderCadenceDays) * 24 * 60 * 60 * 1000;
+      const cadenceMs =
+        Math.max(1, assignment.reminderCadenceDays) * 24 * 60 * 60 * 1000;
       const last = assignment.lastReminderSentAt ?? 0;
       if (now - last < cadenceMs) continue;
 
@@ -71,7 +88,9 @@ export const sendDueHomeworkReminders = internalMutation({
       const settings = patient.clerkUserId
         ? await ctx.db
             .query("userSettings")
-            .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", patient.clerkUserId ?? ""))
+            .withIndex("by_clerk_user_id", (q) =>
+              q.eq("clerkUserId", patient.clerkUserId ?? ""),
+            )
             .unique()
         : null;
 
@@ -85,9 +104,19 @@ export const sendDueHomeworkReminders = internalMutation({
 
       if (!allowReminders) continue;
 
-      const snapshot = JSON.parse(assignment.templateSnapshotJson) as { title?: string };
-      const title = (assignment.customTitle ?? snapshot.title ?? "homework").slice(0, 120);
-      const dueLabel = assignment.dueAt ? DateTime.fromMillis(assignment.dueAt, { zone: "utc" }).setZone(timezone).toLocaleString(DateTime.DATE_MED) : undefined;
+      const snapshot = JSON.parse(assignment.templateSnapshotJson) as {
+        title?: string;
+      };
+      const title = (
+        assignment.customTitle ??
+        snapshot.title ??
+        "homework"
+      ).slice(0, 120);
+      const dueLabel = assignment.dueAt
+        ? DateTime.fromMillis(assignment.dueAt, { zone: "utc" })
+            .setZone(timezone)
+            .toLocaleString(DateTime.DATE_MED)
+        : undefined;
 
       const message = makeWarmHomeworkReminder({
         patientName: patient.displayName ?? "there",
@@ -106,7 +135,9 @@ export const sendDueHomeworkReminders = internalMutation({
           const { Resend } = await import("resend");
           const resend = new Resend(process.env.RESEND_API_KEY);
           await resend.emails.send({
-            from: process.env.HOMEWORK_FROM_EMAIL ?? "Teletherapy <homework@resend.dev>",
+            from:
+              process.env.HOMEWORK_FROM_EMAIL ??
+              "Teletherapy <homework@resend.dev>",
             to: patient.email,
             subject: "Homework reminder",
             text: message,
@@ -119,7 +150,12 @@ export const sendDueHomeworkReminders = internalMutation({
       }
 
       // SMS (quiet hours respected)
-      const quiet = isQuietHours({ zone: timezone, quietStart, quietEnd, whenUtcMs: now });
+      const quiet = isQuietHours({
+        zone: timezone,
+        quietStart,
+        quietEnd,
+        whenUtcMs: now,
+      });
       if (allowSms && patient.phone && !quiet) {
         const sid = process.env.TWILIO_ACCOUNT_SID;
         const token = process.env.TWILIO_AUTH_TOKEN;
@@ -131,18 +167,23 @@ export const sendDueHomeworkReminders = internalMutation({
             const params = new URLSearchParams();
             params.set("To", patient.phone);
             params.set("Body", message);
-            if (messagingServiceSid) params.set("MessagingServiceSid", messagingServiceSid);
+            if (messagingServiceSid)
+              params.set("MessagingServiceSid", messagingServiceSid);
             else if (from) params.set("From", from);
 
-            const resp = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-              method: "POST",
-              headers: {
-                Authorization: `Basic ${basic}`,
-                "Content-Type": "application/x-www-form-urlencoded",
+            const resp = await fetch(
+              `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
+              {
+                method: "POST",
+                headers: {
+                  Authorization: `Basic ${basic}`,
+                  "Content-Type": "application/x-www-form-urlencoded",
+                },
+                body: params.toString(),
               },
-              body: params.toString(),
-            });
-            if (!resp.ok) throw new Error(`Twilio SMS failed with ${resp.status}`);
+            );
+            if (!resp.ok)
+              throw new Error(`Twilio SMS failed with ${resp.status}`);
             smsStatus = "sent";
           } catch (err) {
             smsStatus = "failed";
@@ -183,7 +224,12 @@ export const sendDueHomeworkReminders = internalMutation({
       await ctx.db.insert("homeworkReminderDeliveries", {
         ...deliveryBase,
         channel: "email",
-        status: emailStatus === "sent" ? "sent" : emailStatus === "failed" ? "failed" : "skipped",
+        status:
+          emailStatus === "sent"
+            ? "sent"
+            : emailStatus === "failed"
+              ? "failed"
+              : "skipped",
         sentAt: emailStatus === "sent" ? now : undefined,
         error: emailStatus === "failed" ? lastError : undefined,
         createdAt: now,
@@ -193,7 +239,12 @@ export const sendDueHomeworkReminders = internalMutation({
       await ctx.db.insert("homeworkReminderDeliveries", {
         ...deliveryBase,
         channel: "sms",
-        status: smsStatus === "sent" ? "sent" : smsStatus === "failed" ? "failed" : "skipped",
+        status:
+          smsStatus === "sent"
+            ? "sent"
+            : smsStatus === "failed"
+              ? "failed"
+              : "skipped",
         sentAt: smsStatus === "sent" ? now : undefined,
         error: smsStatus === "failed" ? lastError : undefined,
         createdAt: now,
@@ -203,14 +254,22 @@ export const sendDueHomeworkReminders = internalMutation({
       await ctx.db.insert("homeworkReminderDeliveries", {
         ...deliveryBase,
         channel: "push",
-        status: pushStatus === "sent" ? "sent" : pushStatus === "failed" ? "failed" : "skipped",
+        status:
+          pushStatus === "sent"
+            ? "sent"
+            : pushStatus === "failed"
+              ? "failed"
+              : "skipped",
         sentAt: pushStatus === "sent" ? now : undefined,
         error: pushStatus === "failed" ? lastError : undefined,
         createdAt: now,
         updatedAt: now,
       });
 
-      await ctx.db.patch(assignment._id, { lastReminderSentAt: now, updatedAt: now });
+      await ctx.db.patch(assignment._id, {
+        lastReminderSentAt: now,
+        updatedAt: now,
+      });
 
       // Audit (no PHI in metadata)
       await ctx.db.insert("auditEvents", {
@@ -218,7 +277,9 @@ export const sendDueHomeworkReminders = internalMutation({
         action: "homework_reminder_sent",
         resourceType: "homeworkAssignment",
         resourceId: assignment._id,
-        metadata: JSON.stringify({ channels: { emailStatus, smsStatus, pushStatus } }),
+        metadata: JSON.stringify({
+          channels: { emailStatus, smsStatus, pushStatus },
+        }),
         createdAt: now,
       });
 

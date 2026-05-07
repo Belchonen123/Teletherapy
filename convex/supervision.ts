@@ -1,6 +1,11 @@
 import { ConvexError, v } from "convex/values";
 
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
@@ -15,7 +20,10 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
     .unique();
 }
 
-async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
+async function resolveTherapistIdForActor(
+  ctx: QueryCtx | MutationCtx,
+  clerkUserId: string,
+) {
   const user = await getAppUser(ctx, clerkUserId);
   if (!user || user.deletedAt) return null;
   if (!isStaff(user.role as AppRole)) return null;
@@ -31,7 +39,8 @@ async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUser
       .query("therapists")
       .withIndex("by_email", (q) => q.eq("email", user.email ?? ""))
       .unique();
-    if (byEmail) return { role: user.role as AppRole, therapistId: byEmail._id };
+    if (byEmail)
+      return { role: user.role as AppRole, therapistId: byEmail._id };
   }
   return { role: user.role as AppRole, therapistId: null };
 }
@@ -50,7 +59,10 @@ export const getReviewForNote = query({
     const note = await ctx.db.get(args.noteId);
     if (!note) return null;
 
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     if (!resolved?.therapistId) return null;
 
     // Associate can see their own review; supervisor/admin can see if involved.
@@ -66,7 +78,7 @@ export const getReviewForNote = query({
     const allowed =
       therapistId === review.associateTherapistId ||
       therapistId === review.supervisorTherapistId ||
-      (actor.role === "admin");
+      actor.role === "admin";
 
     if (!allowed) return null;
 
@@ -75,41 +87,68 @@ export const getReviewForNote = query({
 });
 
 export const listQueueForSupervisor = query({
-  args: { actorClerkUserId: v.string(), status: v.optional(v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected"))) },
+  args: {
+    actorClerkUserId: v.string(),
+    status: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("approved"),
+        v.literal("rejected"),
+      ),
+    ),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
     if (actor.role !== "supervisor" && actor.role !== "admin") return [];
 
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     if (!resolved?.therapistId) return [];
 
     const status = args.status ?? "pending";
 
     const reviews = await ctx.db
       .query("supervisionNoteReviews")
-      .withIndex("by_supervisor_status", (q) => q.eq("supervisorTherapistId", resolved.therapistId!).eq("status", status))
+      .withIndex("by_supervisor_status", (q) =>
+        q
+          .eq("supervisorTherapistId", resolved.therapistId!)
+          .eq("status", status),
+      )
       .order("asc")
       .take(200);
 
     const now = Date.now();
     const patientIds = Array.from(new Set(reviews.map((r) => r.patientId)));
     const patients = await Promise.all(patientIds.map((id) => ctx.db.get(id)));
-    const patientById = new Map(patients.filter(Boolean).map((p) => [p!._id, p!]));
+    const patientById = new Map(
+      patients.filter(Boolean).map((p) => [p!._id, p!]),
+    );
 
     const associates = await Promise.all(
-      Array.from(new Set(reviews.map((r) => r.associateTherapistId))).map((id) => ctx.db.get(id)),
+      Array.from(new Set(reviews.map((r) => r.associateTherapistId))).map(
+        (id) => ctx.db.get(id),
+      ),
     );
-    const assocById = new Map(associates.filter(Boolean).map((t) => [t!._id, t!]));
+    const assocById = new Map(
+      associates.filter(Boolean).map((t) => [t!._id, t!]),
+    );
 
-    const sessions = await Promise.all(reviews.map((r) => ctx.db.get(r.sessionId)));
-    const sessionById = new Map(sessions.filter(Boolean).map((s) => [s!._id, s!]));
+    const sessions = await Promise.all(
+      reviews.map((r) => ctx.db.get(r.sessionId)),
+    );
+    const sessionById = new Map(
+      sessions.filter(Boolean).map((s) => [s!._id, s!]),
+    );
 
     return reviews.map((r) => {
       const patient = patientById.get(r.patientId);
       const associate = assocById.get(r.associateTherapistId);
       const ageHours = (now - r.submittedAt) / 3600000;
-      const windowHours = (associate?.supervisionReviewWindowHours ?? 72) as number;
+      const windowHours = (associate?.supervisionReviewWindowHours ??
+        72) as number;
       const overdue = ageHours >= windowHours;
       const session = sessionById.get(r.sessionId);
       return {
@@ -140,23 +179,33 @@ export const _createForNote = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (actor.role !== "therapist") throw new ConvexError("Only therapists can submit supervision.");
+    if (actor.role !== "therapist")
+      throw new ConvexError("Only therapists can submit supervision.");
 
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-    if (!resolved?.therapistId) throw new ConvexError("Therapist profile not found.");
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
+    if (!resolved?.therapistId)
+      throw new ConvexError("Therapist profile not found.");
 
     const therapist = await ctx.db.get(resolved.therapistId);
     if (!therapist) throw new ConvexError("Therapist profile not found.");
-    if (!isAssociate(therapist)) throw new ConvexError("Supervision not required for this clinician.");
-    if (!therapist.supervisorTherapistId) throw new ConvexError("No designated supervisor set for this clinician.");
+    if (!isAssociate(therapist))
+      throw new ConvexError("Supervision not required for this clinician.");
+    if (!therapist.supervisorTherapistId)
+      throw new ConvexError("No designated supervisor set for this clinician.");
 
     const note = await ctx.db.get(args.noteId);
     if (!note) throw new ConvexError("Not found.");
-    if (note.therapistId !== therapist._id) throw new ConvexError("Not authorized.");
-    if (note.status !== "draft") throw new ConvexError("Note must be draft to submit.");
+    if (note.therapistId !== therapist._id)
+      throw new ConvexError("Not authorized.");
+    if (note.status !== "draft")
+      throw new ConvexError("Note must be draft to submit.");
 
     const version = await ctx.db.get(args.noteVersionId);
-    if (!version || version.noteId !== note._id) throw new ConvexError("Invalid version.");
+    if (!version || version.noteId !== note._id)
+      throw new ConvexError("Invalid version.");
 
     const now = Date.now();
     const reviewId = await ctx.db.insert("supervisionNoteReviews", {
@@ -180,7 +229,10 @@ export const _createForNote = mutation({
       updatedAt: now,
     });
 
-    await ctx.db.patch(note._id, { status: "awaiting_supervisor_review", updatedAt: now });
+    await ctx.db.patch(note._id, {
+      status: "awaiting_supervisor_review",
+      updatedAt: now,
+    });
 
     await ctx.db.insert("auditEvents", {
       actorId: args.actorClerkUserId,
@@ -205,15 +257,25 @@ export const supervisorReject = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (actor.role !== "supervisor" && actor.role !== "admin") throw new ConvexError("Forbidden");
+    if (actor.role !== "supervisor" && actor.role !== "admin")
+      throw new ConvexError("Forbidden");
 
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-    if (!resolved?.therapistId) throw new ConvexError("Therapist profile not found.");
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
+    if (!resolved?.therapistId)
+      throw new ConvexError("Therapist profile not found.");
 
     const review = await ctx.db.get(args.reviewId);
     if (!review) throw new ConvexError("Not found.");
-    if (review.status !== "pending") throw new ConvexError("Review already decided.");
-    if (actor.role !== "admin" && review.supervisorTherapistId !== resolved.therapistId) throw new ConvexError("Not authorized.");
+    if (review.status !== "pending")
+      throw new ConvexError("Review already decided.");
+    if (
+      actor.role !== "admin" &&
+      review.supervisorTherapistId !== resolved.therapistId
+    )
+      throw new ConvexError("Not authorized.");
 
     const note = await ctx.db.get(review.noteId);
     if (!note) throw new ConvexError("Note not found.");
@@ -254,15 +316,25 @@ export const supervisorApproveAndCosign = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (actor.role !== "supervisor" && actor.role !== "admin") throw new ConvexError("Forbidden");
+    if (actor.role !== "supervisor" && actor.role !== "admin")
+      throw new ConvexError("Forbidden");
 
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-    if (!resolved?.therapistId) throw new ConvexError("Therapist profile not found.");
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
+    if (!resolved?.therapistId)
+      throw new ConvexError("Therapist profile not found.");
 
     const review = await ctx.db.get(args.reviewId);
     if (!review) throw new ConvexError("Not found.");
-    if (review.status !== "pending") throw new ConvexError("Review already decided.");
-    if (actor.role !== "admin" && review.supervisorTherapistId !== resolved.therapistId) throw new ConvexError("Not authorized.");
+    if (review.status !== "pending")
+      throw new ConvexError("Review already decided.");
+    if (
+      actor.role !== "admin" &&
+      review.supervisorTherapistId !== resolved.therapistId
+    )
+      throw new ConvexError("Not authorized.");
 
     const note = await ctx.db.get(review.noteId);
     if (!note) throw new ConvexError("Note not found.");
@@ -270,12 +342,19 @@ export const supervisorApproveAndCosign = mutation({
 
     const submittedVersion = await ctx.db.get(review.noteVersionId);
     const currentVersion = await ctx.db.get(note.currentVersionId);
-    if (!submittedVersion || !currentVersion) throw new ConvexError("Missing note versions.");
+    if (!submittedVersion || !currentVersion)
+      throw new ConvexError("Missing note versions.");
 
     const now = Date.now();
     const deltaChars =
-      Math.abs((currentVersion.fieldsJson?.length ?? 0) - (submittedVersion.fieldsJson?.length ?? 0)) +
-      Math.abs((currentVersion.richTextJson?.length ?? 0) - (submittedVersion.richTextJson?.length ?? 0));
+      Math.abs(
+        (currentVersion.fieldsJson?.length ?? 0) -
+          (submittedVersion.fieldsJson?.length ?? 0),
+      ) +
+      Math.abs(
+        (currentVersion.richTextJson?.length ?? 0) -
+          (submittedVersion.richTextJson?.length ?? 0),
+      );
 
     await ctx.db.patch(review._id, {
       status: "approved",
@@ -296,14 +375,20 @@ export const supervisorApproveAndCosign = mutation({
       signedByClerkUserId: args.actorClerkUserId,
       updatedAt: now,
     });
-    await ctx.db.patch(note.currentVersionId, { signedAt: now, signedByClerkUserId: args.actorClerkUserId });
+    await ctx.db.patch(note.currentVersionId, {
+      signedAt: now,
+      signedByClerkUserId: args.actorClerkUserId,
+    });
 
     await ctx.db.insert("auditEvents", {
       actorId: args.actorClerkUserId,
       action: "supervision.approved_and_cosigned",
       resourceType: "supervisionReview",
       resourceId: String(review._id),
-      metadata: JSON.stringify({ noteId: String(note._id), supervisorEdited: note.currentVersionId !== review.noteVersionId }),
+      metadata: JSON.stringify({
+        noteId: String(note._id),
+        supervisorEdited: note.currentVersionId !== review.noteVersionId,
+      }),
       createdAt: now,
     });
 
@@ -321,14 +406,19 @@ export const supervisionLogForAssociate = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (actor.role !== "supervisor" && actor.role !== "admin") throw new ConvexError("Forbidden");
+    if (actor.role !== "supervisor" && actor.role !== "admin")
+      throw new ConvexError("Forbidden");
 
-    const fromMs = args.fromIso ? Date.parse(args.fromIso) : Date.now() - 180 * 24 * 60 * 60 * 1000;
+    const fromMs = args.fromIso
+      ? Date.parse(args.fromIso)
+      : Date.now() - 180 * 24 * 60 * 60 * 1000;
     const toMs = args.toIso ? Date.parse(args.toIso) : Date.now();
 
     const rows = await ctx.db
       .query("supervisionNoteReviews")
-      .withIndex("by_associate", (q) => q.eq("associateTherapistId", args.associateTherapistId))
+      .withIndex("by_associate", (q) =>
+        q.eq("associateTherapistId", args.associateTherapistId),
+      )
       .filter((q) => q.gte(q.field("submittedAt"), fromMs))
       .filter((q) => q.lte(q.field("submittedAt"), toMs))
       .order("asc")

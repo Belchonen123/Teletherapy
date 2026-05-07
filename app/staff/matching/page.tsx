@@ -2,7 +2,13 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,7 +30,8 @@ export default async function StaffMatchingPage() {
               Matching override
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              This sets a manual therapist suggestion that appears to the patient alongside AI-ranked matches.
+              This sets a manual therapist suggestion that appears to the
+              patient alongside AI-ranked matches.
             </p>
           </div>
           <Button asChild variant="outline">
@@ -36,7 +43,8 @@ export default async function StaffMatchingPage() {
           <CardHeader>
             <CardTitle>Suggest a therapist</CardTitle>
             <CardDescription>
-              Requires internal patient and therapist IDs. This is intentionally explicit while we build the chart UI.
+              Requires internal patient and therapist IDs. This is intentionally
+              explicit while we build the chart UI.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -44,16 +52,31 @@ export default async function StaffMatchingPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="grid gap-2">
                   <Label htmlFor="patientId">Patient ID</Label>
-                  <Input id="patientId" name="patientId" placeholder="patients/..." required />
+                  <Input
+                    id="patientId"
+                    name="patientId"
+                    placeholder="patients/..."
+                    required
+                  />
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="therapistId">Therapist ID</Label>
-                  <Input id="therapistId" name="therapistId" placeholder="therapists/..." required />
+                  <Input
+                    id="therapistId"
+                    name="therapistId"
+                    placeholder="therapists/..."
+                    required
+                  />
                 </div>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="reason">Reason (optional)</Label>
-                <Textarea id="reason" name="reason" rows={3} placeholder="Why this therapist is a good fit..." />
+                <Textarea
+                  id="reason"
+                  name="reason"
+                  rows={3}
+                  placeholder="Why this therapist is a good fit..."
+                />
               </div>
               <Button type="submit">Save override</Button>
             </form>
@@ -63,4 +86,3 @@ export default async function StaffMatchingPage() {
     </main>
   );
 }
-

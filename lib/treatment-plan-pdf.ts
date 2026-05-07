@@ -45,9 +45,13 @@ export async function buildTreatmentPlanPdf(args: {
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const signature =
-    args.signatureDataUrl && args.signatureDataUrl.startsWith("data:image/png;base64,")
+    args.signatureDataUrl &&
+    args.signatureDataUrl.startsWith("data:image/png;base64,")
       ? await pdf.embedPng(
-          Buffer.from(args.signatureDataUrl.replace("data:image/png;base64,", ""), "base64"),
+          Buffer.from(
+            args.signatureDataUrl.replace("data:image/png;base64,", ""),
+            "base64",
+          ),
         )
       : null;
 
@@ -166,7 +170,8 @@ export async function buildTreatmentPlanPdf(args: {
     if (goal.baseline) lines.push(`Baseline: ${goal.baseline}`);
     if (goal.target) lines.push(`Target: ${goal.target}`);
     if (goal.targetDateIso) lines.push(`Target date: ${goal.targetDateIso}`);
-    if (goal.modalities?.length) lines.push(`Modalities: ${goal.modalities.join(", ")}`);
+    if (goal.modalities?.length)
+      lines.push(`Modalities: ${goal.modalities.join(", ")}`);
     if (goal.frequency) lines.push(`Cadence: ${goal.frequency}`);
 
     const expanded = lines.flatMap((l) => wrapText(l, 96));

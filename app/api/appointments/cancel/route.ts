@@ -49,13 +49,16 @@ export async function POST(request: Request) {
     return Response.redirect(new URL("/patient/appointments", request.url));
   }
 
-  await getConvexServerClient().mutation(api.appointmentManagement.cancelByPatient, {
-    actorClerkUserId: userId,
-    targetPatientId: await getActivePatientIdFromCookies(),
-    appointmentId: parsed.data.appointmentId as Id<"appointments">,
-    reason: parsed.data.reason as CancelReason | undefined,
-    note: parsed.data.note,
-  });
+  await getConvexServerClient().mutation(
+    api.appointmentManagement.cancelByPatient,
+    {
+      actorClerkUserId: userId,
+      targetPatientId: await getActivePatientIdFromCookies(),
+      appointmentId: parsed.data.appointmentId as Id<"appointments">,
+      reason: parsed.data.reason as CancelReason | undefined,
+      note: parsed.data.note,
+    },
+  );
 
   return Response.redirect(new URL("/patient/appointments", request.url));
 }

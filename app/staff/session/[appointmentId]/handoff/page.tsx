@@ -5,14 +5,24 @@ import { ClipboardCheck } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/server";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { SessionHandoffClient } from "./ui";
 
-export default async function SessionHandoffPage({ params }: { params: Promise<{ appointmentId: string }> }) {
+export default async function SessionHandoffPage({
+  params,
+}: {
+  params: Promise<{ appointmentId: string }>;
+}) {
   await requireRole(["therapist", "supervisor", "admin"]);
   const { userId } = await auth();
   if (!userId) redirect("/staff/sign-in");
@@ -37,12 +47,19 @@ export default async function SessionHandoffPage({ params }: { params: Promise<{
       <section className="mx-auto max-w-4xl space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <Badge variant="secondary" className="mb-3 inline-flex items-center gap-2">
+            <Badge
+              variant="secondary"
+              className="mb-3 inline-flex items-center gap-2"
+            >
               <ClipboardCheck className="size-4" aria-hidden="true" />
               Session complete
             </Badge>
-            <h1 className="text-3xl font-semibold tracking-tight">Post-session handoff</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Finish notes, billing, and follow-ups without leaving loose ends.</p>
+            <h1 className="text-3xl font-semibold tracking-tight">
+              Post-session handoff
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Finish notes, billing, and follow-ups without leaving loose ends.
+            </p>
           </div>
           <Button asChild variant="outline">
             <Link href="/staff">Back</Link>
@@ -52,14 +69,19 @@ export default async function SessionHandoffPage({ params }: { params: Promise<{
         <Card>
           <CardHeader>
             <CardTitle>Checklist</CardTitle>
-            <CardDescription>Must-do items keep documentation and billing consistent.</CardDescription>
+            <CardDescription>
+              Must-do items keep documentation and billing consistent.
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <SessionHandoffClient clerkUserId={userId} appointmentId={appointmentId as Id<"appointments">} initial={data} />
+            <SessionHandoffClient
+              clerkUserId={userId}
+              appointmentId={appointmentId as Id<"appointments">}
+              initial={data}
+            />
           </CardContent>
         </Card>
       </section>
     </main>
   );
 }
-

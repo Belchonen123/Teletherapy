@@ -13,7 +13,10 @@ export function PreJoinDeviceTest({
   const [micStatus, setMicStatus] = useState<MediaStatus>("idle");
   const [stream, setStream] = useState<MediaStream | null>(null);
 
-  const ready = useMemo(() => camStatus === "ok" && micStatus === "ok", [camStatus, micStatus]);
+  const ready = useMemo(
+    () => camStatus === "ok" && micStatus === "ok",
+    [camStatus, micStatus],
+  );
 
   useEffect(() => {
     onReadyChange(ready);
@@ -27,13 +30,19 @@ export function PreJoinDeviceTest({
 
   async function requestDevices() {
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const s = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: true,
+      });
       setStream(s);
       setCamStatus("ok");
       setMicStatus("ok");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "permission_error";
-      if (msg.toLowerCase().includes("denied") || msg.toLowerCase().includes("permission")) {
+      if (
+        msg.toLowerCase().includes("denied") ||
+        msg.toLowerCase().includes("permission")
+      ) {
         setCamStatus("blocked");
         setMicStatus("blocked");
       } else {
@@ -59,17 +68,21 @@ export function PreJoinDeviceTest({
       <div className="grid gap-2 text-sm text-muted-foreground">
         <p>
           Camera:{" "}
-          <span className={camStatus === "ok" ? "text-foreground" : ""}>{camStatus}</span>
+          <span className={camStatus === "ok" ? "text-foreground" : ""}>
+            {camStatus}
+          </span>
         </p>
         <p>
           Microphone:{" "}
-          <span className={micStatus === "ok" ? "text-foreground" : ""}>{micStatus}</span>
+          <span className={micStatus === "ok" ? "text-foreground" : ""}>
+            {micStatus}
+          </span>
         </p>
         <p className="text-xs">
-          If your browser asks for permissions, choose Allow. iOS Safari works best when you disable Low Power Mode.
+          If your browser asks for permissions, choose Allow. iOS Safari works
+          best when you disable Low Power Mode.
         </p>
       </div>
     </div>
   );
 }
-

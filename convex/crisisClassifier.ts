@@ -102,7 +102,9 @@ function looksLikeQuotedOrHypothetical(text: string) {
   );
 }
 
-export function classifyCrisisSignals(inputs: { source: "transcript" | "chat"; text: string }[]): CrisisSignal | null {
+export function classifyCrisisSignals(
+  inputs: { source: "transcript" | "chat"; text: string }[],
+): CrisisSignal | null {
   const joined = normalize(inputs.map((i) => i.text).join("\n"));
   if (!joined) return null;
 
@@ -151,8 +153,12 @@ export function classifyCrisisSignals(inputs: { source: "transcript" | "chat"; t
   if (!candidates.length) return null;
 
   // Prefer suicide > homicide > abuse when close, but mainly sort by confidence.
-  const weight = (c: CrisisCategory) => (c === "suicide" ? 0.02 : c === "homicide" ? 0.01 : 0);
-  candidates.sort((a, b) => (b.confidence + weight(b.category)) - (a.confidence + weight(a.category)));
+  const weight = (c: CrisisCategory) =>
+    c === "suicide" ? 0.02 : c === "homicide" ? 0.01 : 0;
+  candidates.sort(
+    (a, b) =>
+      b.confidence + weight(b.category) - (a.confidence + weight(a.category)),
+  );
 
   const top = candidates[0] ?? null;
   if (!top) return null;
@@ -161,4 +167,3 @@ export function classifyCrisisSignals(inputs: { source: "transcript" | "chat"; t
   if (top.confidence < 0.55) return null;
   return top;
 }
-

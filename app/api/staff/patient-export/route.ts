@@ -28,7 +28,14 @@ export async function GET(request: Request) {
     actorClerkUserId: userId,
     patientId: patientId as Id<"patients">,
     from: Date.now() - 365 * 24 * 60 * 60 * 1000,
-    includeTypes: ["screening", "note", "treatment_plan", "homework", "crisis", "appointment"],
+    includeTypes: [
+      "screening",
+      "note",
+      "treatment_plan",
+      "homework",
+      "crisis",
+      "appointment",
+    ],
   });
 
   // Require ROI consent for export.
@@ -42,7 +49,10 @@ export async function GET(request: Request) {
   );
   if (!roi) {
     return jsonResponse(
-      { error: "Export requires signed Release of Information consent for this patient." },
+      {
+        error:
+          "Export requires signed Release of Information consent for this patient.",
+      },
       403,
     );
   }
@@ -54,11 +64,18 @@ export async function GET(request: Request) {
     );
   }
 
-  return new Response(JSON.stringify({ patientId, exportedAt: new Date().toISOString(), timeline }, null, 2), {
-    status: 200,
-    headers: {
-      "Content-Type": "application/json",
-      "Content-Disposition": `attachment; filename=\"patient-${patientId}-export.json\"`,
+  return new Response(
+    JSON.stringify(
+      { patientId, exportedAt: new Date().toISOString(), timeline },
+      null,
+      2,
+    ),
+    {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Disposition": `attachment; filename=\"patient-${patientId}-export.json\"`,
+      },
     },
-  });
+  );
 }

@@ -2,7 +2,13 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { requireRole } from "@/lib/auth/server";
@@ -16,17 +22,22 @@ export default async function StaffCapacityPage({
 
   const params = await searchParams;
   const daysRaw = typeof params.days === "string" ? Number(params.days) : 7;
-  const days = Number.isFinite(daysRaw) ? Math.min(30, Math.max(1, daysRaw)) : 7;
+  const days = Number.isFinite(daysRaw)
+    ? Math.min(30, Math.max(1, daysRaw))
+    : 7;
 
   const now = Date.now();
   const rangeStartUtcMs = now;
   const rangeEndUtcMs = now + days * 24 * 60 * 60 * 1000;
 
-  const capacity = await getConvexServerClient().query(api.availability.getPracticeCapacity, {
-    actorClerkUserId: clerkUserId,
-    rangeStartUtcMs,
-    rangeEndUtcMs,
-  });
+  const capacity = await getConvexServerClient().query(
+    api.availability.getPracticeCapacity,
+    {
+      actorClerkUserId: clerkUserId,
+      rangeStartUtcMs,
+      rangeEndUtcMs,
+    },
+  );
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
@@ -38,7 +49,8 @@ export default async function StaffCapacityPage({
             </Badge>
             <h1 className="text-3xl font-semibold tracking-tight">Capacity</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Practice-wide availability snapshot for the next {days} days (30-minute slot count).
+              Practice-wide availability snapshot for the next {days} days
+              (30-minute slot count).
             </p>
           </div>
           <Button asChild variant="outline">
@@ -50,7 +62,8 @@ export default async function StaffCapacityPage({
           <CardHeader>
             <CardTitle>Therapist capacity</CardTitle>
             <CardDescription>
-              This is a scheduling precursor for the front desk. Booking rules, appointment holds, and waitlists come next.
+              This is a scheduling precursor for the front desk. Booking rules,
+              appointment holds, and waitlists come next.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -65,11 +78,16 @@ export default async function StaffCapacityPage({
                   </thead>
                   <tbody>
                     {capacity.map((row) => (
-                      <tr key={row.therapistId} className="border-b border-border/70">
+                      <tr
+                        key={row.therapistId}
+                        className="border-b border-border/70"
+                      >
                         <td className="py-4 pr-4">
                           <p className="font-medium">{row.displayName}</p>
                         </td>
-                        <td className="px-4 py-4 text-muted-foreground">{row.availableSlots}</td>
+                        <td className="px-4 py-4 text-muted-foreground">
+                          {row.availableSlots}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -77,7 +95,8 @@ export default async function StaffCapacityPage({
               </div>
             ) : (
               <p className="rounded-md border border-dashed border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-                No capacity data yet. Therapists need to add weekly rules under My availability.
+                No capacity data yet. Therapists need to add weekly rules under
+                My availability.
               </p>
             )}
           </CardContent>
@@ -86,4 +105,3 @@ export default async function StaffCapacityPage({
     </main>
   );
 }
-

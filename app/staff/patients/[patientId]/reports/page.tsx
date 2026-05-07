@@ -2,14 +2,26 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { requireRole } from "@/lib/auth/server";
 import { getConvexServerClient } from "@/lib/convex-server";
 
-export default async function PatientReportsPage(props: { params: Promise<{ patientId: string }> }) {
-  const { clerkUserId } = await requireRole(["therapist", "supervisor", "admin"]);
+export default async function PatientReportsPage(props: {
+  params: Promise<{ patientId: string }>;
+}) {
+  const { clerkUserId } = await requireRole([
+    "therapist",
+    "supervisor",
+    "admin",
+  ]);
   const { patientId } = await props.params;
 
   const convex = getConvexServerClient();
@@ -28,7 +40,8 @@ export default async function PatientReportsPage(props: { params: Promise<{ pati
             </Badge>
             <h1 className="text-3xl font-semibold tracking-tight">Reports</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Mandatory reporting and duty-to-warn documentation (restricted access).
+              Mandatory reporting and duty-to-warn documentation (restricted
+              access).
             </p>
           </div>
           <div className="flex gap-2">
@@ -36,7 +49,9 @@ export default async function PatientReportsPage(props: { params: Promise<{ pati
               <Link href={`/staff/patients/${patientId}`}>Back</Link>
             </Button>
             <Button asChild>
-              <Link href={`/staff/patients/${patientId}/reports/new`}>New report</Link>
+              <Link href={`/staff/patients/${patientId}/reports/new`}>
+                New report
+              </Link>
             </Button>
           </div>
         </div>
@@ -44,24 +59,34 @@ export default async function PatientReportsPage(props: { params: Promise<{ pati
         <Card>
           <CardHeader>
             <CardTitle>Mandatory reports</CardTitle>
-            <CardDescription>Initiated reports notify supervisor/legal admin immediately.</CardDescription>
+            <CardDescription>
+              Initiated reports notify supervisor/legal admin immediately.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {!reports.length ? (
               <p className="text-sm text-muted-foreground">No reports yet.</p>
             ) : (
               reports.map((r) => (
-                <div key={String(r.reportId)} className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div
+                  key={String(r.reportId)}
+                  className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
                   <div className="text-sm">
                     <div className="font-semibold">
                       {r.reportType.replaceAll("_", " ")} · {r.status}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {new Date(r.createdAt).toLocaleString()} · State {r.state} · Legal hold {r.legalHold ? "on" : "off"}
+                      {new Date(r.createdAt).toLocaleString()} · State {r.state}{" "}
+                      · Legal hold {r.legalHold ? "on" : "off"}
                     </div>
                   </div>
                   <Button asChild size="sm" variant="outline">
-                    <Link href={`/staff/reports/mandatory/${String(r.reportId)}`}>Open</Link>
+                    <Link
+                      href={`/staff/reports/mandatory/${String(r.reportId)}`}
+                    >
+                      Open
+                    </Link>
                   </Button>
                 </div>
               ))
@@ -72,4 +97,3 @@ export default async function PatientReportsPage(props: { params: Promise<{ pati
     </main>
   );
 }
-

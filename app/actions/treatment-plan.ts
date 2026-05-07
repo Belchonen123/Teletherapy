@@ -11,7 +11,9 @@ import { requireRole } from "@/lib/auth/server";
 type GoalStatus = "in_progress" | "achieved" | "modified" | "discontinued";
 
 function toStringValue(raw: FormDataEntryValue | null) {
-  return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : undefined;
+  return typeof raw === "string" && raw.trim().length > 0
+    ? raw.trim()
+    : undefined;
 }
 
 function toNumberValue(raw: FormDataEntryValue | null) {
@@ -106,7 +108,9 @@ export async function addTreatmentGoal(formData: FormData) {
     measure: toStringValue(formData.get("measure")),
     baseline: toStringValue(formData.get("baseline")),
     target: toStringValue(formData.get("target")),
-    targetDate: Number.isFinite(targetDate as number) ? (targetDate as number) : undefined,
+    targetDate: Number.isFinite(targetDate as number)
+      ? (targetDate as number)
+      : undefined,
     modalities,
     frequency: toStringValue(formData.get("frequency")),
   });
@@ -124,8 +128,16 @@ export async function updateTreatmentGoal(formData: FormData) {
   if (!patientId || !goalId) throw new Error("Missing goal identifiers.");
 
   const status = toStringValue(formData.get("status"));
-  const allowed = new Set<GoalStatus>(["in_progress", "achieved", "modified", "discontinued"]);
-  const statusValue: GoalStatus | undefined = status && allowed.has(status as GoalStatus) ? (status as GoalStatus) : undefined;
+  const allowed = new Set<GoalStatus>([
+    "in_progress",
+    "achieved",
+    "modified",
+    "discontinued",
+  ]);
+  const statusValue: GoalStatus | undefined =
+    status && allowed.has(status as GoalStatus)
+      ? (status as GoalStatus)
+      : undefined;
 
   await getConvexServerClient().mutation(api.treatmentPlans.updateGoal, {
     actorClerkUserId: userId,

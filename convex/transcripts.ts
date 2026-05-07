@@ -1,5 +1,10 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
@@ -15,7 +20,10 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
     .unique();
 }
 
-async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
+async function resolveTherapistIdForActor(
+  ctx: QueryCtx | MutationCtx,
+  clerkUserId: string,
+) {
   const appUser = await getAppUser(ctx, clerkUserId);
   if (!appUser || appUser.deletedAt) return null;
   if (!isStaff(appUser.role as AppRole)) return null;
@@ -24,19 +32,24 @@ async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUser
     .query("therapists")
     .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
     .unique();
-  if (byClerk) return { role: appUser.role as AppRole, therapistId: byClerk._id };
+  if (byClerk)
+    return { role: appUser.role as AppRole, therapistId: byClerk._id };
 
   if (appUser.email) {
     const byEmail = await ctx.db
       .query("therapists")
       .withIndex("by_email", (q) => q.eq("email", appUser.email ?? ""))
       .unique();
-    if (byEmail) return { role: appUser.role as AppRole, therapistId: byEmail._id };
+    if (byEmail)
+      return { role: appUser.role as AppRole, therapistId: byEmail._id };
   }
   return { role: appUser.role as AppRole, therapistId: null };
 }
 
-async function resolvePatientIdForActor(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
+async function resolvePatientIdForActor(
+  ctx: QueryCtx | MutationCtx,
+  clerkUserId: string,
+) {
   const patient = await ctx.db
     .query("patients")
     .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
@@ -44,7 +57,11 @@ async function resolvePatientIdForActor(ctx: QueryCtx | MutationCtx, clerkUserId
   return patient?._id ?? null;
 }
 
-async function assertCanAccessSession(ctx: QueryCtx | MutationCtx, actorClerkUserId: string, sessionId: Id<"sessions">) {
+async function assertCanAccessSession(
+  ctx: QueryCtx | MutationCtx,
+  actorClerkUserId: string,
+  sessionId: Id<"sessions">,
+) {
   const actor = await getAppUser(ctx, actorClerkUserId);
   if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
 
@@ -56,29 +73,60 @@ async function assertCanAccessSession(ctx: QueryCtx | MutationCtx, actorClerkUse
 
   const patientId = await resolvePatientIdForActor(ctx, actorClerkUserId);
   const therapist = await resolveTherapistIdForActor(ctx, actorClerkUserId);
-  const isPatient = actor.role === "patient" && patientId && patientId === session.patientId && patientId === appt.patientId;
-  const isTherapist = Boolean(therapist?.therapistId && therapist.therapistId === session.therapistId && therapist.therapistId === appt.therapistId);
+  const isPatient =
+    actor.role === "patient" &&
+    patientId &&
+    patientId === session.patientId &&
+    patientId === appt.patientId;
+  const isTherapist = Boolean(
+    therapist?.therapistId &&
+    therapist.therapistId === session.therapistId &&
+    therapist.therapistId === appt.therapistId,
+  );
   if (!isPatient && !isTherapist) throw new ConvexError("Not authorized.");
 
-  return { actorRole: actor.role as AppRole, session, appt, patientId, therapist };
+  return {
+    actorRole: actor.role as AppRole,
+    session,
+    appt,
+    patientId,
+    therapist,
+  };
 }
 
 export const recordTranscriptionConsent = mutation({
-  args: { actorClerkUserId: v.string(), sessionId: v.id("sessions"), agreed: v.boolean() },
+  args: {
+    actorClerkUserId: v.string(),
+    sessionId: v.id("sessions"),
+    agreed: v.boolean(),
+  },
   handler: async (ctx, args) => {
     if (!args.agreed) throw new ConvexError("Consent required.");
-    const { actorRole, session } = await assertCanAccessSession(ctx, args.actorClerkUserId, args.sessionId);
+    const { actorRole, session } = await assertCanAccessSession(
+      ctx,
+      args.actorClerkUserId,
+      args.sessionId,
+    );
     const now = Date.now();
 
     if (actorRole === "patient") {
-      await ctx.db.patch(session._id, { patientTranscriptionConsentedAt: now, updatedAt: now });
+      await ctx.db.patch(session._id, {
+        patientTranscriptionConsentedAt: now,
+        updatedAt: now,
+      });
     } else {
-      await ctx.db.patch(session._id, { therapistTranscriptionConsentedAt: now, updatedAt: now });
+      await ctx.db.patch(session._id, {
+        therapistTranscriptionConsentedAt: now,
+        updatedAt: now,
+      });
     }
 
     await ctx.db.insert("auditEvents", {
       actorId: args.actorClerkUserId,
-      action: actorRole === "patient" ? "transcription_consent.patient" : "transcription_consent.staff",
+      action:
+        actorRole === "patient"
+          ? "transcription_consent.patient"
+          : "transcription_consent.staff",
       resourceType: "session",
       resourceId: String(session._id),
       createdAt: now,
@@ -87,16 +135,28 @@ export const recordTranscriptionConsent = mutation({
 });
 
 export const setTranscriptionEnabled = mutation({
-  args: { actorClerkUserId: v.string(), sessionId: v.id("sessions"), enabled: v.boolean() },
+  args: {
+    actorClerkUserId: v.string(),
+    sessionId: v.id("sessions"),
+    enabled: v.boolean(),
+  },
   handler: async (ctx, args) => {
-    const { actorRole, session } = await assertCanAccessSession(ctx, args.actorClerkUserId, args.sessionId);
+    const { actorRole, session } = await assertCanAccessSession(
+      ctx,
+      args.actorClerkUserId,
+      args.sessionId,
+    );
     if (!isStaff(actorRole)) throw new ConvexError("Not authorized.");
 
     const now = Date.now();
     await ctx.db.patch(session._id, {
       transcriptionEnabled: args.enabled,
-      transcriptionStartedAt: args.enabled ? now : session.transcriptionStartedAt,
-      transcriptionStoppedAt: !args.enabled ? now : session.transcriptionStoppedAt,
+      transcriptionStartedAt: args.enabled
+        ? now
+        : session.transcriptionStartedAt,
+      transcriptionStoppedAt: !args.enabled
+        ? now
+        : session.transcriptionStoppedAt,
       updatedAt: now,
     });
     await ctx.db.insert("auditEvents", {
@@ -123,7 +183,10 @@ export const listSegments = query({
 
 // Internal helper for server-side actions (handoff drafting, etc.).
 export const listSegmentsInternal = query({
-  args: { appointmentId: v.id("appointments"), internalJobKey: v.optional(v.string()) },
+  args: {
+    appointmentId: v.id("appointments"),
+    internalJobKey: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     const expected = process.env.CONVEX_INTERNAL_JOB_KEY;
     if (!expected) return null;
@@ -131,7 +194,9 @@ export const listSegmentsInternal = query({
 
     return await ctx.db
       .query("transcriptSegments")
-      .withIndex("by_appointment", (q) => q.eq("appointmentId", args.appointmentId))
+      .withIndex("by_appointment", (q) =>
+        q.eq("appointmentId", args.appointmentId),
+      )
       .order("asc")
       .take(2000);
   },
@@ -143,14 +208,24 @@ export const upsertSegment = mutation({
     sessionId: v.id("sessions"),
     providerSegmentId: v.optional(v.string()),
     speakerLabel: v.string(),
-    speakerRole: v.optional(v.union(v.literal("patient"), v.literal("therapist"), v.literal("unknown"))),
+    speakerRole: v.optional(
+      v.union(
+        v.literal("patient"),
+        v.literal("therapist"),
+        v.literal("unknown"),
+      ),
+    ),
     text: v.string(),
     confidence: v.optional(v.number()),
     startMs: v.optional(v.number()),
     endMs: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const { actorRole, session } = await assertCanAccessSession(ctx, args.actorClerkUserId, args.sessionId);
+    const { actorRole, session } = await assertCanAccessSession(
+      ctx,
+      args.actorClerkUserId,
+      args.sessionId,
+    );
     if (!isStaff(actorRole)) throw new ConvexError("Not authorized.");
 
     const now = Date.now();
@@ -164,7 +239,10 @@ export const upsertSegment = mutation({
       speakerLabel: args.speakerLabel.slice(0, 40),
       speakerRole: args.speakerRole,
       text,
-      confidence: typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : undefined,
+      confidence:
+        typeof args.confidence === "number"
+          ? Math.max(0, Math.min(1, args.confidence))
+          : undefined,
       startMs: args.startMs,
       endMs: args.endMs,
       createdAt: now,
@@ -174,15 +252,26 @@ export const upsertSegment = mutation({
 });
 
 export const editSegment = mutation({
-  args: { actorClerkUserId: v.string(), segmentId: v.id("transcriptSegments"), editedText: v.string() },
+  args: {
+    actorClerkUserId: v.string(),
+    segmentId: v.id("transcriptSegments"),
+    editedText: v.string(),
+  },
   handler: async (ctx, args) => {
     const seg = await ctx.db.get(args.segmentId);
     if (!seg) throw new ConvexError("Not found.");
-    const { actorRole } = await assertCanAccessSession(ctx, args.actorClerkUserId, seg.sessionId);
+    const { actorRole } = await assertCanAccessSession(
+      ctx,
+      args.actorClerkUserId,
+      seg.sessionId,
+    );
     if (!isStaff(actorRole)) throw new ConvexError("Not authorized.");
 
     const now = Date.now();
-    await ctx.db.patch(seg._id, { editedText: args.editedText.trim().slice(0, 5000), updatedAt: now });
+    await ctx.db.patch(seg._id, {
+      editedText: args.editedText.trim().slice(0, 5000),
+      updatedAt: now,
+    });
     await ctx.db.insert("auditEvents", {
       actorId: args.actorClerkUserId,
       action: "transcript.segment_edited",
@@ -194,9 +283,18 @@ export const editSegment = mutation({
 });
 
 export const addMarker = mutation({
-  args: { actorClerkUserId: v.string(), sessionId: v.id("sessions"), segmentId: v.optional(v.id("transcriptSegments")), note: v.string() },
+  args: {
+    actorClerkUserId: v.string(),
+    sessionId: v.id("sessions"),
+    segmentId: v.optional(v.id("transcriptSegments")),
+    note: v.string(),
+  },
   handler: async (ctx, args) => {
-    const { actorRole, session } = await assertCanAccessSession(ctx, args.actorClerkUserId, args.sessionId);
+    const { actorRole, session } = await assertCanAccessSession(
+      ctx,
+      args.actorClerkUserId,
+      args.sessionId,
+    );
     if (!isStaff(actorRole)) throw new ConvexError("Not authorized.");
 
     const now = Date.now();
@@ -223,13 +321,23 @@ export const addMarker = mutation({
 });
 
 export const searchSegmentsByPatient = query({
-  args: { actorClerkUserId: v.string(), patientId: v.id("patients"), q: v.string() },
+  args: {
+    actorClerkUserId: v.string(),
+    patientId: v.id("patients"),
+    q: v.string(),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
 
-    const therapist = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-    const canView = Boolean(therapist?.therapistId) || actor.role === "supervisor" || actor.role === "admin";
+    const therapist = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
+    const canView =
+      Boolean(therapist?.therapistId) ||
+      actor.role === "supervisor" ||
+      actor.role === "admin";
     if (!canView) return [];
 
     const q = args.q.trim().toLowerCase();
@@ -252,7 +360,9 @@ export const searchSegmentsByPatient = query({
     for (const s of sessions) {
       const segments = await ctx.db
         .query("transcriptSegments")
-        .withIndex("by_appointment", (q2) => q2.eq("appointmentId", s.appointmentId))
+        .withIndex("by_appointment", (q2) =>
+          q2.eq("appointmentId", s.appointmentId),
+        )
         .order("desc")
         .take(300);
 

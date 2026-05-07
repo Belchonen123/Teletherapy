@@ -31,4 +31,3 @@ export async function POST(request: Request) {
   // Simple TwiML-ish response isn't required for inbound SMS webhooks; 200 is enough.
   return new Response("ok", { status: 200 });
 }
-

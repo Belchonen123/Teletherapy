@@ -10,7 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { emptyFields, sectionLabel, templateLabel, type NoteTemplateType } from "@/lib/note-templates";
+import {
+  emptyFields,
+  sectionLabel,
+  templateLabel,
+  type NoteTemplateType,
+} from "@/lib/note-templates";
 import { searchIcd10Mh } from "@/lib/icd10-mental-health";
 
 type NoteDTO = {
@@ -40,8 +45,17 @@ function ageBadge(hours: number) {
   return { label: "<24h", variant: "outline" as const };
 }
 
-export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: string; initial: NoteDTO }) {
-  const live = useQuery(api.structuredNotes.getNote, { actorClerkUserId: clerkUserId, noteId: initial.noteId });
+export function StructuredNoteEditor({
+  clerkUserId,
+  initial,
+}: {
+  clerkUserId: string;
+  initial: NoteDTO;
+}) {
+  const live = useQuery(api.structuredNotes.getNote, {
+    actorClerkUserId: clerkUserId,
+    noteId: initial.noteId,
+  });
   const note = (live ?? initial) as NoteDTO;
   const supervision = useQuery(api.supervision.getReviewForNote, {
     actorClerkUserId: clerkUserId,
@@ -49,7 +63,9 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
   });
 
   const saveDraft = useMutation(api.structuredNotes.saveDraft);
-  const requestReview = useMutation(api.structuredNotes.requestSupervisorReview);
+  const requestReview = useMutation(
+    api.structuredNotes.requestSupervisorReview,
+  );
   const signFinal = useMutation(api.structuredNotes.signFinal);
   const amend = useMutation(api.structuredNotes.amendSigned);
   const markReviewed = useMutation(api.structuredNotes.markSectionReviewed);
@@ -58,31 +74,54 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
   const acceptDx = useMutation(api.diagnoses.acceptSuggestion);
   const addDx = useMutation(api.diagnoses.addDiagnosis);
 
-  const [template, setTemplate] = useState<NoteTemplateType>(note.template ?? "soap");
-  const [fields, setFields] = useState<Record<string, string>>(() => ({ ...emptyFields(note.template ?? "soap"), ...(note.fields ?? {}) }));
+  const [template, setTemplate] = useState<NoteTemplateType>(
+    note.template ?? "soap",
+  );
+  const [fields, setFields] = useState<Record<string, string>>(() => ({
+    ...emptyFields(note.template ?? "soap"),
+    ...(note.fields ?? {}),
+  }));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [dxBusy, setDxBusy] = useState(false);
   const [dxSuggestions, setDxSuggestions] = useState<
-    Array<{ code: string; title: string; axis: "primary" | "secondary" | "tertiary"; reasoning: string; evidence: string[]; confidence: number }>
+    Array<{
+      code: string;
+      title: string;
+      axis: "primary" | "secondary" | "tertiary";
+      reasoning: string;
+      evidence: string[];
+      confidence: number;
+    }>
   >([]);
   const [dxSuggestionId, setDxSuggestionId] = useState<string | null>(null);
   const [dxQuery, setDxQuery] = useState("");
   const [dxOverrideCode, setDxOverrideCode] = useState("");
   const [dxOverrideTitle, setDxOverrideTitle] = useState("");
 
-  const ageHours = useMemo(() => (Date.now() - note.updatedAt) / 3600000, [note.updatedAt]);
+  const ageHours = useMemo(
+    () => (Date.now() - note.updatedAt) / 3600000,
+    [note.updatedAt],
+  );
   const badge = ageBadge(ageHours);
 
   const keys = useMemo(() => Object.keys(emptyFields(template)), [template]);
-  const reviewed = useMemo(() => new Set(note.reviewedSections ?? []), [note.reviewedSections]);
+  const reviewed = useMemo(
+    () => new Set(note.reviewedSections ?? []),
+    [note.reviewedSections],
+  );
 
   async function doSave() {
     setErr(null);
     setBusy(true);
     try {
-      await saveDraft({ actorClerkUserId: clerkUserId, noteId: note.noteId, template, fields });
+      await saveDraft({
+        actorClerkUserId: clerkUserId,
+        noteId: note.noteId,
+        template,
+        fields,
+      });
       setSavedAt(Date.now());
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not save.");
@@ -101,8 +140,12 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
           </p>
           {supervision.supervisorComments ? (
             <div className="mt-3 rounded-md border border-border bg-background p-3">
-              <p className="text-xs font-semibold text-muted-foreground">Supervisor comments</p>
-              <p className="mt-2 whitespace-pre-wrap text-sm">{supervision.supervisorComments}</p>
+              <p className="text-xs font-semibold text-muted-foreground">
+                Supervisor comments
+              </p>
+              <p className="mt-2 whitespace-pre-wrap text-sm">
+                {supervision.supervisorComments}
+              </p>
             </div>
           ) : null}
         </div>
@@ -112,7 +155,9 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
         <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
           <p className="font-semibold text-destructive">Revisions requested</p>
           {supervision.supervisorComments ? (
-            <p className="mt-2 whitespace-pre-wrap text-sm">{supervision.supervisorComments}</p>
+            <p className="mt-2 whitespace-pre-wrap text-sm">
+              {supervision.supervisorComments}
+            </p>
           ) : (
             <p className="mt-2 text-sm">Supervisor requested revisions.</p>
           )}
@@ -123,7 +168,8 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
         <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm">
           <p className="font-semibold">AI draft, please review and edit</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Drafted from transcript using {note.aiDraft.model ?? "Claude"}. Every section must be reviewed before signing.
+            Drafted from transcript using {note.aiDraft.model ?? "Claude"}.
+            Every section must be reviewed before signing.
           </p>
         </div>
       ) : null}
@@ -136,13 +182,25 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
           <span>Version {note.version}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant={template === "soap" ? "default" : "outline"} onClick={() => setTemplate("soap")}>
+          <Button
+            size="sm"
+            variant={template === "soap" ? "default" : "outline"}
+            onClick={() => setTemplate("soap")}
+          >
             SOAP
           </Button>
-          <Button size="sm" variant={template === "dap" ? "default" : "outline"} onClick={() => setTemplate("dap")}>
+          <Button
+            size="sm"
+            variant={template === "dap" ? "default" : "outline"}
+            onClick={() => setTemplate("dap")}
+          >
             DAP
           </Button>
-          <Button size="sm" variant={template === "birp" ? "default" : "outline"} onClick={() => setTemplate("birp")}>
+          <Button
+            size="sm"
+            variant={template === "birp" ? "default" : "outline"}
+            onClick={() => setTemplate("birp")}
+          >
             BIRP
           </Button>
           <Button
@@ -153,9 +211,16 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
               setErr(null);
               setBusy(true);
               try {
-                await generateAiDraft({ actorClerkUserId: clerkUserId, noteId: note.noteId });
+                await generateAiDraft({
+                  actorClerkUserId: clerkUserId,
+                  noteId: note.noteId,
+                });
               } catch (e) {
-                setErr(e instanceof Error ? e.message : "Could not generate AI draft.");
+                setErr(
+                  e instanceof Error
+                    ? e.message
+                    : "Could not generate AI draft.",
+                );
               } finally {
                 setBusy(false);
               }
@@ -191,12 +256,16 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
               className="mt-2"
               rows={5}
               value={fields[k] ?? ""}
-              onChange={(e) => setFields((f) => ({ ...f, [k]: e.target.value }))}
+              onChange={(e) =>
+                setFields((f) => ({ ...f, [k]: e.target.value }))
+              }
               placeholder={`${sectionLabel(k)}…`}
             />
             {note.aiDraft && note.aiSnippets?.[k]?.length ? (
               <div className="mt-3 rounded-md border bg-muted/30 p-3">
-                <p className="text-xs font-semibold text-muted-foreground">Source snippets</p>
+                <p className="text-xs font-semibold text-muted-foreground">
+                  Source snippets
+                </p>
                 <div className="mt-2 space-y-2">
                   {note.aiSnippets[k].map((s, idx) => (
                     <p key={idx} className="text-xs text-muted-foreground">
@@ -212,7 +281,9 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
 
       <div className="rounded-md border p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold">ICD-10 suggestions (confirm before attaching)</p>
+          <p className="text-sm font-semibold">
+            ICD-10 suggestions (confirm before attaching)
+          </p>
           <Button
             size="sm"
             variant="outline"
@@ -221,22 +292,35 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
               setErr(null);
               setDxBusy(true);
               try {
-                const res = await suggestDx({ actorClerkUserId: clerkUserId, noteId: note.noteId });
+                const res = await suggestDx({
+                  actorClerkUserId: clerkUserId,
+                  noteId: note.noteId,
+                });
                 setDxSuggestions(res.suggestions ?? []);
                 setDxSuggestionId(res.suggestionId ?? null);
               } catch (e) {
-                setErr(e instanceof Error ? e.message : "Could not generate diagnosis suggestions.");
+                setErr(
+                  e instanceof Error
+                    ? e.message
+                    : "Could not generate diagnosis suggestions.",
+                );
               } finally {
                 setDxBusy(false);
               }
             }}
           >
-            {dxBusy ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : null}
+            {dxBusy ? (
+              <Loader2
+                className="mr-2 size-4 animate-spin"
+                aria-hidden="true"
+              />
+            ) : null}
             Suggest ICD-10
           </Button>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Decision support only. Therapist must confirm. Rationale references note + screening context; avoid copying DSM text verbatim.
+          Decision support only. Therapist must confirm. Rationale references
+          note + screening context; avoid copying DSM text verbatim.
         </p>
 
         {dxSuggestions.length ? (
@@ -249,7 +333,8 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
                       {s.code} {s.title}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Axis: {s.axis} · Confidence {Math.round(s.confidence * 100)}%
+                      Axis: {s.axis} · Confidence{" "}
+                      {Math.round(s.confidence * 100)}%
                     </p>
                   </div>
                   <Button
@@ -258,7 +343,10 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
                     disabled={!dxSuggestionId}
                     onClick={async () => {
                       if (!dxSuggestionId) return;
-                      const onset = window.prompt("Onset date (YYYY-MM-DD, optional):", "");
+                      const onset = window.prompt(
+                        "Onset date (YYYY-MM-DD, optional):",
+                        "",
+                      );
                       try {
                         await addDx({
                           actorClerkUserId: clerkUserId,
@@ -274,13 +362,22 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
                         });
                         await acceptDx({
                           actorClerkUserId: clerkUserId,
-                          suggestionId: dxSuggestionId as unknown as Id<"diagnosisSuggestions">,
-                          diagnosesJson: JSON.stringify([{ code: s.code, title: s.title, axis: s.axis }]),
+                          suggestionId:
+                            dxSuggestionId as unknown as Id<"diagnosisSuggestions">,
+                          diagnosesJson: JSON.stringify([
+                            { code: s.code, title: s.title, axis: s.axis },
+                          ]),
                           overrideUsed: false,
                         });
-                        window.posthog?.capture?.("dx_suggestion_accepted", { code: s.code });
+                        window.posthog?.capture?.("dx_suggestion_accepted", {
+                          code: s.code,
+                        });
                       } catch (e) {
-                        setErr(e instanceof Error ? e.message : "Could not accept diagnosis.");
+                        setErr(
+                          e instanceof Error
+                            ? e.message
+                            : "Could not accept diagnosis.",
+                        );
                       }
                     }}
                   >
@@ -303,7 +400,9 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
         ) : null}
 
         <div className="mt-4 rounded-md border bg-muted/20 p-3">
-          <p className="text-xs font-semibold text-muted-foreground">Override / search codes</p>
+          <p className="text-xs font-semibold text-muted-foreground">
+            Override / search codes
+          </p>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <input
               value={dxQuery}
@@ -339,7 +438,8 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
                     setDxOverrideTitle(r.title);
                   }}
                 >
-                  <span className="font-medium">{r.code}</span> <span className="text-muted-foreground">{r.title}</span>
+                  <span className="font-medium">{r.code}</span>{" "}
+                  <span className="text-muted-foreground">{r.title}</span>
                 </button>
               ))}
             </div>
@@ -366,14 +466,27 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
                   if (dxSuggestionId) {
                     await acceptDx({
                       actorClerkUserId: clerkUserId,
-                      suggestionId: dxSuggestionId as unknown as Id<"diagnosisSuggestions">,
-                      diagnosesJson: JSON.stringify([{ code: dxOverrideCode, title: dxOverrideTitle, axis: "primary" }]),
+                      suggestionId:
+                        dxSuggestionId as unknown as Id<"diagnosisSuggestions">,
+                      diagnosesJson: JSON.stringify([
+                        {
+                          code: dxOverrideCode,
+                          title: dxOverrideTitle,
+                          axis: "primary",
+                        },
+                      ]),
                       overrideUsed: true,
                     });
                   }
-                  window.posthog?.capture?.("dx_override_attached", { code: dxOverrideCode });
+                  window.posthog?.capture?.("dx_override_attached", {
+                    code: dxOverrideCode,
+                  });
                 } catch (e) {
-                  setErr(e instanceof Error ? e.message : "Could not attach override diagnosis.");
+                  setErr(
+                    e instanceof Error
+                      ? e.message
+                      : "Could not attach override diagnosis.",
+                  );
                 }
               }}
             >
@@ -384,21 +497,37 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button disabled={busy || note.status === "signed_final"} variant="outline" onClick={() => void doSave()}>
-          {busy ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : null}
+        <Button
+          disabled={busy || note.status === "signed_final"}
+          variant="outline"
+          onClick={() => void doSave()}
+        >
+          {busy ? (
+            <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+          ) : null}
           Save draft (new version)
         </Button>
         <Button
           disabled={busy || note.status !== "draft"}
           variant="outline"
-          onClick={() => void requestReview({ actorClerkUserId: clerkUserId, noteId: note.noteId })}
+          onClick={() =>
+            void requestReview({
+              actorClerkUserId: clerkUserId,
+              noteId: note.noteId,
+            })
+          }
         >
           <ShieldCheck className="mr-2 size-4" aria-hidden="true" />
           Request supervisor review
         </Button>
         <Button
           disabled={busy || note.status === "void" || !note.fields}
-          onClick={() => void signFinal({ actorClerkUserId: clerkUserId, noteId: note.noteId })}
+          onClick={() =>
+            void signFinal({
+              actorClerkUserId: clerkUserId,
+              noteId: note.noteId,
+            })
+          }
         >
           <CheckCircle2 className="mr-2 size-4" aria-hidden="true" />
           Sign final
@@ -407,15 +536,27 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
           disabled={busy || note.status !== "signed_final"}
           variant="outline"
           onClick={() => {
-            const reason = window.prompt("Amendment reason (required):", "Correction / clarification");
+            const reason = window.prompt(
+              "Amendment reason (required):",
+              "Correction / clarification",
+            );
             if (!reason) return;
-            void amend({ actorClerkUserId: clerkUserId, noteId: note.noteId, reason, fields });
+            void amend({
+              actorClerkUserId: clerkUserId,
+              noteId: note.noteId,
+              reason,
+              fields,
+            });
           }}
         >
           Amend signed note
         </Button>
 
-        {savedAt ? <span className="text-xs text-muted-foreground">Saved {new Date(savedAt).toLocaleTimeString()}</span> : null}
+        {savedAt ? (
+          <span className="text-xs text-muted-foreground">
+            Saved {new Date(savedAt).toLocaleTimeString()}
+          </span>
+        ) : null}
       </div>
 
       {err ? (

@@ -11,7 +11,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { defaultFormForType, stateReportingTemplate, type MandatoryReportForm, type MandatoryReportType } from "@/lib/mandatory-reporting";
+import {
+  defaultFormForType,
+  stateReportingTemplate,
+  type MandatoryReportForm,
+  type MandatoryReportType,
+} from "@/lib/mandatory-reporting";
 
 type ReportDoc = {
   _id: string;
@@ -54,7 +59,11 @@ function safeContext(contextJson: string | undefined) {
       sessionId: parsed.sessionId ?? null,
     };
   } catch {
-    return { transcriptSnippets: [] as string[], priorNoteRefs: [] as string[], sessionId: null as string | null };
+    return {
+      transcriptSnippets: [] as string[],
+      priorNoteRefs: [] as string[],
+      sessionId: null as string | null,
+    };
   }
 }
 
@@ -80,15 +89,27 @@ export function MandatoryReportEditor({
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
-  const [recipientName, setRecipientName] = useState(report.recipientName ?? "");
+  const [recipientName, setRecipientName] = useState(
+    report.recipientName ?? "",
+  );
   const [recipientFax, setRecipientFax] = useState(report.recipientFax ?? "");
-  const [recipientPhone, setRecipientPhone] = useState(report.recipientPhone ?? "");
+  const [recipientPhone, setRecipientPhone] = useState(
+    report.recipientPhone ?? "",
+  );
   const [outcome, setOutcome] = useState(report.outcome ?? "");
 
-  const [form, setForm] = useState<MandatoryReportForm>(() => safeParseForm(report));
+  const [form, setForm] = useState<MandatoryReportForm>(() =>
+    safeParseForm(report),
+  );
 
-  const ctx = useMemo(() => safeContext(report.contextJson), [report.contextJson]);
-  const template = useMemo(() => stateReportingTemplate(report.state, report.reportType), [report.state, report.reportType]);
+  const ctx = useMemo(
+    () => safeContext(report.contextJson),
+    [report.contextJson],
+  );
+  const template = useMemo(
+    () => stateReportingTemplate(report.state, report.reportType),
+    [report.state, report.reportType],
+  );
 
   async function save() {
     setError(null);
@@ -114,7 +135,9 @@ export function MandatoryReportEditor({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="secondary">{report.state}</Badge>
-        <Badge variant={report.legalHold ? "destructive" : "secondary"}>Legal hold {report.legalHold ? "on" : "off"}</Badge>
+        <Badge variant={report.legalHold ? "destructive" : "secondary"}>
+          Legal hold {report.legalHold ? "on" : "off"}
+        </Badge>
         <Badge variant="outline">Status {report.status}</Badge>
       </div>
 
@@ -123,7 +146,9 @@ export function MandatoryReportEditor({
           <ShieldAlert className="mt-0.5 size-4" aria-hidden="true" />
           <div className="min-w-0">
             <p className="font-semibold">State template (placeholder)</p>
-            <p className="mt-1 text-xs text-muted-foreground">{template.recipientHint}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {template.recipientHint}
+            </p>
             <p className="mt-2 text-xs text-muted-foreground">
               Required fields: {template.requiredFields.join(", ")}
             </p>
@@ -149,7 +174,9 @@ export function MandatoryReportEditor({
             <Input
               id="incidentDateIso"
               value={form.incidentDateIso ?? ""}
-              onChange={(e) => setForm((f) => ({ ...f, incidentDateIso: e.target.value }))}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, incidentDateIso: e.target.value }))
+              }
               placeholder="2026-05-07"
             />
           </div>
@@ -158,7 +185,9 @@ export function MandatoryReportEditor({
             <Input
               id="incidentLocation"
               value={form.incidentLocation ?? ""}
-              onChange={(e) => setForm((f) => ({ ...f, incidentLocation: e.target.value }))}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, incidentLocation: e.target.value }))
+              }
               placeholder="City, facility, etc."
             />
           </div>
@@ -171,7 +200,9 @@ export function MandatoryReportEditor({
               <Input
                 id="threatenedPerson"
                 value={form.threatenedPerson ?? ""}
-                onChange={(e) => setForm((f) => ({ ...f, threatenedPerson: e.target.value }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, threatenedPerson: e.target.value }))
+                }
               />
             </div>
             <div className="grid gap-2">
@@ -179,7 +210,9 @@ export function MandatoryReportEditor({
               <Input
                 id="threatDetails"
                 value={form.threatDetails ?? ""}
-                onChange={(e) => setForm((f) => ({ ...f, threatDetails: e.target.value }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, threatDetails: e.target.value }))
+                }
               />
             </div>
           </div>
@@ -189,7 +222,9 @@ export function MandatoryReportEditor({
             <Input
               id="involvedParties"
               value={form.involvedParties ?? ""}
-              onChange={(e) => setForm((f) => ({ ...f, involvedParties: e.target.value }))}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, involvedParties: e.target.value }))
+              }
             />
           </div>
         )}
@@ -200,7 +235,9 @@ export function MandatoryReportEditor({
             id="actionsTaken"
             rows={3}
             value={form.actionsTaken ?? ""}
-            onChange={(e) => setForm((f) => ({ ...f, actionsTaken: e.target.value }))}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, actionsTaken: e.target.value }))
+            }
             placeholder="Safety planning, calls made, consults, etc."
           />
         </div>
@@ -211,42 +248,69 @@ export function MandatoryReportEditor({
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="grid gap-2 sm:col-span-2">
             <Label htmlFor="recipientName">Agency / recipient</Label>
-            <Input id="recipientName" value={recipientName} onChange={(e) => setRecipientName(e.target.value)} />
+            <Input
+              id="recipientName"
+              value={recipientName}
+              onChange={(e) => setRecipientName(e.target.value)}
+            />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="recipientFax">Fax</Label>
-            <Input id="recipientFax" value={recipientFax} onChange={(e) => setRecipientFax(e.target.value)} />
+            <Input
+              id="recipientFax"
+              value={recipientFax}
+              onChange={(e) => setRecipientFax(e.target.value)}
+            />
           </div>
         </div>
         <div className="grid gap-2 sm:max-w-xs">
           <Label htmlFor="recipientPhone">Phone</Label>
-          <Input id="recipientPhone" value={recipientPhone} onChange={(e) => setRecipientPhone(e.target.value)} />
+          <Input
+            id="recipientPhone"
+            value={recipientPhone}
+            onChange={(e) => setRecipientPhone(e.target.value)}
+          />
         </div>
       </div>
 
       <div className="rounded-md border p-4">
         <div className="text-sm font-semibold">Auto-pulled context</div>
-        <p className="mt-2 text-xs text-muted-foreground">Transcript snippets:</p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Transcript snippets:
+        </p>
         <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-          {(ctx.transcriptSnippets.length ? ctx.transcriptSnippets : ["(none)"]).map((s, i) => (
+          {(ctx.transcriptSnippets.length
+            ? ctx.transcriptSnippets
+            : ["(none)"]
+          ).map((s, i) => (
             <li key={i}>• {s}</li>
           ))}
         </ul>
         <p className="mt-4 text-xs text-muted-foreground">Prior notes:</p>
         <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-          {(ctx.priorNoteRefs.length ? ctx.priorNoteRefs : ["(none)"]).map((s, i) => (
-            <li key={i}>• {s}</li>
-          ))}
+          {(ctx.priorNoteRefs.length ? ctx.priorNoteRefs : ["(none)"]).map(
+            (s, i) => (
+              <li key={i}>• {s}</li>
+            ),
+          )}
         </ul>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <Button disabled={busy} variant="outline" onClick={() => void save()}>
-          {busy ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : <Save className="mr-2 size-4" aria-hidden="true" />}
+          {busy ? (
+            <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Save className="mr-2 size-4" aria-hidden="true" />
+          )}
           Save draft
         </Button>
         <Button asChild variant="outline" disabled={busy}>
-          <a href={`/api/mandatory-report/pdf?reportId=${report._id}`} target="_blank" rel="noreferrer">
+          <a
+            href={`/api/mandatory-report/pdf?reportId=${report._id}`}
+            target="_blank"
+            rel="noreferrer"
+          >
             <Printer className="mr-2 size-4" aria-hidden="true" />
             Generate PDF
           </a>
@@ -277,7 +341,13 @@ export function MandatoryReportEditor({
 
       <div className="grid gap-2 rounded-md border p-4">
         <Label htmlFor="outcome">Outcome (optional)</Label>
-        <Textarea id="outcome" rows={3} value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="Agency response, case number, etc." />
+        <Textarea
+          id="outcome"
+          rows={3}
+          value={outcome}
+          onChange={(e) => setOutcome(e.target.value)}
+          placeholder="Agency response, case number, etc."
+        />
       </div>
 
       {error ? (
@@ -285,7 +355,11 @@ export function MandatoryReportEditor({
           {error}
         </p>
       ) : null}
-      {savedAt ? <p className="text-xs text-muted-foreground">Saved {new Date(savedAt).toLocaleTimeString()}</p> : null}
+      {savedAt ? (
+        <p className="text-xs text-muted-foreground">
+          Saved {new Date(savedAt).toLocaleTimeString()}
+        </p>
+      ) : null}
     </div>
   );
 }

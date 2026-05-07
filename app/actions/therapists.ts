@@ -24,7 +24,9 @@ function parseBoolean(raw: FormDataEntryValue | null) {
 }
 
 function toStringValue(raw: FormDataEntryValue | null) {
-  return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : undefined;
+  return typeof raw === "string" && raw.trim().length > 0
+    ? raw.trim()
+    : undefined;
 }
 
 async function uploadToStorage(file: File) {
@@ -94,27 +96,25 @@ export async function updateTherapistComplianceProfile(formData: FormData) {
   }
   const therapistRecordId = therapistId as Id<"therapists">;
 
-  await getConvexServerClient().mutation(api.therapists.updateAdminComplianceFields, {
-    actorClerkUserId: userId,
-    therapistId: therapistRecordId,
-    licenseType: toStringValue(formData.get("licenseType")),
-    licenseNumber: toStringValue(formData.get("licenseNumber")),
-    npiNumber: toStringValue(formData.get("npiNumber")),
-    licenseExpiration: toStringValue(formData.get("licenseExpiration")),
-    medicaidEnrollmentStatus: toStringValue(
-      formData.get("medicaidEnrollmentStatus"),
-    ) as
-      | "enrolled"
-      | "pending"
-      | "not_enrolled"
-      | "unknown"
-      | undefined,
-    licenseStates: parseStringArray(formData.get("licenseStates")),
-    specialties: parseStringArray(formData.get("specialties")),
-    modalities: parseStringArray(formData.get("modalities")),
-    acceptedInsurance: parseStringArray(formData.get("acceptedInsurance")),
-    videoIntroductionUrl: toStringValue(formData.get("videoIntroductionUrl")),
-  });
+  await getConvexServerClient().mutation(
+    api.therapists.updateAdminComplianceFields,
+    {
+      actorClerkUserId: userId,
+      therapistId: therapistRecordId,
+      licenseType: toStringValue(formData.get("licenseType")),
+      licenseNumber: toStringValue(formData.get("licenseNumber")),
+      npiNumber: toStringValue(formData.get("npiNumber")),
+      licenseExpiration: toStringValue(formData.get("licenseExpiration")),
+      medicaidEnrollmentStatus: toStringValue(
+        formData.get("medicaidEnrollmentStatus"),
+      ) as "enrolled" | "pending" | "not_enrolled" | "unknown" | undefined,
+      licenseStates: parseStringArray(formData.get("licenseStates")),
+      specialties: parseStringArray(formData.get("specialties")),
+      modalities: parseStringArray(formData.get("modalities")),
+      acceptedInsurance: parseStringArray(formData.get("acceptedInsurance")),
+      videoIntroductionUrl: toStringValue(formData.get("videoIntroductionUrl")),
+    },
+  );
 
   revalidatePath("/staff/therapists");
   revalidatePath("/staff/therapists/profile");
@@ -139,12 +139,15 @@ export async function reviewTherapistDraft(formData: FormData) {
   }
   const therapistRecordId = therapistId as Id<"therapists">;
 
-  await getConvexServerClient().mutation(api.therapists.approveOrRejectBioDraft, {
-    actorClerkUserId: userId,
-    therapistId: therapistRecordId,
-    action,
-    reviewNotes: toStringValue(formData.get("reviewNotes")),
-  });
+  await getConvexServerClient().mutation(
+    api.therapists.approveOrRejectBioDraft,
+    {
+      actorClerkUserId: userId,
+      therapistId: therapistRecordId,
+      action,
+      reviewNotes: toStringValue(formData.get("reviewNotes")),
+    },
+  );
 
   revalidatePath("/staff/therapists");
   revalidatePath("/patient/find-care");
@@ -200,9 +203,12 @@ export async function seedTherapistDirectoryData() {
 
   await requireRole("admin");
 
-  await getConvexServerClient().mutation(api.therapists.seedTherapistDirectory, {
-    actorClerkUserId: userId,
-  });
+  await getConvexServerClient().mutation(
+    api.therapists.seedTherapistDirectory,
+    {
+      actorClerkUserId: userId,
+    },
+  );
 
   revalidatePath("/patient/find-care");
   revalidatePath("/staff/therapists");

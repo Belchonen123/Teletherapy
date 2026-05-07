@@ -6,7 +6,13 @@ import { MoveRight, ShieldCheck, Sparkles, Users } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
@@ -65,7 +71,9 @@ function stringArray(value: unknown) {
     : [];
 }
 
-async function listTherapistCandidates(convex: ReturnType<typeof getConvexServerClient>) {
+async function listTherapistCandidates(
+  convex: ReturnType<typeof getConvexServerClient>,
+) {
   const rows = await convex.query(api.therapists.listForDirectory, {
     limit: 120,
   });
@@ -87,18 +95,29 @@ async function listTherapistCandidates(convex: ReturnType<typeof getConvexServer
   })) as TherapistCandidate[];
 }
 
-async function loadPatientMatchInput(convex: ReturnType<typeof getConvexServerClient>, clerkUserId: string) {
+async function loadPatientMatchInput(
+  convex: ReturnType<typeof getConvexServerClient>,
+  clerkUserId: string,
+) {
   const activePatientId = await getActivePatientIdFromCookies();
   const [patientCtx, intake, insurance] = await Promise.all([
     convex.query(api.patients.getPatientByContext, {
       actorClerkUserId: clerkUserId,
       activePatientId,
     }),
-    convex.query(api.intake.getMine, { clerkUserId, targetPatientId: activePatientId }),
-    convex.query(api.insurance.listMine, { actorClerkUserId: clerkUserId, targetPatientId: activePatientId }),
+    convex.query(api.intake.getMine, {
+      clerkUserId,
+      targetPatientId: activePatientId,
+    }),
+    convex.query(api.insurance.listMine, {
+      actorClerkUserId: clerkUserId,
+      targetPatientId: activePatientId,
+    }),
   ]);
 
-  const patientRecord = patientCtx?.patient as PatientRecordForMatching | undefined;
+  const patientRecord = patientCtx?.patient as
+    | PatientRecordForMatching
+    | undefined;
   const stateOfResidence = normalizeState(
     decryptField(patientRecord?.encryptedStateOfResidence) ??
       patientRecord?.stateOfResidence,
@@ -129,10 +148,21 @@ async function loadPatientMatchInput(convex: ReturnType<typeof getConvexServerCl
     insurance: payer ?? undefined,
   };
 
-  return { input, hard: { stateOfResidence: input.stateOfResidence, insurance: input.insurance, acceptingNewPatientsOnly: true } satisfies HardConstraints, activePatientId };
+  return {
+    input,
+    hard: {
+      stateOfResidence: input.stateOfResidence,
+      insurance: input.insurance,
+      acceptingNewPatientsOnly: true,
+    } satisfies HardConstraints,
+    activePatientId,
+  };
 }
 
-async function anthropicRank(args: { patient: PatientMatchInput; therapists: TherapistCandidate[] }) {
+async function anthropicRank(args: {
+  patient: PatientMatchInput;
+  therapists: TherapistCandidate[];
+}) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey || apiKey.includes("<")) {
     return null;
@@ -155,7 +185,8 @@ async function anthropicRank(args: { patient: PatientMatchInput; therapists: The
             text: JSON.stringify({
               instructions: {
                 output: {
-                  shape: "Array<{ therapistId: string; score: number (0-100); explanation: string }>",
+                  shape:
+                    "Array<{ therapistId: string; score: number (0-100); explanation: string }>",
                   rules: [
                     "Return at most 30 results",
                     "Higher score means better fit",
@@ -213,7 +244,10 @@ async function anthropicRank(args: { patient: PatientMatchInput; therapists: The
   }
 }
 
-async function computeAndCacheMatches(args: { clerkUserId: string; targetPatientId?: Id<"patients"> }) {
+async function computeAndCacheMatches(args: {
+  clerkUserId: string;
+  targetPatientId?: Id<"patients">;
+}) {
   const convex = getConvexServerClient();
   const cached = await convex.query(api.matching.getCachedForActor, {
     actorClerkUserId: args.clerkUserId,
@@ -224,7 +258,10 @@ async function computeAndCacheMatches(args: { clerkUserId: string; targetPatient
     return cached;
   }
 
-  const { input, hard, activePatientId } = await loadPatientMatchInput(convex, args.clerkUserId);
+  const { input, hard, activePatientId } = await loadPatientMatchInput(
+    convex,
+    args.clerkUserId,
+  );
   const therapists = await listTherapistCandidates(convex);
 
   const hardFiltered = hardFilterTherapists({ therapists, hard });
@@ -242,12 +279,17 @@ async function computeAndCacheMatches(args: { clerkUserId: string; targetPatient
       .map((row) => ({
         therapistId: row.therapistId as Id<"therapists">,
         score: Math.max(0, Math.min(100, Number(row.score) || 0)),
-        explanation: String(row.explanation || "").slice(0, 260) || "Good match based on your preferences.",
+        explanation:
+          String(row.explanation || "").slice(0, 260) ||
+          "Good match based on your preferences.",
       }))
       .sort((a, b) => b.score - a.score)
       .slice(0, 30);
   } else {
-    matches = heuristicRank({ patient: input, therapists: hardFiltered }).slice(0, 30);
+    matches = heuristicRank({ patient: input, therapists: hardFiltered }).slice(
+      0,
+      30,
+    );
   }
 
   const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
@@ -285,11 +327,21 @@ export default async function PatientMatchesPage() {
   const activePatientId = await getActivePatientIdFromCookies();
   const convex = getConvexServerClient();
   const [cache, overrides] = await Promise.all([
-    computeAndCacheMatches({ clerkUserId: userId, targetPatientId: activePatientId }),
-    convex.query(api.matching.listOverridesForActor, { actorClerkUserId: userId, targetPatientId: activePatientId }),
+    computeAndCacheMatches({
+      clerkUserId: userId,
+      targetPatientId: activePatientId,
+    }),
+    convex.query(api.matching.listOverridesForActor, {
+      actorClerkUserId: userId,
+      targetPatientId: activePatientId,
+    }),
   ]);
 
-  const matches = (cache?.matches ?? []) as Array<{ therapistId: Id<"therapists">; score: number; explanation: string }>;
+  const matches = (cache?.matches ?? []) as Array<{
+    therapistId: Id<"therapists">;
+    score: number;
+    explanation: string;
+  }>;
   const top = matches.slice(0, 3);
 
   const overrideTherapist =
@@ -299,7 +351,9 @@ export default async function PatientMatchesPage() {
         })
       : null;
 
-  const therapists = await convex.query(api.therapists.listForDirectory, { limit: 120 });
+  const therapists = await convex.query(api.therapists.listForDirectory, {
+    limit: 120,
+  });
   const byId = new Map(therapists.map((t) => [String(t._id), t]));
 
   return (
@@ -307,13 +361,20 @@ export default async function PatientMatchesPage() {
       <section className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <Badge variant="secondary" className="mb-3 inline-flex items-center gap-2">
+            <Badge
+              variant="secondary"
+              className="mb-3 inline-flex items-center gap-2"
+            >
               <Sparkles className="size-4" aria-hidden="true" />
               AI matching (cached 24h)
             </Badge>
-            <h1 className="text-3xl font-semibold tracking-tight">Top therapist matches</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">
+              Top therapist matches
+            </h1>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-              We filter strictly by licensure state, insurance, and open intake first. Then we rank the remaining profiles and explain the fit in plain language.
+              We filter strictly by licensure state, insurance, and open intake
+              first. Then we rank the remaining profiles and explain the fit in
+              plain language.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -325,7 +386,8 @@ export default async function PatientMatchesPage() {
             </Button>
             <Button asChild>
               <Link href="/patient/find-care">
-                Book now <MoveRight className="ml-2 size-4" aria-hidden="true" />
+                Book now{" "}
+                <MoveRight className="ml-2 size-4" aria-hidden="true" />
               </Link>
             </Button>
           </div>
@@ -353,7 +415,9 @@ export default async function PatientMatchesPage() {
                 />
               ) : null}
               <div>
-                <p className="text-sm font-medium">{overrideTherapist.displayName}</p>
+                <p className="text-sm font-medium">
+                  {overrideTherapist.displayName}
+                </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {overrides[0].reason?.trim() ||
                     "A staff member recommended this therapist based on your needs."}
@@ -361,10 +425,16 @@ export default async function PatientMatchesPage() {
               </div>
               <div className="flex gap-2">
                 <Button asChild variant="outline" className="w-full">
-                  <Link href={`/patient/find-care/${overrideTherapist._id}`}>View profile</Link>
+                  <Link href={`/patient/find-care/${overrideTherapist._id}`}>
+                    View profile
+                  </Link>
                 </Button>
                 <Button asChild className="w-full">
-                  <Link href={`/patient/book/${overrideTherapist._id}?source=staff_override`}>Book</Link>
+                  <Link
+                    href={`/patient/book/${overrideTherapist._id}?source=staff_override`}
+                  >
+                    Book
+                  </Link>
                 </Button>
               </div>
             </CardContent>
@@ -382,7 +452,9 @@ export default async function PatientMatchesPage() {
                     <CardTitle className="text-lg">
                       {index + 1}. {therapist.displayName}
                     </CardTitle>
-                    <CardDescription>Fit score {Math.round(row.score)}/100</CardDescription>
+                    <CardDescription>
+                      Fit score {Math.round(row.score)}/100
+                    </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     {therapist.photoUrl ? (
@@ -394,13 +466,21 @@ export default async function PatientMatchesPage() {
                         className="h-40 w-full rounded-md object-cover"
                       />
                     ) : null}
-                    <p className="text-sm text-muted-foreground">{row.explanation}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {row.explanation}
+                    </p>
                     <div className="flex gap-2">
                       <Button asChild variant="outline" className="w-full">
-                        <Link href={`/patient/find-care/${therapist._id}`}>View profile</Link>
+                        <Link href={`/patient/find-care/${therapist._id}`}>
+                          View profile
+                        </Link>
                       </Button>
                       <Button asChild className="w-full">
-                        <Link href={`/patient/book/${therapist._id}?source=match_top3`}>Book</Link>
+                        <Link
+                          href={`/patient/book/${therapist._id}?source=match_top3`}
+                        >
+                          Book
+                        </Link>
                       </Button>
                     </div>
                   </CardContent>
@@ -413,7 +493,8 @@ export default async function PatientMatchesPage() {
             <CardHeader>
               <CardTitle>No eligible matches yet</CardTitle>
               <CardDescription>
-                This usually means we are missing state, insurance, or availability information.
+                This usually means we are missing state, insurance, or
+                availability information.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -440,15 +521,25 @@ export default async function PatientMatchesPage() {
                     className="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-medium">{therapist.displayName}</p>
-                      <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{row.explanation}</p>
+                      <p className="text-sm font-medium">
+                        {therapist.displayName}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
+                        {row.explanation}
+                      </p>
                     </div>
                     <div className="flex gap-2">
                       <Button asChild size="sm" variant="outline">
-                        <Link href={`/patient/find-care/${therapist._id}`}>Profile</Link>
+                        <Link href={`/patient/find-care/${therapist._id}`}>
+                          Profile
+                        </Link>
                       </Button>
                       <Button asChild size="sm">
-                        <Link href={`/patient/book/${therapist._id}?source=match_all`}>Book</Link>
+                        <Link
+                          href={`/patient/book/${therapist._id}?source=match_all`}
+                        >
+                          Book
+                        </Link>
                       </Button>
                     </div>
                   </div>

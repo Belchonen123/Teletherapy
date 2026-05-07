@@ -15,7 +15,7 @@ const isProtectedRoute = createRouteMatcher([
   "/patient/intake(.*)",
   "/patient/screenings(.*)",
   "/dashboard(.*)",
-  "/staff/dashboard(.*)",
+  "/staff(.*)",
   "/mfa-required(.*)",
 ]);
 
@@ -37,6 +37,11 @@ const protectedRoleRoutes: Array<{
   {
     matcher: createRouteMatcher(["/supervisor(.*)"]),
     roles: ["supervisor", "admin"],
+    fallback: "/account",
+  },
+  {
+    matcher: createRouteMatcher(["/staff(.*)"]),
+    roles: ["therapist", "supervisor", "admin"],
     fallback: "/account",
   },
 ];

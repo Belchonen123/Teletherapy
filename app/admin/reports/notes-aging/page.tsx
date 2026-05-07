@@ -16,7 +16,10 @@ export default async function NotesAgingReportPage() {
   if (!userId) redirect("/staff/sign-in");
 
   const convex = getConvexServerClient();
-  const report = await convex.query(api.structuredNotes.agingReport, { actorClerkUserId: userId, lookbackDays: 14 });
+  const report = await convex.query(api.structuredNotes.agingReport, {
+    actorClerkUserId: userId,
+    lookbackDays: 14,
+  });
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
@@ -33,17 +36,26 @@ export default async function NotesAgingReportPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Unsigned notes (last {report.lookbackDays} days)</CardTitle>
+            <CardTitle>
+              Unsigned notes (last {report.lookbackDays} days)
+            </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">Total unsigned: {report.totalUnsigned}</Badge>
-            <Badge variant={report.buckets.gt24 ? "destructive" : "secondary"}>{report.buckets.gt24} older than 24h</Badge>
-            <Badge variant={report.buckets.gt48 ? "destructive" : "secondary"}>{report.buckets.gt48} older than 48h</Badge>
-            <Badge variant={report.buckets.gt72 ? "destructive" : "secondary"}>{report.buckets.gt72} older than 72h</Badge>
+            <Badge variant="secondary">
+              Total unsigned: {report.totalUnsigned}
+            </Badge>
+            <Badge variant={report.buckets.gt24 ? "destructive" : "secondary"}>
+              {report.buckets.gt24} older than 24h
+            </Badge>
+            <Badge variant={report.buckets.gt48 ? "destructive" : "secondary"}>
+              {report.buckets.gt48} older than 48h
+            </Badge>
+            <Badge variant={report.buckets.gt72 ? "destructive" : "secondary"}>
+              {report.buckets.gt72} older than 72h
+            </Badge>
           </CardContent>
         </Card>
       </section>
     </main>
   );
 }
-

@@ -3,7 +3,13 @@
 import { useMemo, useState, useTransition } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { z } from "zod";
-import { CheckCircle2, Plus, RefreshCw, ShieldAlert, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+  XCircle,
+} from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -13,12 +19,29 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const formSchema = z.object({
   payerName: z.string().min(2).max(120),
-  serviceTypes: z.array(z.enum(["initial", "individual", "family", "group"])).min(1),
-  status: z.enum(["draft", "requested", "submitted", "approved", "partial_approved", "denied", "expired", "cancelled"]),
+  serviceTypes: z
+    .array(z.enum(["initial", "individual", "family", "group"]))
+    .min(1),
+  status: z.enum([
+    "draft",
+    "requested",
+    "submitted",
+    "approved",
+    "partial_approved",
+    "denied",
+    "expired",
+    "cancelled",
+  ]),
   authorizedUnits: z.number().int().min(0).max(9999),
   startDateIso: z.string().min(10),
   endDateIso: z.string().min(10),
@@ -29,7 +52,12 @@ const formSchema = z.object({
 });
 
 type ServiceType = "initial" | "individual" | "family" | "group";
-const allServiceTypes: ServiceType[] = ["initial", "individual", "family", "group"];
+const allServiceTypes: ServiceType[] = [
+  "initial",
+  "individual",
+  "family",
+  "group",
+];
 type AuthStatus =
   | "draft"
   | "requested"
@@ -40,7 +68,10 @@ type AuthStatus =
   | "expired"
   | "cancelled";
 
-export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id<"patients"> }) {
+export function AuthorizationsClient(props: {
+  clerkUserId: string;
+  patientId: Id<"patients">;
+}) {
   const auths = useQuery(api.authorizations.listForPatient, {
     actorClerkUserId: props.clerkUserId,
     patientId: props.patientId,
@@ -84,7 +115,9 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
       clinicalJustification: editing.clinicalJustification ?? "",
       denialReason: editing.denialReason ?? "",
       partialApprovedUnits:
-        typeof editing.partialApprovedUnits === "number" ? String(editing.partialApprovedUnits) : "",
+        typeof editing.partialApprovedUnits === "number"
+          ? String(editing.partialApprovedUnits)
+          : "",
     });
   }
 
@@ -97,10 +130,18 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
       authorizedUnits: Number(draft.authorizedUnits),
       startDateIso: draft.startDateIso,
       endDateIso: draft.endDateIso,
-      authorizationNumber: draft.authorizationNumber.trim() ? draft.authorizationNumber.trim() : undefined,
-      clinicalJustification: draft.clinicalJustification.trim() ? draft.clinicalJustification.trim() : undefined,
-      denialReason: draft.denialReason.trim() ? draft.denialReason.trim() : undefined,
-      partialApprovedUnits: draft.partialApprovedUnits.trim() ? Number(draft.partialApprovedUnits) : undefined,
+      authorizationNumber: draft.authorizationNumber.trim()
+        ? draft.authorizationNumber.trim()
+        : undefined,
+      clinicalJustification: draft.clinicalJustification.trim()
+        ? draft.clinicalJustification.trim()
+        : undefined,
+      denialReason: draft.denialReason.trim()
+        ? draft.denialReason.trim()
+        : undefined,
+      partialApprovedUnits: draft.partialApprovedUnits.trim()
+        ? Number(draft.partialApprovedUnits)
+        : undefined,
     });
     if (!parsed.success) {
       setError("Please check the form fields.");
@@ -119,7 +160,9 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
           setEditingId(null);
           setError(null);
         } catch (e) {
-          setError(e instanceof Error ? e.message : "Could not save authorization.");
+          setError(
+            e instanceof Error ? e.message : "Could not save authorization.",
+          );
         }
       })();
     });
@@ -148,7 +191,8 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
           <div className="space-y-1">
             <p className="text-sm font-semibold">Authorizations</p>
             <p className="text-xs text-muted-foreground">
-              Active items appear first. Use re-auth to start a renewal workflow.
+              Active items appear first. Use re-auth to start a renewal
+              workflow.
             </p>
           </div>
           <Button type="button" size="sm" onClick={createNew}>
@@ -161,10 +205,13 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
           {!auths ? (
             <p className="text-sm text-muted-foreground">Loading...</p>
           ) : auths.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No prior authorizations yet.</p>
+            <p className="text-sm text-muted-foreground">
+              No prior authorizations yet.
+            </p>
           ) : (
             auths.map((row) => {
-              const active = row.status === "approved" || row.status === "partial_approved";
+              const active =
+                row.status === "approved" || row.status === "partial_approved";
               const badge =
                 row.status === "approved"
                   ? { variant: "outline" as const, icon: CheckCircle2 }
@@ -184,12 +231,17 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
                   }}
                   className={[
                     "w-full rounded-md border p-3 text-left transition",
-                    editingId === row._id ? "border-primary bg-primary/5" : "hover:bg-muted/30",
+                    editingId === row._id
+                      ? "border-primary bg-primary/5"
+                      : "hover:bg-muted/30",
                   ].join(" ")}
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={badge.variant}>
-                      <Icon className="mr-1 inline-block size-3" aria-hidden="true" />
+                      <Icon
+                        className="mr-1 inline-block size-3"
+                        aria-hidden="true"
+                      />
                       {row.status.replaceAll("_", " ")}
                     </Badge>
                     <Badge variant="outline">{row.payerName}</Badge>
@@ -198,13 +250,17 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Service types: {(row.serviceTypes ?? []).join(", ")} | Units: {row.authorizedUnits}
-                    {row.status === "partial_approved" && typeof row.partialApprovedUnits === "number"
+                    Service types: {(row.serviceTypes ?? []).join(", ")} |
+                    Units: {row.authorizedUnits}
+                    {row.status === "partial_approved" &&
+                    typeof row.partialApprovedUnits === "number"
                       ? ` (partial: ${row.partialApprovedUnits})`
                       : ""}
                   </p>
                   {row.authorizationNumber ? (
-                    <p className="mt-1 text-xs text-muted-foreground">Auth #: {row.authorizationNumber}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Auth #: {row.authorizationNumber}
+                    </p>
                   ) : null}
                   <div className="mt-2 flex flex-wrap gap-2">
                     {active ? (
@@ -231,7 +287,10 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
                         e.stopPropagation();
                         startTransition(() => {
                           void (async () => {
-                            await startReauth({ actorClerkUserId: props.clerkUserId, authorizationId: row._id });
+                            await startReauth({
+                              actorClerkUserId: props.clerkUserId,
+                              authorizationId: row._id,
+                            });
                           })();
                         });
                       }}
@@ -249,9 +308,12 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
 
       <Card className="p-4">
         <div className="space-y-1">
-          <p className="text-sm font-semibold">{editingId ? "Edit authorization" : "Create authorization"}</p>
+          <p className="text-sm font-semibold">
+            {editingId ? "Edit authorization" : "Create authorization"}
+          </p>
           <p className="text-xs text-muted-foreground">
-            Keep clinical justification concise. Denial reasons can be payer-specific.
+            Keep clinical justification concise. Denial reasons can be
+            payer-specific.
           </p>
         </div>
 
@@ -263,7 +325,9 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
             <Input
               id="payerName"
               value={draft.payerName}
-              onChange={(e) => setDraft((d) => ({ ...d, payerName: e.target.value }))}
+              onChange={(e) =>
+                setDraft((d) => ({ ...d, payerName: e.target.value }))
+              }
               placeholder="Medicaid plan name"
             />
           </div>
@@ -280,12 +344,16 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
                     onClick={() =>
                       setDraft((d) => ({
                         ...d,
-                        serviceTypes: checked ? d.serviceTypes.filter((x) => x !== st) : [...d.serviceTypes, st],
+                        serviceTypes: checked
+                          ? d.serviceTypes.filter((x) => x !== st)
+                          : [...d.serviceTypes, st],
                       }))
                     }
                     className={[
                       "rounded-md border px-2 py-1 text-xs",
-                      checked ? "border-primary bg-primary/10" : "hover:bg-muted/30",
+                      checked
+                        ? "border-primary bg-primary/10"
+                        : "hover:bg-muted/30",
                     ].join(" ")}
                   >
                     {st}
@@ -301,7 +369,9 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
               <Input
                 type="date"
                 value={draft.startDateIso}
-                onChange={(e) => setDraft((d) => ({ ...d, startDateIso: e.target.value }))}
+                onChange={(e) =>
+                  setDraft((d) => ({ ...d, startDateIso: e.target.value }))
+                }
               />
             </div>
             <div className="grid gap-1">
@@ -309,7 +379,9 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
               <Input
                 type="date"
                 value={draft.endDateIso}
-                onChange={(e) => setDraft((d) => ({ ...d, endDateIso: e.target.value }))}
+                onChange={(e) =>
+                  setDraft((d) => ({ ...d, endDateIso: e.target.value }))
+                }
               />
             </div>
           </div>
@@ -321,20 +393,36 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
                 type="number"
                 min={0}
                 value={draft.authorizedUnits}
-                onChange={(e) => setDraft((d) => ({ ...d, authorizedUnits: Number(e.target.value) }))}
+                onChange={(e) =>
+                  setDraft((d) => ({
+                    ...d,
+                    authorizedUnits: Number(e.target.value),
+                  }))
+                }
               />
             </div>
             <div className="grid gap-1">
               <Label>Status</Label>
               <Select
                 value={draft.status}
-                onValueChange={(v: AuthStatus) => setDraft((d) => ({ ...d, status: v }))}
+                onValueChange={(v: AuthStatus) =>
+                  setDraft((d) => ({ ...d, status: v }))
+                }
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {["draft", "requested", "submitted", "approved", "partial_approved", "denied", "expired", "cancelled"].map((s) => (
+                  {[
+                    "draft",
+                    "requested",
+                    "submitted",
+                    "approved",
+                    "partial_approved",
+                    "denied",
+                    "expired",
+                    "cancelled",
+                  ].map((s) => (
                     <SelectItem key={s} value={s}>
                       {s.replaceAll("_", " ")}
                     </SelectItem>
@@ -348,7 +436,9 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
             <Label>Authorization number</Label>
             <Input
               value={draft.authorizationNumber}
-              onChange={(e) => setDraft((d) => ({ ...d, authorizationNumber: e.target.value }))}
+              onChange={(e) =>
+                setDraft((d) => ({ ...d, authorizationNumber: e.target.value }))
+              }
               placeholder="Optional until approved"
             />
           </div>
@@ -360,7 +450,12 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
                 type="number"
                 min={0}
                 value={draft.partialApprovedUnits}
-                onChange={(e) => setDraft((d) => ({ ...d, partialApprovedUnits: e.target.value }))}
+                onChange={(e) =>
+                  setDraft((d) => ({
+                    ...d,
+                    partialApprovedUnits: e.target.value,
+                  }))
+                }
               />
             </div>
           ) : null}
@@ -369,7 +464,12 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
             <Label>Clinical justification</Label>
             <Textarea
               value={draft.clinicalJustification}
-              onChange={(e) => setDraft((d) => ({ ...d, clinicalJustification: e.target.value }))}
+              onChange={(e) =>
+                setDraft((d) => ({
+                  ...d,
+                  clinicalJustification: e.target.value,
+                }))
+              }
               rows={4}
               placeholder="Brief medical necessity narrative for payer."
             />
@@ -380,7 +480,9 @@ export function AuthorizationsClient(props: { clerkUserId: string; patientId: Id
               <Label>Denial reason</Label>
               <Textarea
                 value={draft.denialReason}
-                onChange={(e) => setDraft((d) => ({ ...d, denialReason: e.target.value }))}
+                onChange={(e) =>
+                  setDraft((d) => ({ ...d, denialReason: e.target.value }))
+                }
                 rows={3}
                 placeholder="Payer denial reason."
               />

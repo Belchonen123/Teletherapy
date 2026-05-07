@@ -28,19 +28,25 @@ export default async function StaffEligibilityPage() {
   if (!role || !isStaffRole(role)) redirect("/account");
 
   const convex = getConvexServerClient();
-  const failures = await convex.query(api.eligibility.listRecentFailuresForStaff, {
-    actorClerkUserId: user.id,
-    days: 7,
-  });
+  const failures = await convex.query(
+    api.eligibility.listRecentFailuresForStaff,
+    {
+      actorClerkUserId: user.id,
+      days: 7,
+    },
+  );
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
       <section className="mx-auto max-w-6xl space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight">Eligibility checks</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Eligibility checks
+            </h1>
             <p className="text-sm text-muted-foreground">
-              Recent eligibility failures and warnings (last 7 days). Placeholder clearinghouse is currently enabled.
+              Recent eligibility failures and warnings (last 7 days).
+              Placeholder clearinghouse is currently enabled.
             </p>
           </div>
           <Button asChild variant="outline">
@@ -51,7 +57,10 @@ export default async function StaffEligibilityPage() {
         <Card className="p-4">
           {failures.length === 0 ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />
+              <CheckCircle2
+                className="size-4 text-emerald-600"
+                aria-hidden="true"
+              />
               No recent eligibility failures.
             </div>
           ) : (
@@ -74,7 +83,10 @@ export default async function StaffEligibilityPage() {
                           {row.status.replaceAll("_", " ")}
                         </Badge>
                         <span className="text-xs text-muted-foreground">
-                          <Clock className="mr-1 inline-block size-3" aria-hidden="true" />
+                          <Clock
+                            className="mr-1 inline-block size-3"
+                            aria-hidden="true"
+                          />
                           {formatWhen(row.checkedAt)}
                         </span>
                         {row.coverageEndDateIso ? (
@@ -84,12 +96,14 @@ export default async function StaffEligibilityPage() {
                         ) : null}
                         {row.medicaidRedeterminationDateIso ? (
                           <Badge variant="outline">
-                            Medicaid redetermination: {row.medicaidRedeterminationDateIso}
+                            Medicaid redetermination:{" "}
+                            {row.medicaidRedeterminationDateIso}
                           </Badge>
                         ) : null}
                       </div>
                       <p className="text-sm">
-                        {row.reasonText ?? "Eligibility returned a non-covered result."}
+                        {row.reasonText ??
+                          "Eligibility returned a non-covered result."}
                       </p>
                       {row.nextSteps.length ? (
                         <ul className="ml-4 list-disc text-xs text-muted-foreground">
@@ -102,11 +116,17 @@ export default async function StaffEligibilityPage() {
 
                     <div className="flex flex-wrap gap-2 sm:flex-col sm:items-end sm:justify-start">
                       <Button asChild size="sm" variant="outline">
-                        <Link href={`/staff/patients/${row.patientId}`}>Open patient</Link>
+                        <Link href={`/staff/patients/${row.patientId}`}>
+                          Open patient
+                        </Link>
                       </Button>
                       {row.appointmentId ? (
                         <Button asChild size="sm" variant="outline">
-                          <Link href={`/staff/appointments/${row.appointmentId}`}>Open appointment</Link>
+                          <Link
+                            href={`/staff/appointments/${row.appointmentId}`}
+                          >
+                            Open appointment
+                          </Link>
                         </Button>
                       ) : null}
                     </div>
@@ -120,4 +140,3 @@ export default async function StaffEligibilityPage() {
     </main>
   );
 }
-

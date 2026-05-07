@@ -38,6 +38,8 @@ export default defineSchema({
     appointmentReminders: v.boolean(),
     billingNotifications: v.boolean(),
     productUpdates: v.boolean(),
+    // Do not contact for any proactive outreach (re-engagement, marketing, etc).
+    doNotContact: v.optional(v.boolean()),
     emergencyContactName: v.optional(v.string()),
     emergencyContactPhone: v.optional(v.string()),
     emergencyContactRelationship: v.optional(v.string()),
@@ -47,6 +49,8 @@ export default defineSchema({
     licenseExpiresAt: v.optional(v.string()),
     npiNumber: v.optional(v.string()),
     expoPushToken: v.optional(v.string()),
+    preferredLanguage: v.optional(v.string()), // BCP-47-ish, e.g. "en", "es"
+    highTouchRemindersOptOut: v.optional(v.boolean()),
     quietHoursStartLocal: v.optional(v.string()), // "HH:mm" (default 21:00)
     quietHoursEndLocal: v.optional(v.string()), // "HH:mm" (default 08:00)
     deletionRequestedAt: v.optional(v.number()),
@@ -61,10 +65,18 @@ export default defineSchema({
     ),
     therapistToolsPanelCollapsed: v.optional(v.boolean()),
     // Default note template per visit type (can be overridden per session).
-    noteTemplateInitial: v.optional(v.union(v.literal("soap"), v.literal("dap"), v.literal("birp"))),
-    noteTemplateIndividual: v.optional(v.union(v.literal("soap"), v.literal("dap"), v.literal("birp"))),
-    noteTemplateFamily: v.optional(v.union(v.literal("soap"), v.literal("dap"), v.literal("birp"))),
-    noteTemplateGroup: v.optional(v.union(v.literal("soap"), v.literal("dap"), v.literal("birp"))),
+    noteTemplateInitial: v.optional(
+      v.union(v.literal("soap"), v.literal("dap"), v.literal("birp")),
+    ),
+    noteTemplateIndividual: v.optional(
+      v.union(v.literal("soap"), v.literal("dap"), v.literal("birp")),
+    ),
+    noteTemplateFamily: v.optional(
+      v.union(v.literal("soap"), v.literal("dap"), v.literal("birp")),
+    ),
+    noteTemplateGroup: v.optional(
+      v.union(v.literal("soap"), v.literal("dap"), v.literal("birp")),
+    ),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -290,13 +302,28 @@ export default defineSchema({
     ),
     totalScore: v.optional(v.number()),
     emailStatus: v.optional(
-      v.union(v.literal("pending"), v.literal("sent"), v.literal("skipped"), v.literal("failed")),
+      v.union(
+        v.literal("pending"),
+        v.literal("sent"),
+        v.literal("skipped"),
+        v.literal("failed"),
+      ),
     ),
     smsStatus: v.optional(
-      v.union(v.literal("pending"), v.literal("sent"), v.literal("skipped"), v.literal("failed")),
+      v.union(
+        v.literal("pending"),
+        v.literal("sent"),
+        v.literal("skipped"),
+        v.literal("failed"),
+      ),
     ),
     primaryTherapistStatus: v.optional(
-      v.union(v.literal("not_assigned"), v.literal("pending"), v.literal("notified"), v.literal("failed")),
+      v.union(
+        v.literal("not_assigned"),
+        v.literal("pending"),
+        v.literal("notified"),
+        v.literal("failed"),
+      ),
     ),
     dashboardBannerStatus: v.optional(v.literal("active")),
     channelErrors: v.optional(v.string()),
@@ -378,11 +405,7 @@ export default defineSchema({
     guardianConsentState: v.optional(v.string()),
     isGuardianManagedMinor: v.optional(v.boolean()),
     financialDecisionAuthority: v.optional(
-      v.union(
-        v.literal("guardian"),
-        v.literal("shared"),
-        v.literal("patient"),
-      ),
+      v.union(v.literal("guardian"), v.literal("shared"), v.literal("patient")),
     ),
     clinicianConfidentialityNotes: v.optional(v.string()),
     createdAt: v.number(),
@@ -434,10 +457,7 @@ export default defineSchema({
     taxonomyCode: v.optional(v.string()),
     licenseExpiration: v.optional(v.string()),
     clinicianLevel: v.optional(
-      v.union(
-        v.literal("associate"),
-        v.literal("licensed"),
-      ),
+      v.union(v.literal("associate"), v.literal("licensed")),
     ),
     supervisorTherapistId: v.optional(v.id("therapists")),
     supervisionReviewWindowHours: v.optional(v.number()),
@@ -458,21 +478,23 @@ export default defineSchema({
     acceptingNewPatients: v.optional(v.boolean()),
     photoAssetId: v.optional(v.id("fileAssets")),
     videoIntroductionUrl: v.optional(v.string()),
-    pendingBio: v.optional(v.object({
-      bio: v.optional(v.string()),
-      treatmentApproach: v.optional(v.string()),
-      credentials: v.optional(v.string()),
-      specialties: v.optional(v.array(v.string())),
-      modalities: v.optional(v.array(v.string())),
-      languages: v.optional(v.array(v.string())),
-      acceptedInsurance: v.optional(v.array(v.string())),
-      shortBio: v.optional(v.string()),
-      availabilityMode: v.optional(v.string()),
-      acceptingNewPatients: v.optional(v.boolean()),
-      videoIntroductionUrl: v.optional(v.string()),
-      submittedByClerkUserId: v.optional(v.string()),
-      submittedAt: v.optional(v.number()),
-    })),
+    pendingBio: v.optional(
+      v.object({
+        bio: v.optional(v.string()),
+        treatmentApproach: v.optional(v.string()),
+        credentials: v.optional(v.string()),
+        specialties: v.optional(v.array(v.string())),
+        modalities: v.optional(v.array(v.string())),
+        languages: v.optional(v.array(v.string())),
+        acceptedInsurance: v.optional(v.array(v.string())),
+        shortBio: v.optional(v.string()),
+        availabilityMode: v.optional(v.string()),
+        acceptingNewPatients: v.optional(v.boolean()),
+        videoIntroductionUrl: v.optional(v.string()),
+        submittedByClerkUserId: v.optional(v.string()),
+        submittedAt: v.optional(v.number()),
+      }),
+    ),
     pendingBioStatus: v.optional(
       v.union(
         v.literal("none"),
@@ -778,7 +800,9 @@ export default defineSchema({
           v.literal("group"),
         ),
       ),
-      modality: v.optional(v.union(v.literal("telehealth"), v.literal("in_person"))),
+      modality: v.optional(
+        v.union(v.literal("telehealth"), v.literal("in_person")),
+      ),
     }),
     priority: v.number(), // Lower = higher priority.
     status: v.union(
@@ -795,7 +819,12 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_patient_status", ["patientId", "status", "createdAt"])
-    .index("by_therapist_status_priority", ["therapistId", "status", "priority", "createdAt"])
+    .index("by_therapist_status_priority", [
+      "therapistId",
+      "status",
+      "priority",
+      "createdAt",
+    ])
     .index("by_status_priority", ["status", "priority", "createdAt"])
     .index("by_clerk_user_id", ["clerkUserId", "createdAt"]),
 
@@ -814,7 +843,9 @@ export default defineSchema({
         v.literal("group"),
       ),
     ),
-    modality: v.optional(v.union(v.literal("telehealth"), v.literal("in_person"))),
+    modality: v.optional(
+      v.union(v.literal("telehealth"), v.literal("in_person")),
+    ),
     status: v.union(
       v.literal("pending"),
       v.literal("accepted"),
@@ -869,14 +900,76 @@ export default defineSchema({
     ),
     scheduledFor: v.number(),
     sentAt: v.optional(v.number()),
+    botVariant: v.optional(
+      v.union(v.literal("baseline"), v.literal("noshow_bot")),
+    ),
+    riskProbability: v.optional(v.number()),
+    costCents: v.optional(v.number()),
     error: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_appointment_kind_channel", ["appointmentId", "kind", "channel"])
-    .index("by_therapist_status_scheduled", ["therapistId", "status", "scheduledFor"])
-    .index("by_patient_status_scheduled", ["patientId", "status", "scheduledFor"])
+    .index("by_therapist_status_scheduled", [
+      "therapistId",
+      "status",
+      "scheduledFor",
+    ])
+    .index("by_patient_status_scheduled", [
+      "patientId",
+      "status",
+      "scheduledFor",
+    ])
     .index("by_status_scheduled", ["status", "scheduledFor"]),
+
+  noShowReductionKpiDaily: defineTable({
+    dayIso: v.string(), // YYYY-MM-DD UTC
+    baselineKept: v.number(),
+    baselineTotal: v.number(),
+    highTouchKept: v.number(),
+    highTouchTotal: v.number(),
+    liftPct: v.optional(v.number()),
+    reminderCostCents: v.number(),
+    savedRevenueCents: v.number(),
+    capturedAt: v.number(),
+  }).index("by_day", ["dayIso"]),
+
+  noShowBotPatientStats: defineTable({
+    patientId: v.id("patients"),
+    smsKept: v.number(),
+    smsNoShow: v.number(),
+    callKept: v.number(),
+    callNoShow: v.number(),
+    emailKept: v.number(),
+    emailNoShow: v.number(),
+    lastOutcomeAt: v.optional(v.number()),
+    bestChannel: v.optional(
+      v.union(v.literal("sms"), v.literal("call"), v.literal("email")),
+    ),
+    highTouchOptOut: v.optional(v.boolean()),
+    updatedAt: v.number(),
+    createdAt: v.number(),
+  }).index("by_patient", ["patientId"]),
+
+  noShowNearMissSurveyRequests: defineTable({
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    status: v.union(
+      v.literal("sent"),
+      v.literal("responded"),
+      v.literal("expired"),
+    ),
+    channel: v.union(v.literal("sms"), v.literal("email")),
+    sentAt: v.number(),
+    respondedAt: v.optional(v.number()),
+    responseCode: v.optional(v.string()),
+    responseText: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient_status", ["patientId", "status", "sentAt"])
+    .index("by_appointment", ["appointmentId"]),
 
   appointmentNoShowPredictions: defineTable({
     appointmentId: v.id("appointments"),
@@ -901,7 +994,11 @@ export default defineSchema({
     patientId: v.id("patients"),
     therapistId: v.id("therapists"),
     predictedProbability: v.optional(v.number()),
-    outcome: v.union(v.literal("kept"), v.literal("no_show"), v.literal("cancelled")),
+    outcome: v.union(
+      v.literal("kept"),
+      v.literal("no_show"),
+      v.literal("cancelled"),
+    ),
     occurredAt: v.number(),
     createdAt: v.number(),
   })
@@ -927,7 +1024,11 @@ export default defineSchema({
     ),
     modality: v.union(v.literal("telehealth"), v.literal("in_person")),
     holidayPolicy: v.union(v.literal("skip"), v.literal("offer_alternative")),
-    status: v.union(v.literal("active"), v.literal("cancelled"), v.literal("completed")),
+    status: v.union(
+      v.literal("active"),
+      v.literal("cancelled"),
+      v.literal("completed"),
+    ),
     proposedByTherapist: v.boolean(),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -956,7 +1057,12 @@ export default defineSchema({
     ),
     modality: v.union(v.literal("telehealth"), v.literal("in_person")),
     holidayPolicy: v.union(v.literal("skip"), v.literal("offer_alternative")),
-    status: v.union(v.literal("pending"), v.literal("accepted"), v.literal("declined"), v.literal("expired")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("declined"),
+      v.literal("expired"),
+    ),
     message: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -1071,13 +1177,21 @@ export default defineSchema({
     .index("by_appointment", ["appointmentId"])
     .index("by_patient", ["patientId", "createdAt"])
     .index("by_therapist", ["therapistId", "createdAt"])
-    .index("by_therapist_waiting", ["therapistId", "waitingRoomStatus", "waitingSince"]),
+    .index("by_therapist_waiting", [
+      "therapistId",
+      "waitingRoomStatus",
+      "waitingSince",
+    ]),
 
   sessionMessages: defineTable({
     sessionId: v.id("sessions"),
     appointmentId: v.id("appointments"),
     senderClerkUserId: v.string(),
-    senderRole: v.union(v.literal("patient"), v.literal("therapist"), v.literal("staff")),
+    senderRole: v.union(
+      v.literal("patient"),
+      v.literal("therapist"),
+      v.literal("staff"),
+    ),
     body: v.string(),
     createdAt: v.number(),
   })
@@ -1089,11 +1203,19 @@ export default defineSchema({
     appointmentId: v.id("appointments"),
     patientId: v.id("patients"),
     therapistId: v.id("therapists"),
-    category: v.union(v.literal("suicide"), v.literal("homicide"), v.literal("abuse")),
+    category: v.union(
+      v.literal("suicide"),
+      v.literal("homicide"),
+      v.literal("abuse"),
+    ),
     confidence: v.number(), // 0..1
     matchedTerms: v.array(v.string()),
     snippet: v.string(), // PHI - keep short, necessary context only.
-    status: v.union(v.literal("open"), v.literal("dismissed"), v.literal("resolved")),
+    status: v.union(
+      v.literal("open"),
+      v.literal("dismissed"),
+      v.literal("resolved"),
+    ),
     detectedAt: v.number(),
     dismissedAt: v.optional(v.number()),
     dismissedByClerkUserId: v.optional(v.string()),
@@ -1159,7 +1281,13 @@ export default defineSchema({
     sessionId: v.id("sessions"),
     appointmentId: v.id("appointments"),
     speakerLabel: v.string(), // "Speaker 0", "Speaker 1", etc.
-    speakerRole: v.optional(v.union(v.literal("patient"), v.literal("therapist"), v.literal("unknown"))),
+    speakerRole: v.optional(
+      v.union(
+        v.literal("patient"),
+        v.literal("therapist"),
+        v.literal("unknown"),
+      ),
+    ),
     text: v.string(),
     editedText: v.optional(v.string()),
     confidence: v.optional(v.number()), // 0..1 (provider dependent)
@@ -1214,8 +1342,12 @@ export default defineSchema({
     token: v.string(),
     sentEmailAt: v.optional(v.number()),
     sentSmsAt: v.optional(v.number()),
-    emailStatus: v.optional(v.union(v.literal("sent"), v.literal("skipped"), v.literal("failed"))),
-    smsStatus: v.optional(v.union(v.literal("sent"), v.literal("skipped"), v.literal("failed"))),
+    emailStatus: v.optional(
+      v.union(v.literal("sent"), v.literal("skipped"), v.literal("failed")),
+    ),
+    smsStatus: v.optional(
+      v.union(v.literal("sent"), v.literal("skipped"), v.literal("failed")),
+    ),
     error: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -1258,7 +1390,9 @@ export default defineSchema({
       v.literal("discharge"),
     ),
     // Note template type used for structured content.
-    template: v.optional(v.union(v.literal("soap"), v.literal("dap"), v.literal("birp"))),
+    template: v.optional(
+      v.union(v.literal("soap"), v.literal("dap"), v.literal("birp")),
+    ),
     // Workflow status.
     status: v.union(
       v.literal("draft"),
@@ -1328,8 +1462,16 @@ export default defineSchema({
     patientId: v.id("patients"),
     therapistId: v.id("therapists"),
     recordedByClerkUserId: v.string(),
-    axis: v.union(v.literal("primary"), v.literal("secondary"), v.literal("tertiary")),
-    status: v.union(v.literal("active"), v.literal("ruled_out"), v.literal("resolved")),
+    axis: v.union(
+      v.literal("primary"),
+      v.literal("secondary"),
+      v.literal("tertiary"),
+    ),
+    status: v.union(
+      v.literal("active"),
+      v.literal("ruled_out"),
+      v.literal("resolved"),
+    ),
     icd10Code: v.string(),
     icd10Title: v.string(),
     onsetDate: v.optional(v.string()), // YYYY-MM-DD
@@ -1370,7 +1512,12 @@ export default defineSchema({
     patientId: v.id("patients"),
     therapistId: v.id("therapists"),
     selectedByClerkUserId: v.string(),
-    selectedByRole: v.union(v.literal("therapist"), v.literal("billing_staff"), v.literal("supervisor"), v.literal("admin")),
+    selectedByRole: v.union(
+      v.literal("therapist"),
+      v.literal("billing_staff"),
+      v.literal("supervisor"),
+      v.literal("admin"),
+    ),
     // Primary CPT + modifiers/POS
     cpt: v.string(),
     modifier95: v.boolean(),
@@ -1380,7 +1527,12 @@ export default defineSchema({
     addOn99354: v.boolean(),
     // Context
     modality: v.union(v.literal("telehealth"), v.literal("in_person")),
-    visitType: v.union(v.literal("initial"), v.literal("individual"), v.literal("family"), v.literal("group")),
+    visitType: v.union(
+      v.literal("initial"),
+      v.literal("individual"),
+      v.literal("family"),
+      v.literal("group"),
+    ),
     minutes: v.number(),
     participantCount: v.number(),
     medicaidState: v.optional(v.string()),
@@ -1397,7 +1549,11 @@ export default defineSchema({
     appointmentId: v.id("appointments"),
     patientId: v.id("patients"),
     therapistId: v.id("therapists"),
-    eventType: v.union(v.literal("submitted"), v.literal("paid"), v.literal("denied")),
+    eventType: v.union(
+      v.literal("submitted"),
+      v.literal("paid"),
+      v.literal("denied"),
+    ),
     cpt: v.optional(v.string()),
     modifier95: v.optional(v.boolean()),
     pos: v.optional(v.string()),
@@ -1482,7 +1638,11 @@ export default defineSchema({
   treatmentPlans: defineTable({
     patientId: v.id("patients"),
     therapistId: v.id("therapists"),
-    status: v.union(v.literal("draft"), v.literal("active"), v.literal("superseded")),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("active"),
+      v.literal("superseded"),
+    ),
     version: v.number(),
     title: v.string(),
     summary: v.optional(v.string()),
@@ -1499,7 +1659,52 @@ export default defineSchema({
   })
     .index("by_patient", ["patientId", "createdAt"])
     .index("by_patient_status", ["patientId", "status", "updatedAt"])
-    .index("by_therapist_status", ["therapistId", "status", "updatedAt"]),
+    .index("by_therapist_status", ["therapistId", "status", "updatedAt"])
+    .index("by_status_updatedAt", ["status", "updatedAt"]),
+
+  reengagementOutreach: defineTable({
+    patientId: v.id("patients"),
+    clerkUserId: v.optional(v.union(v.string(), v.null())),
+    planId: v.id("treatmentPlans"),
+    stage: v.union(
+      v.literal("sms_0"),
+      v.literal("email_7"),
+      v.literal("closing_30"),
+    ),
+    language: v.string(),
+    channel: v.optional(
+      v.union(v.literal("sms"), v.literal("email"), v.null()),
+    ),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("sent"),
+      v.literal("responded"),
+      v.literal("skipped"),
+      v.literal("failed"),
+    ),
+    messageSubject: v.optional(v.union(v.string(), v.null())),
+    messageBody: v.string(),
+    usedAi: v.boolean(),
+    providerMessageId: v.optional(v.union(v.string(), v.null())),
+    sentAt: v.optional(v.number()),
+    respondedAt: v.optional(v.number()),
+    responseBody: v.optional(v.string()),
+    responseIntent: v.optional(
+      v.union(
+        v.literal("schedule"),
+        v.literal("switch"),
+        v.literal("close"),
+        v.literal("unknown"),
+      ),
+    ),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_created_at", ["createdAt"])
+    .index("by_clerk_user_id", ["clerkUserId", "createdAt"])
+    .index("by_status_updatedAt", ["status", "updatedAt"])
+    .index("by_patient_created", ["patientId", "createdAt"]),
 
   treatmentPlanGoals: defineTable({
     planId: v.id("treatmentPlans"),
@@ -1530,7 +1735,11 @@ export default defineSchema({
     planId: v.id("treatmentPlans"),
     patientId: v.id("patients"),
     actorClerkUserId: v.string(),
-    kind: v.union(v.literal("note"), v.literal("status_change"), v.literal("screening_snapshot")),
+    kind: v.union(
+      v.literal("note"),
+      v.literal("status_change"),
+      v.literal("screening_snapshot"),
+    ),
     narrative: v.optional(v.string()),
     screeningType: v.optional(v.string()), // e.g. "phq9", "gad7"
     screeningScore: v.optional(v.number()),
@@ -1545,7 +1754,11 @@ export default defineSchema({
     patientId: v.id("patients"),
     therapistId: v.id("therapists"),
     dueAt: v.number(),
-    status: v.union(v.literal("pending"), v.literal("done"), v.literal("dismissed")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("done"),
+      v.literal("dismissed"),
+    ),
     completedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -1617,7 +1830,11 @@ export default defineSchema({
     payerName: v.optional(v.string()), // for payer-specific windows
     title: v.string(),
     dueAt: v.number(),
-    status: v.union(v.literal("open"), v.literal("completed"), v.literal("dismissed")),
+    status: v.union(
+      v.literal("open"),
+      v.literal("completed"),
+      v.literal("dismissed"),
+    ),
     completedAt: v.optional(v.number()),
     completedByClerkUserId: v.optional(v.string()),
     // JSON array of levels already notified: [90,60,30,7,1]
@@ -1695,7 +1912,11 @@ export default defineSchema({
   credentialingPackets: defineTable({
     therapistId: v.id("therapists"),
     payerName: v.optional(v.string()),
-    status: v.union(v.literal("pending"), v.literal("ready"), v.literal("failed")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("ready"),
+      v.literal("failed"),
+    ),
     token: v.string(),
     fileAssetId: v.optional(v.id("fileAssets")),
     createdByClerkUserId: v.string(),
@@ -1741,14 +1962,24 @@ export default defineSchema({
     templateSnapshotJson: v.string(),
     customTitle: v.optional(v.string()),
     instructions: v.optional(v.string()),
-    status: v.union(v.literal("not_started"), v.literal("started"), v.literal("completed")),
+    status: v.union(
+      v.literal("not_started"),
+      v.literal("started"),
+      v.literal("completed"),
+    ),
     assignedAt: v.number(),
     dueAt: v.optional(v.number()),
     startedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),
     reminderCadenceDays: v.number(), // default 2
     lastReminderSentAt: v.optional(v.number()),
-    aiSummaryStatus: v.optional(v.union(v.literal("pending"), v.literal("generated"), v.literal("failed"))),
+    aiSummaryStatus: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("generated"),
+        v.literal("failed"),
+      ),
+    ),
     aiSummary: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -1763,7 +1994,11 @@ export default defineSchema({
     assignmentId: v.id("homeworkAssignments"),
     patientId: v.id("patients"),
     actorClerkUserId: v.string(),
-    kind: v.union(v.literal("response"), v.literal("journal"), v.literal("status_change")),
+    kind: v.union(
+      v.literal("response"),
+      v.literal("journal"),
+      v.literal("status_change"),
+    ),
     payloadJson: v.string(),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -1789,15 +2024,27 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_assignment_channel", ["assignmentId", "channel", "scheduledFor"])
-    .index("by_patient_status_scheduled", ["patientId", "status", "scheduledFor"])
-    .index("by_therapist_status_scheduled", ["therapistId", "status", "scheduledFor"])
+    .index("by_patient_status_scheduled", [
+      "patientId",
+      "status",
+      "scheduledFor",
+    ])
+    .index("by_therapist_status_scheduled", [
+      "therapistId",
+      "status",
+      "scheduledFor",
+    ])
     .index("by_status_scheduled", ["status", "scheduledFor"]),
 
   patientTimelineExports: defineTable({
     patientId: v.id("patients"),
     requestedByClerkUserId: v.string(),
     purpose: v.string(), // e.g., "outside_provider"
-    status: v.union(v.literal("pending"), v.literal("completed"), v.literal("failed")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("completed"),
+      v.literal("failed"),
+    ),
     consentVerified: v.boolean(),
     fileStorageId: v.optional(v.id("_storage")),
     fileAssetId: v.optional(v.id("fileAssets")),
@@ -1835,7 +2082,11 @@ export default defineSchema({
     sessionId: v.id("sessions"),
     associateTherapistId: v.id("therapists"),
     supervisorTherapistId: v.id("therapists"),
-    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("approved"),
+      v.literal("rejected"),
+    ),
     submittedByClerkUserId: v.string(),
     submittedAt: v.number(),
     // Supervisor response
@@ -1851,7 +2102,11 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_note", ["noteId", "submittedAt"])
-    .index("by_supervisor_status", ["supervisorTherapistId", "status", "submittedAt"])
+    .index("by_supervisor_status", [
+      "supervisorTherapistId",
+      "status",
+      "submittedAt",
+    ])
     .index("by_associate", ["associateTherapistId", "submittedAt"])
     .index("by_patient", ["patientId", "submittedAt"]),
 
@@ -2092,9 +2347,18 @@ export default defineSchema({
     clerkUserId: v.string(),
     statementId: v.optional(v.id("patientStatements")),
     appointmentId: v.optional(v.id("appointments")),
-    kind: v.union(v.literal("copay"), v.literal("statement"), v.literal("payment_plan")),
+    kind: v.union(
+      v.literal("copay"),
+      v.literal("statement"),
+      v.literal("payment_plan"),
+    ),
     amountCents: v.number(),
-    status: v.union(v.literal("pending"), v.literal("succeeded"), v.literal("failed"), v.literal("refunded")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("succeeded"),
+      v.literal("failed"),
+      v.literal("refunded"),
+    ),
     stripeCheckoutSessionId: v.optional(v.string()),
     stripePaymentIntentId: v.optional(v.string()),
     failureReason: v.optional(v.string()),
@@ -2109,7 +2373,12 @@ export default defineSchema({
   paymentPlans: defineTable({
     patientId: v.id("patients"),
     clerkUserId: v.string(),
-    status: v.union(v.literal("active"), v.literal("paused"), v.literal("completed"), v.literal("cancelled")),
+    status: v.union(
+      v.literal("active"),
+      v.literal("paused"),
+      v.literal("completed"),
+      v.literal("cancelled"),
+    ),
     totalCents: v.number(),
     installmentCents: v.number(),
     intervalDays: v.number(),
@@ -2126,7 +2395,11 @@ export default defineSchema({
     clerkUserId: v.string(),
     startDateIso: v.string(),
     endDateIso: v.string(),
-    status: v.union(v.literal("pending"), v.literal("ready"), v.literal("failed")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("ready"),
+      v.literal("failed"),
+    ),
     token: v.string(),
     pdfStorageId: v.optional(v.id("_storage")),
     fileAssetId: v.optional(v.id("fileAssets")),

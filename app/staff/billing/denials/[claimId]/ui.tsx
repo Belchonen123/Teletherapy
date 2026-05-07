@@ -11,7 +11,10 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 
-export function DenialAppealClient(props: { clerkUserId: string; claimId: Id<"claims"> }) {
+export function DenialAppealClient(props: {
+  clerkUserId: string;
+  claimId: Id<"claims">;
+}) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<string>("");
@@ -26,7 +29,10 @@ export function DenialAppealClient(props: { clerkUserId: string; claimId: Id<"cl
   const gen = useAction(api.appeals.generateAppealDraft);
 
   useEffect(() => {
-    if (appealRow?.draftLetterText !== undefined && appealRow.draftLetterText !== null) {
+    if (
+      appealRow?.draftLetterText !== undefined &&
+      appealRow.draftLetterText !== null
+    ) {
       setDraft(appealRow.draftLetterText);
     }
   }, [appealRow?.draftLetterText]);
@@ -41,7 +47,10 @@ export function DenialAppealClient(props: { clerkUserId: string; claimId: Id<"cl
 
   async function ensureAppeal() {
     if (appealRow) return appealRow._id as Id<"appeals">;
-    const res = await upsert({ actorClerkUserId: props.clerkUserId, claimId: props.claimId });
+    const res = await upsert({
+      actorClerkUserId: props.clerkUserId,
+      claimId: props.claimId,
+    });
     return res.appealId as Id<"appeals">;
   }
 
@@ -53,7 +62,9 @@ export function DenialAppealClient(props: { clerkUserId: string; claimId: Id<"cl
           const appealId = await ensureAppeal();
           await gen({ actorClerkUserId: props.clerkUserId, appealId });
         } catch (e) {
-          setError(e instanceof Error ? e.message : "Could not generate draft.");
+          setError(
+            e instanceof Error ? e.message : "Could not generate draft.",
+          );
         }
       })();
     });
@@ -65,7 +76,11 @@ export function DenialAppealClient(props: { clerkUserId: string; claimId: Id<"cl
       void (async () => {
         try {
           const appealId = await ensureAppeal();
-          await update({ actorClerkUserId: props.clerkUserId, appealId, draftLetterText: draft });
+          await update({
+            actorClerkUserId: props.clerkUserId,
+            appealId,
+            draftLetterText: draft,
+          });
         } catch (e) {
           setError(e instanceof Error ? e.message : "Could not save.");
         }
@@ -79,7 +94,11 @@ export function DenialAppealClient(props: { clerkUserId: string; claimId: Id<"cl
       void (async () => {
         try {
           const appealId = await ensureAppeal();
-          await update({ actorClerkUserId: props.clerkUserId, appealId, status: "filed" });
+          await update({
+            actorClerkUserId: props.clerkUserId,
+            appealId,
+            status: "filed",
+          });
         } catch (e) {
           setError(e instanceof Error ? e.message : "Could not update status.");
         }
@@ -93,13 +112,32 @@ export function DenialAppealClient(props: { clerkUserId: string; claimId: Id<"cl
         <p className="text-sm font-semibold">Appeal status</p>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <Badge variant="secondary">{appealRow?.status ?? "draft"}</Badge>
-          {deadline ? <Badge variant={daysToDeadline !== null && daysToDeadline <= 7 ? "destructive" : "outline"}>Deadline: {deadline}</Badge> : null}
-          {daysToDeadline !== null ? <Badge variant="outline">{daysToDeadline}d remaining</Badge> : null}
+          {deadline ? (
+            <Badge
+              variant={
+                daysToDeadline !== null && daysToDeadline <= 7
+                  ? "destructive"
+                  : "outline"
+              }
+            >
+              Deadline: {deadline}
+            </Badge>
+          ) : null}
+          {daysToDeadline !== null ? (
+            <Badge variant="outline">{daysToDeadline}d remaining</Badge>
+          ) : null}
         </div>
-        {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
+        {error ? (
+          <p className="mt-3 text-sm text-destructive">{error}</p>
+        ) : null}
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={generate} disabled={isPending}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={generate}
+            disabled={isPending}
+          >
             <Sparkles className="mr-2 size-4" aria-hidden="true" />
             Generate AI draft
           </Button>
@@ -107,25 +145,35 @@ export function DenialAppealClient(props: { clerkUserId: string; claimId: Id<"cl
             <Save className="mr-2 size-4" aria-hidden="true" />
             Save
           </Button>
-          <Button type="button" variant="secondary" onClick={markFiled} disabled={isPending}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={markFiled}
+            disabled={isPending}
+          >
             <Send className="mr-2 size-4" aria-hidden="true" />
             Mark filed
           </Button>
         </div>
 
         <p className="mt-3 text-xs text-muted-foreground">
-          AI drafts are gated by `ANTHROPIC_BAA_CONFIRMED=true`. When disabled, we generate a safe template draft.
+          AI drafts are gated by `ANTHROPIC_BAA_CONFIRMED=true`. When disabled,
+          we generate a safe template draft.
         </p>
       </Card>
 
       <Card className="p-4">
         <p className="text-sm font-semibold">Appeal letter draft</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Always review and edit before sending. This is stored in Convex for audit/versioning.
+          Always review and edit before sending. This is stored in Convex for
+          audit/versioning.
         </p>
-        <Textarea className="mt-3 min-h-[420px]" value={draft} onChange={(e) => setDraft(e.target.value)} />
+        <Textarea
+          className="mt-3 min-h-[420px]"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
       </Card>
     </div>
   );
 }
-

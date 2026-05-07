@@ -45,7 +45,8 @@ function draftFromRecord(record: Record<string, unknown> | null) {
   return {
     whatBringsYouHere: decryptField(encrypted.encryptedWhatBringsYouHere) ?? "",
     symptoms: Array.isArray(record.symptoms) ? record.symptoms : [],
-    priorTherapy: record.priorTherapy as PresentingConcernsDraft["priorTherapy"],
+    priorTherapy:
+      record.priorTherapy as PresentingConcernsDraft["priorTherapy"],
     priorTherapyDetails:
       decryptField(encrypted.encryptedPriorTherapyDetails) ?? "",
     currentMedications:
@@ -195,12 +196,16 @@ export async function PATCH(request: Request) {
   }
 
   let clinicalSummary: string | undefined;
-  let summaryStatus: "generated" | "fallback" | "failed" | "pending" =
-    parsed.data.completed ? "pending" : "pending";
+  let summaryStatus: "generated" | "fallback" | "failed" | "pending" = parsed
+    .data.completed
+    ? "pending"
+    : "pending";
   const intakeData = data.data as Partial<PresentingConcernsDraft>;
 
   if (parsed.data.completed) {
-    const summary = await generateClinicalSummary(data.data as PresentingConcernsDraft);
+    const summary = await generateClinicalSummary(
+      data.data as PresentingConcernsDraft,
+    );
     clinicalSummary = summary.summary;
     summaryStatus = summary.status;
   }

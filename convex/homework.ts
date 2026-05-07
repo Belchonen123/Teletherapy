@@ -23,7 +23,10 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
     .unique();
 }
 
-async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
+async function resolveTherapistIdForActor(
+  ctx: QueryCtx | MutationCtx,
+  clerkUserId: string,
+) {
   const user = await getAppUser(ctx, clerkUserId);
   if (!user || user.deletedAt) return null;
   if (!user.email) return null;
@@ -49,7 +52,8 @@ function defaultTemplates(): Array<{
       key: "cbt_thought_record",
       title: "CBT Thought Record",
       modality: "CBT",
-      description: "Capture situations, automatic thoughts, emotions, and alternative balanced thoughts.",
+      description:
+        "Capture situations, automatic thoughts, emotions, and alternative balanced thoughts.",
       template: {
         fields: [
           { id: "situation", label: "Situation (what happened?)" },
@@ -66,7 +70,8 @@ function defaultTemplates(): Array<{
       key: "dbt_distress_tolerance_tipp",
       title: "DBT Distress Tolerance (TIPP)",
       modality: "DBT",
-      description: "Plan a TIPP skill practice for crisis moments (Temperature, Intense exercise, Paced breathing, Paired muscle relaxation).",
+      description:
+        "Plan a TIPP skill practice for crisis moments (Temperature, Intense exercise, Paced breathing, Paired muscle relaxation).",
       template: {
         fields: [
           { id: "trigger", label: "Trigger / urge" },
@@ -82,11 +87,15 @@ function defaultTemplates(): Array<{
       key: "mindfulness_3_minute_breathing_space",
       title: "Mindfulness (3-minute breathing space)",
       modality: "Mindfulness",
-      description: "A short grounding practice to build awareness and reduce reactivity.",
+      description:
+        "A short grounding practice to build awareness and reduce reactivity.",
       template: {
         fields: [
           { id: "before", label: "Before: what are you noticing right now?" },
-          { id: "breath", label: "During: focus on breath (what did you notice?)" },
+          {
+            id: "breath",
+            label: "During: focus on breath (what did you notice?)",
+          },
           { id: "after", label: "After: what feels different?" },
         ],
       },
@@ -95,7 +104,8 @@ function defaultTemplates(): Array<{
       key: "behavioral_activation_log",
       title: "Behavioral Activation Log",
       modality: "BehavioralActivation",
-      description: "Track activities and mood to find what helps and build momentum.",
+      description:
+        "Track activities and mood to find what helps and build momentum.",
       template: {
         fields: [
           { id: "activity", label: "Activity" },
@@ -110,7 +120,8 @@ function defaultTemplates(): Array<{
       key: "sleep_diary",
       title: "Sleep Diary",
       modality: "Sleep",
-      description: "Track sleep timing and quality to support sleep improvements over time.",
+      description:
+        "Track sleep timing and quality to support sleep improvements over time.",
       template: {
         fields: [
           { id: "bedtime", label: "Bedtime" },
@@ -132,8 +143,14 @@ export const listLibrary = query({
     if (!actor || actor.deletedAt) return [];
     if (!isStaff(actor.role as AppRole)) return [];
 
-    const stored = await ctx.db.query("homeworkTemplates").withIndex("by_custom", (q) => q.eq("isCustom", false)).take(200);
-    const customs = await ctx.db.query("homeworkTemplates").withIndex("by_custom", (q) => q.eq("isCustom", true)).take(200);
+    const stored = await ctx.db
+      .query("homeworkTemplates")
+      .withIndex("by_custom", (q) => q.eq("isCustom", false))
+      .take(200);
+    const customs = await ctx.db
+      .query("homeworkTemplates")
+      .withIndex("by_custom", (q) => q.eq("isCustom", true))
+      .take(200);
 
     // If nothing exists yet, return defaults (staff can run bootstrap).
     const all = [...stored, ...customs];
@@ -202,19 +219,30 @@ export const createCustomTemplate = mutation({
     actorClerkUserId: v.string(),
     title: v.string(),
     description: v.string(),
-    fields: v.array(v.object({ id: v.string(), label: v.string(), placeholder: v.optional(v.string()) })),
+    fields: v.array(
+      v.object({
+        id: v.string(),
+        label: v.string(),
+        placeholder: v.optional(v.string()),
+      }),
+    ),
   },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Unauthorized");
     if (!isStaff(actor.role as AppRole)) throw new ConvexError("Forbidden");
 
-    const therapistId = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const therapistId = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     if (!therapistId) throw new ConvexError("Therapist profile not found.");
 
     const now = Date.now();
     const key = `custom_${therapistId}_${now}`;
-    const templateJson = JSON.stringify({ fields: args.fields } satisfies HomeworkTemplateShape);
+    const templateJson = JSON.stringify({
+      fields: args.fields,
+    } satisfies HomeworkTemplateShape);
 
     await ctx.db.insert("homeworkTemplates", {
       key,
@@ -258,20 +286,38 @@ export const assignToPatient = mutation({
     if (!actor || actor.deletedAt) throw new ConvexError("Unauthorized");
     if (!isStaff(actor.role as AppRole)) throw new ConvexError("Forbidden");
 
-    const therapistId = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const therapistId = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     if (!therapistId) throw new ConvexError("Therapist profile not found.");
 
     let template: Doc<"homeworkTemplates"> | null = null;
     if (args.templateKey) {
-      template = await ctx.db.query("homeworkTemplates").withIndex("by_key", (q) => q.eq("key", args.templateKey!)).unique();
+      template = await ctx.db
+        .query("homeworkTemplates")
+        .withIndex("by_key", (q) => q.eq("key", args.templateKey!))
+        .unique();
     }
 
     const fallback = defaultTemplates().find((t) => t.key === args.templateKey);
     const snapshot = template
-      ? { title: template.title, description: template.description, template: JSON.parse(template.templateJson) as HomeworkTemplateShape }
+      ? {
+          title: template.title,
+          description: template.description,
+          template: JSON.parse(template.templateJson) as HomeworkTemplateShape,
+        }
       : fallback
-        ? { title: fallback.title, description: fallback.description, template: fallback.template }
-        : { title: args.customTitle ?? "Homework", description: args.instructions ?? "", template: { fields: [] } satisfies HomeworkTemplateShape };
+        ? {
+            title: fallback.title,
+            description: fallback.description,
+            template: fallback.template,
+          }
+        : {
+            title: args.customTitle ?? "Homework",
+            description: args.instructions ?? "",
+            template: { fields: [] } satisfies HomeworkTemplateShape,
+          };
 
     const now = Date.now();
     const assignmentId = await ctx.db.insert("homeworkAssignments", {
@@ -289,7 +335,10 @@ export const assignToPatient = mutation({
       dueAt: args.dueAt,
       startedAt: undefined,
       completedAt: undefined,
-      reminderCadenceDays: Math.max(1, Math.min(14, args.reminderCadenceDays ?? 2)),
+      reminderCadenceDays: Math.max(
+        1,
+        Math.min(14, args.reminderCadenceDays ?? 2),
+      ),
       lastReminderSentAt: undefined,
       aiSummaryStatus: undefined,
       aiSummary: undefined,
@@ -302,7 +351,10 @@ export const assignToPatient = mutation({
       action: "homework_assigned",
       resourceType: "homeworkAssignment",
       resourceId: assignmentId,
-      metadata: JSON.stringify({ patientId: args.patientId, templateKey: args.templateKey ?? null }),
+      metadata: JSON.stringify({
+        patientId: args.patientId,
+        templateKey: args.templateKey ?? null,
+      }),
       createdAt: now,
     });
 
@@ -344,7 +396,11 @@ export const listForPatient = query({
 });
 
 export const getAssignmentForPatient = query({
-  args: { actorClerkUserId: v.string(), patientId: v.id("patients"), assignmentId: v.id("homeworkAssignments") },
+  args: {
+    actorClerkUserId: v.string(),
+    patientId: v.id("patients"),
+    assignmentId: v.id("homeworkAssignments"),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return null;
@@ -358,7 +414,9 @@ export const getAssignmentForPatient = query({
 
     const entries = await ctx.db
       .query("homeworkEntries")
-      .withIndex("by_assignment", (q) => q.eq("assignmentId", args.assignmentId))
+      .withIndex("by_assignment", (q) =>
+        q.eq("assignmentId", args.assignmentId),
+      )
       .order("asc")
       .take(200);
 
@@ -367,21 +425,31 @@ export const getAssignmentForPatient = query({
 });
 
 export const markStarted = mutation({
-  args: { actorClerkUserId: v.string(), patientId: v.id("patients"), assignmentId: v.id("homeworkAssignments") },
+  args: {
+    actorClerkUserId: v.string(),
+    patientId: v.id("patients"),
+    assignmentId: v.id("homeworkAssignments"),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Unauthorized");
     if (actor.role !== "patient") throw new ConvexError("Forbidden");
 
     const patient = await ctx.db.get(args.patientId);
-    if (!patient || patient.clerkUserId !== args.actorClerkUserId) throw new ConvexError("Forbidden");
+    if (!patient || patient.clerkUserId !== args.actorClerkUserId)
+      throw new ConvexError("Forbidden");
 
     const assignment = await ctx.db.get(args.assignmentId);
-    if (!assignment || assignment.patientId !== args.patientId) throw new ConvexError("Not found");
+    if (!assignment || assignment.patientId !== args.patientId)
+      throw new ConvexError("Not found");
 
     const now = Date.now();
     if (assignment.status === "not_started") {
-      await ctx.db.patch(args.assignmentId, { status: "started", startedAt: now, updatedAt: now });
+      await ctx.db.patch(args.assignmentId, {
+        status: "started",
+        startedAt: now,
+        updatedAt: now,
+      });
       await ctx.db.insert("homeworkEntries", {
         assignmentId: args.assignmentId,
         patientId: args.patientId,
@@ -411,10 +479,12 @@ export const saveResponses = mutation({
     if (actor.role !== "patient") throw new ConvexError("Forbidden");
 
     const patient = await ctx.db.get(args.patientId);
-    if (!patient || patient.clerkUserId !== args.actorClerkUserId) throw new ConvexError("Forbidden");
+    if (!patient || patient.clerkUserId !== args.actorClerkUserId)
+      throw new ConvexError("Forbidden");
 
     const assignment = await ctx.db.get(args.assignmentId);
-    if (!assignment || assignment.patientId !== args.patientId) throw new ConvexError("Not found");
+    if (!assignment || assignment.patientId !== args.patientId)
+      throw new ConvexError("Not found");
 
     const now = Date.now();
     await ctx.db.insert("homeworkEntries", {
@@ -433,7 +503,9 @@ export const saveResponses = mutation({
         patientId: args.patientId,
         actorClerkUserId: args.actorClerkUserId,
         kind: "journal",
-        payloadJson: JSON.stringify({ note: args.journalNote.trim().slice(0, 4000) }),
+        payloadJson: JSON.stringify({
+          note: args.journalNote.trim().slice(0, 4000),
+        }),
         createdAt: now,
         updatedAt: now,
       });
@@ -452,20 +524,31 @@ export const saveResponses = mutation({
 });
 
 export const markCompleted = mutation({
-  args: { actorClerkUserId: v.string(), patientId: v.id("patients"), assignmentId: v.id("homeworkAssignments") },
+  args: {
+    actorClerkUserId: v.string(),
+    patientId: v.id("patients"),
+    assignmentId: v.id("homeworkAssignments"),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Unauthorized");
     if (actor.role !== "patient") throw new ConvexError("Forbidden");
 
     const patient = await ctx.db.get(args.patientId);
-    if (!patient || patient.clerkUserId !== args.actorClerkUserId) throw new ConvexError("Forbidden");
+    if (!patient || patient.clerkUserId !== args.actorClerkUserId)
+      throw new ConvexError("Forbidden");
 
     const assignment = await ctx.db.get(args.assignmentId);
-    if (!assignment || assignment.patientId !== args.patientId) throw new ConvexError("Not found");
+    if (!assignment || assignment.patientId !== args.patientId)
+      throw new ConvexError("Not found");
 
     const now = Date.now();
-    await ctx.db.patch(args.assignmentId, { status: "completed", completedAt: now, updatedAt: now, aiSummaryStatus: "pending" });
+    await ctx.db.patch(args.assignmentId, {
+      status: "completed",
+      completedAt: now,
+      updatedAt: now,
+      aiSummaryStatus: "pending",
+    });
     await ctx.db.insert("homeworkEntries", {
       assignmentId: args.assignmentId,
       patientId: args.patientId,
@@ -481,17 +564,27 @@ export const markCompleted = mutation({
 });
 
 export const listForTherapist = query({
-  args: { actorClerkUserId: v.string(), patientId: v.optional(v.id("patients")) },
+  args: {
+    actorClerkUserId: v.string(),
+    patientId: v.optional(v.id("patients")),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
     if (!isStaff(actor.role as AppRole)) return [];
 
-    const therapistId = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const therapistId = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     if (!therapistId) return [];
 
-    const base = ctx.db.query("homeworkAssignments").withIndex("by_therapist", (q) => q.eq("therapistId", therapistId));
-    const filtered = args.patientId ? base.filter((q) => q.eq(q.field("patientId"), args.patientId)) : base;
+    const base = ctx.db
+      .query("homeworkAssignments")
+      .withIndex("by_therapist", (q) => q.eq("therapistId", therapistId));
+    const filtered = args.patientId
+      ? base.filter((q) => q.eq(q.field("patientId"), args.patientId))
+      : base;
     const items = await filtered.order("desc").take(50);
 
     return items.map((a) => ({
@@ -515,7 +608,10 @@ export const summaryForAppointment = query({
     if (!actor || actor.deletedAt) return null;
     if (!isStaff(actor.role as AppRole)) return null;
 
-    const therapistId = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const therapistId = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     if (!therapistId) return null;
 
     const appt = await ctx.db.get(args.appointmentId);
@@ -536,18 +632,24 @@ export const summaryForAppointment = query({
 
     const open = await ctx.db
       .query("homeworkAssignments")
-      .withIndex("by_patient_status", (q) => q.eq("patientId", patientId).eq("status", "started"))
+      .withIndex("by_patient_status", (q) =>
+        q.eq("patientId", patientId).eq("status", "started"),
+      )
       .order("desc")
       .take(50);
 
     const openNotStarted = await ctx.db
       .query("homeworkAssignments")
-      .withIndex("by_patient_status", (q) => q.eq("patientId", patientId).eq("status", "not_started"))
+      .withIndex("by_patient_status", (q) =>
+        q.eq("patientId", patientId).eq("status", "not_started"),
+      )
       .order("desc")
       .take(50);
 
     const recentCompleted = assignments
-      .filter((a) => a.status === "completed" && (a.completedAt ?? 0) >= sevenDaysAgo)
+      .filter(
+        (a) => a.status === "completed" && (a.completedAt ?? 0) >= sevenDaysAgo,
+      )
       .slice(0, 5)
       .map((a) => {
         let title = "Homework";
@@ -557,11 +659,18 @@ export const summaryForAppointment = query({
         } catch {
           title = (a.customTitle ?? "Homework").slice(0, 140);
         }
-        return { assignmentId: a._id, title, completedAt: a.completedAt ?? null, aiSummaryStatus: a.aiSummaryStatus ?? null };
+        return {
+          assignmentId: a._id,
+          title,
+          completedAt: a.completedAt ?? null,
+          aiSummaryStatus: a.aiSummaryStatus ?? null,
+        };
       });
 
     const assignedLast7 = assignments.length;
-    const completedLast7 = assignments.filter((a) => a.status === "completed").length;
+    const completedLast7 = assignments.filter(
+      (a) => a.status === "completed",
+    ).length;
 
     return {
       patientId,
@@ -574,13 +683,18 @@ export const summaryForAppointment = query({
 });
 
 function mustConfirmBaa() {
-  return (process.env.ANTHROPIC_BAA_CONFIRMED ?? "false").toLowerCase() === "true";
+  return (
+    (process.env.ANTHROPIC_BAA_CONFIRMED ?? "false").toLowerCase() === "true"
+  );
 }
 
 async function callClaude(args: { model: string; prompt: string }) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error("ANTHROPIC_API_KEY is not set.");
-  if (!mustConfirmBaa()) throw new Error("Anthropic BAA not confirmed (set ANTHROPIC_BAA_CONFIRMED=true).");
+  if (!mustConfirmBaa())
+    throw new Error(
+      "Anthropic BAA not confirmed (set ANTHROPIC_BAA_CONFIRMED=true).",
+    );
 
   const resp = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -600,12 +714,16 @@ async function callClaude(args: { model: string; prompt: string }) {
   }
   const body = (await resp.json()) as { content?: Array<{ text?: string }> };
   const content = body.content?.[0]?.text;
-  if (typeof content !== "string") throw new Error("Anthropic response missing text.");
+  if (typeof content !== "string")
+    throw new Error("Anthropic response missing text.");
   return content.trim();
 }
 
 export const getSummaryContextForStaff = query({
-  args: { actorClerkUserId: v.string(), assignmentId: v.id("homeworkAssignments") },
+  args: {
+    actorClerkUserId: v.string(),
+    assignmentId: v.id("homeworkAssignments"),
+  },
   handler: async (ctx, args) => {
     const actorRow = await getAppUser(ctx, args.actorClerkUserId);
     if (!actorRow || actorRow.deletedAt) throw new ConvexError("Unauthorized");
@@ -616,7 +734,9 @@ export const getSummaryContextForStaff = query({
 
     const entries = await ctx.db
       .query("homeworkEntries")
-      .withIndex("by_assignment", (q) => q.eq("assignmentId", args.assignmentId))
+      .withIndex("by_assignment", (q) =>
+        q.eq("assignmentId", args.assignmentId),
+      )
       .order("asc")
       .take(200);
 
@@ -660,7 +780,10 @@ export const writeSummary = mutation({
 });
 
 export const generateAiSummary = action({
-  args: { actorClerkUserId: v.string(), assignmentId: v.id("homeworkAssignments") },
+  args: {
+    actorClerkUserId: v.string(),
+    assignmentId: v.id("homeworkAssignments"),
+  },
   handler: async (ctx, args) => {
     const context = await ctx.runQuery(api.homework.getSummaryContextForStaff, {
       actorClerkUserId: args.actorClerkUserId,
@@ -669,7 +792,11 @@ export const generateAiSummary = action({
     const assignment = context.assignment;
     const entries = context.entries as Doc<"homeworkEntries">[];
 
-    const snapshot = JSON.parse(assignment.templateSnapshotJson) as { title: string; description: string; template: HomeworkTemplateShape };
+    const snapshot = JSON.parse(assignment.templateSnapshotJson) as {
+      title: string;
+      description: string;
+      template: HomeworkTemplateShape;
+    };
 
     const transcript = entries
       .map((e: Doc<"homeworkEntries">) => {
@@ -688,7 +815,8 @@ export const generateAiSummary = action({
       })
       .join("\n");
 
-    const model = process.env.ANTHROPIC_NOTES_MODEL ?? "claude-3-5-sonnet-latest";
+    const model =
+      process.env.ANTHROPIC_NOTES_MODEL ?? "claude-3-5-sonnet-latest";
     const prompt = [
       "You are helping a licensed therapist quickly review patient-completed therapy homework.",
       "Create a concise, clinically neutral summary. Do not add new facts. Do not diagnose. Do not mention HIPAA.",
@@ -720,7 +848,11 @@ export const generateAiSummary = action({
         summary: "",
         status: "failed",
       });
-      return { ok: false, status: "failed" as const, error: err instanceof Error ? err.message : "AI summary failed." };
+      return {
+        ok: false,
+        status: "failed" as const,
+        error: err instanceof Error ? err.message : "AI summary failed.",
+      };
     }
   },
 });

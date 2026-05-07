@@ -6,7 +6,13 @@ import { auth } from "@clerk/nextjs/server";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { requireRole } from "@/lib/auth/server";
@@ -46,7 +52,9 @@ export default async function SeriesConfirmedPage({
     .filter((a) => a.status === "scheduled")
     .slice(0, 24)
     .map((a) => {
-      const start = DateTime.fromMillis(a.startsAt, { zone: "utc" }).setZone(tz);
+      const start = DateTime.fromMillis(a.startsAt, { zone: "utc" }).setZone(
+        tz,
+      );
       return `${start.toFormat("ccc, LLL d")} · ${start.toFormat("h:mm a")}`;
     });
 
@@ -54,11 +62,16 @@ export default async function SeriesConfirmedPage({
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
       <section className="mx-auto max-w-3xl space-y-5">
         <div>
-          <Badge variant="secondary" className="mb-3 inline-flex items-center gap-2">
+          <Badge
+            variant="secondary"
+            className="mb-3 inline-flex items-center gap-2"
+          >
             <CalendarCheck className="size-4" aria-hidden="true" />
             Recurring series confirmed
           </Badge>
-          <h1 className="text-3xl font-semibold tracking-tight">Your series is booked.</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            Your series is booked.
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             We sent a single confirmation with all dates and a calendar invite.
           </p>
@@ -68,13 +81,18 @@ export default async function SeriesConfirmedPage({
           <CardHeader>
             <CardTitle>Series details</CardTitle>
             <CardDescription>
-              {summary.therapistDisplayName} · {summary.visitType} · {summary.modality}
+              {summary.therapistDisplayName} · {summary.visitType} ·{" "}
+              {summary.modality}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
             <p className="inline-flex items-center gap-2">
               <ListChecks className="size-4" aria-hidden="true" />
-              {summary.appointments.filter((a) => a.status === "scheduled").length} scheduled sessions · Timezone {tz}
+              {
+                summary.appointments.filter((a) => a.status === "scheduled")
+                  .length
+              }{" "}
+              scheduled sessions · Timezone {tz}
             </p>
             <div className="rounded-md border border-border bg-muted/20 p-3">
               {upcoming.length ? (
@@ -102,4 +120,3 @@ export default async function SeriesConfirmedPage({
     </main>
   );
 }
-

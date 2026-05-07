@@ -58,7 +58,12 @@ export const cssrsResponseSchema = z.object({
 
 export const cssrsSubmitSchema = z.object({
   responses: z.array(cssrsResponseSchema).min(1).max(cssrsQuestions.length),
-  durationMs: z.number().int().min(0).max(60 * 60 * 1000).optional(),
+  durationMs: z
+    .number()
+    .int()
+    .min(0)
+    .max(60 * 60 * 1000)
+    .optional(),
   patientAcknowledgedResources: z.boolean().optional(),
 });
 
@@ -79,7 +84,12 @@ export function getCssrsOutcome(
       .filter((response) => response.answer)
       .map((response) => response.questionId),
   );
-  const highRiskQuestionIds = ["activeIdeation", "intent", "plan", "recentBehavior"];
+  const highRiskQuestionIds = [
+    "activeIdeation",
+    "intent",
+    "plan",
+    "recentBehavior",
+  ];
   const highRiskReasons = highRiskQuestionIds.filter((id) =>
     yes.has(id as CssrsQuestionId),
   );
@@ -140,11 +150,20 @@ export function nextCssrsQuestionIndex(
 ) {
   const currentQuestion = cssrsQuestions[currentIndex];
 
-  if (currentQuestion.id === "activeIdeation" && responses.activeIdeation === false) {
-    return cssrsQuestions.findIndex((question) => question.id === "recentBehavior");
+  if (
+    currentQuestion.id === "activeIdeation" &&
+    responses.activeIdeation === false
+  ) {
+    return cssrsQuestions.findIndex(
+      (question) => question.id === "recentBehavior",
+    );
   }
 
-  for (let index = currentIndex + 1; index < cssrsQuestions.length; index += 1) {
+  for (
+    let index = currentIndex + 1;
+    index < cssrsQuestions.length;
+    index += 1
+  ) {
     const candidate = cssrsQuestions[index];
 
     const requires = "requires" in candidate ? candidate.requires : undefined;

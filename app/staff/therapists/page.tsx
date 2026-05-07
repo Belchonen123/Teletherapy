@@ -37,12 +37,20 @@ function formatDate(value?: number) {
 }
 
 export default async function StaffTherapistsPage() {
-  const { role, clerkUserId } = await requireRole(["therapist", "supervisor", "admin"]);
+  const { role, clerkUserId } = await requireRole([
+    "therapist",
+    "supervisor",
+    "admin",
+  ]);
   const convex = getConvexServerClient();
   const [therapists, pendingReviews] = await Promise.all([
-    convex.query(api.therapists.listForManagement, { actorClerkUserId: clerkUserId }),
+    convex.query(api.therapists.listForManagement, {
+      actorClerkUserId: clerkUserId,
+    }),
     role === "admin"
-      ? convex.query(api.therapists.listPendingBioChanges, { actorClerkUserId: clerkUserId })
+      ? convex.query(api.therapists.listPendingBioChanges, {
+          actorClerkUserId: clerkUserId,
+        })
       : Promise.resolve([] as PendingRow[]),
   ]);
 
@@ -57,9 +65,9 @@ export default async function StaffTherapistsPage() {
             Manage therapist profiles
           </h1>
           <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-            Your effective role is <strong>{role}</strong>. Therapists can maintain
-            their bio and availability fields; admins review compliance-related
-            and credential changes.
+            Your effective role is <strong>{role}</strong>. Therapists can
+            maintain their bio and availability fields; admins review
+            compliance-related and credential changes.
           </p>
         </div>
 
@@ -81,11 +89,14 @@ export default async function StaffTherapistsPage() {
                     <div className="text-sm">
                       <p className="font-medium">{row.displayName}</p>
                       <p className="text-muted-foreground">
-                        {row.email ?? "No email"} - Submitted {formatDate(row.pendingBioSubmittedAt)}
+                        {row.email ?? "No email"} - Submitted{" "}
+                        {formatDate(row.pendingBioSubmittedAt)}
                       </p>
                     </div>
                     <Button asChild size="sm" variant="outline">
-                      <Link href={`/staff/therapists/profile?therapistId=${row._id}`}>
+                      <Link
+                        href={`/staff/therapists/profile?therapistId=${row._id}`}
+                      >
                         Review now
                       </Link>
                     </Button>
@@ -153,14 +164,22 @@ export default async function StaffTherapistsPage() {
                             <p className="text-muted-foreground">
                               Medicaid:
                               <span className="ml-1 text-foreground capitalize">
-                                {therapist.medicaidEnrollmentStatus.replace("_", " ")}
+                                {therapist.medicaidEnrollmentStatus.replace(
+                                  "_",
+                                  " ",
+                                )}
                               </span>
                             </p>
                             <p>
                               {therapist.pendingBioStatus === "pending" ? (
-                                <Badge variant="destructive">Pending review</Badge>
+                                <Badge variant="destructive">
+                                  Pending review
+                                </Badge>
                               ) : (
-                                <Badge variant="secondary" className="capitalize">
+                                <Badge
+                                  variant="secondary"
+                                  className="capitalize"
+                                >
                                   {therapist.pendingBioStatus}
                                 </Badge>
                               )}
@@ -169,8 +188,13 @@ export default async function StaffTherapistsPage() {
                         </td>
                         <td className="px-4 py-4">
                           <Button asChild size="sm" variant="outline">
-                            <Link href={`/staff/therapists/profile?therapistId=${therapist._id}`}>
-                              <CalendarPlus className="mr-2 size-4" aria-hidden="true" />
+                            <Link
+                              href={`/staff/therapists/profile?therapistId=${therapist._id}`}
+                            >
+                              <CalendarPlus
+                                className="mr-2 size-4"
+                                aria-hidden="true"
+                              />
                               Open profile
                             </Link>
                           </Button>

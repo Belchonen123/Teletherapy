@@ -9,7 +9,6 @@ import {
   Loader2,
   Save,
 } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 
@@ -87,7 +86,10 @@ const stepSchemas = [
     stateOfResidence: true,
     postalCode: true,
   }),
-  patientRegistrationSchema.pick({ householdSize: true, annualIncomeDollars: true }),
+  patientRegistrationSchema.pick({
+    householdSize: true,
+    annualIncomeDollars: true,
+  }),
 ];
 
 type FieldErrors = Partial<Record<keyof PatientRegistrationDraft, string>>;
@@ -160,7 +162,10 @@ export function PatientRegistrationWizard() {
     message: string;
   } | null>(null);
   const [completed, setCompleted] = useState(false);
-  const [incomeUpload, setIncomeUpload] = useState<UploadState>({ loading: false, storageIds: [] });
+  const [incomeUpload, setIncomeUpload] = useState<UploadState>({
+    loading: false,
+    storageIds: [],
+  });
 
   const progress = useMemo(
     () => Math.round(((step + 1) / steps.length) * 100),
@@ -245,6 +250,10 @@ export function PatientRegistrationWizard() {
     completed?: boolean;
     savedForLater?: boolean;
   }) {
+    if (saving) {
+      return;
+    }
+
     setSaving(true);
     setStatus(null);
 
@@ -259,7 +268,7 @@ export function PatientRegistrationWizard() {
           savedForLater: Boolean(options.savedForLater),
         }),
       });
-      const body = (await response.json()) as {
+      const body = (await response.json().catch(() => ({}))) as {
         data?: PatientRegistrationDraft;
         error?: string;
         issues?: FieldErrors;
@@ -305,6 +314,10 @@ export function PatientRegistrationWizard() {
   }
 
   async function continueNext() {
+    if (saving) {
+      return;
+    }
+
     if (!validateStep(step)) {
       return;
     }
@@ -331,8 +344,14 @@ export function PatientRegistrationWizard() {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              householdSize: typeof draft.householdSize === "number" ? draft.householdSize : 1,
-              annualIncomeDollars: typeof draft.annualIncomeDollars === "number" ? draft.annualIncomeDollars : 0,
+              householdSize:
+                typeof draft.householdSize === "number"
+                  ? draft.householdSize
+                  : 1,
+              annualIncomeDollars:
+                typeof draft.annualIncomeDollars === "number"
+                  ? draft.annualIncomeDollars
+                  : 0,
               incomeDocStorageIds: incomeUpload.storageIds,
             }),
           });
@@ -349,14 +368,23 @@ export function PatientRegistrationWizard() {
   }
 
   async function saveForLater() {
+    if (saving) {
+      return;
+    }
+
     await save({ nextStep: step, savedForLater: true });
   }
 
   async function uploadIncomeDoc(file: File) {
     setIncomeUpload((s) => ({ ...s, loading: true, error: undefined }));
     try {
-      const uploadUrlResponse = await fetch("/api/sliding-scale/upload-url", { method: "POST" });
-      const uploadUrlBody = (await uploadUrlResponse.json()) as { uploadUrl?: string; error?: string };
+      const uploadUrlResponse = await fetch("/api/sliding-scale/upload-url", {
+        method: "POST",
+      });
+      const uploadUrlBody = (await uploadUrlResponse.json()) as {
+        uploadUrl?: string;
+        error?: string;
+      };
       if (!uploadUrlResponse.ok || !uploadUrlBody.uploadUrl) {
         throw new Error(uploadUrlBody.error ?? "Could not prepare upload.");
       }
@@ -366,7 +394,9 @@ export function PatientRegistrationWizard() {
         headers: { "Content-Type": file.type || "application/octet-stream" },
         body: file,
       });
-      const uploadBody = (await uploadResponse.json()) as { storageId?: string };
+      const uploadBody = (await uploadResponse.json()) as {
+        storageId?: string;
+      };
       const storageId = uploadBody.storageId;
       if (!uploadResponse.ok || !storageId) {
         throw new Error("Upload failed.");
@@ -604,7 +634,9 @@ export function PatientRegistrationWizard() {
               <div className="grid gap-4">
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div className="grid gap-2">
-                    <Label htmlFor="patient-registration-household">Household size</Label>
+                    <Label htmlFor="patient-registration-household">
+                      Household size
+                    </Label>
                     <Input
                       id="patient-registration-household"
                       type="number"
@@ -614,14 +646,20 @@ export function PatientRegistrationWizard() {
                       onChange={(e) =>
                         setDraft((d) => ({
                           ...d,
-                          householdSize: e.target.value ? Number(e.target.value) : undefined,
+                          householdSize: e.target.value
+                            ? Number(e.target.value)
+                            : undefined,
                         }))
                       }
                     />
-                    <p className="text-xs text-muted-foreground">Optional. Used only for sliding scale fee tiers.</p>
+                    <p className="text-xs text-muted-foreground">
+                      Optional. Used only for sliding scale fee tiers.
+                    </p>
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="patient-registration-income">Annual household income (USD)</Label>
+                    <Label htmlFor="patient-registration-income">
+                      Annual household income (USD)
+                    </Label>
                     <Input
                       id="patient-registration-income"
                       type="number"
@@ -631,24 +669,33 @@ export function PatientRegistrationWizard() {
                       onChange={(e) =>
                         setDraft((d) => ({
                           ...d,
-                          annualIncomeDollars: e.target.value ? Number(e.target.value) : undefined,
+                          annualIncomeDollars: e.target.value
+                            ? Number(e.target.value)
+                            : undefined,
                         }))
                       }
                     />
-                    <p className="text-xs text-muted-foreground">Optional. You can leave this blank.</p>
+                    <p className="text-xs text-muted-foreground">
+                      Optional. You can leave this blank.
+                    </p>
                   </div>
                 </div>
 
                 <div className="rounded-lg border border-border bg-muted/20 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-medium">Upload income documentation (optional)</p>
+                      <p className="text-sm font-medium">
+                        Upload income documentation (optional)
+                      </p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Paystub, W-2, or tax return. Only used to confirm sliding scale eligibility.
+                        Paystub, W-2, or tax return. Only used to confirm
+                        sliding scale eligibility.
                       </p>
                     </div>
                     {incomeUpload.storageIds.length ? (
-                      <Badge variant="secondary">{incomeUpload.storageIds.length} uploaded</Badge>
+                      <Badge variant="secondary">
+                        {incomeUpload.storageIds.length} uploaded
+                      </Badge>
                     ) : null}
                   </div>
 
@@ -680,6 +727,7 @@ export function PatientRegistrationWizard() {
 
             <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-between">
               <Button
+                type="button"
                 variant="outline"
                 disabled={step === 0 || saving}
                 onClick={() => setStep((current) => Math.max(0, current - 1))}
@@ -690,18 +738,19 @@ export function PatientRegistrationWizard() {
               {completed ? (
                 <div className="flex flex-col gap-3 sm:flex-row">
                   <Button variant="outline" asChild>
-                    <Link href="/account">Back to app home</Link>
+                    <a href="/account">Back to app home</a>
                   </Button>
                   <Button asChild>
-                    <Link href="/patient/insurance">
+                    <a href="/patient/insurance">
                       Continue to insurance
                       <ArrowRight className="h-4 w-4" />
-                    </Link>
+                    </a>
                   </Button>
                 </div>
               ) : (
                 <div className="flex flex-col gap-3 sm:flex-row">
                   <Button
+                    type="button"
                     variant="outline"
                     disabled={saving}
                     onClick={saveForLater}
@@ -713,7 +762,11 @@ export function PatientRegistrationWizard() {
                     )}
                     Save and continue later
                   </Button>
-                  <Button disabled={saving} onClick={continueNext}>
+                  <Button
+                    type="button"
+                    disabled={saving}
+                    onClick={continueNext}
+                  >
                     {saving ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : step === steps.length - 1 ? (

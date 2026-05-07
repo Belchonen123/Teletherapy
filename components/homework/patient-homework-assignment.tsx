@@ -5,12 +5,22 @@ import { CheckCircle2, Loader2, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 type HomeworkField = { id: string; label: string; placeholder?: string };
-type Snapshot = { title?: string; description?: string; template?: { fields?: HomeworkField[] } };
+type Snapshot = {
+  title?: string;
+  description?: string;
+  template?: { fields?: HomeworkField[] };
+};
 
 type Assignment = {
   _id: string;
@@ -25,7 +35,11 @@ type Assignment = {
   aiSummary?: string;
 };
 
-type Entry = { kind: "response" | "journal" | "status_change"; payloadJson: string; createdAt: number };
+type Entry = {
+  kind: "response" | "journal" | "status_change";
+  payloadJson: string;
+  createdAt: number;
+};
 
 type LoadResponse =
   | { ok: true; result: { assignment: Assignment; entries: Entry[] } }
@@ -46,7 +60,9 @@ function latestResponses(entries: Entry[]) {
   const last = responseEntries[responseEntries.length - 1];
   if (!last) return new Map<string, string>();
   try {
-    const payload = JSON.parse(last.payloadJson) as { responses?: Array<{ fieldId: string; value: string }> };
+    const payload = JSON.parse(last.payloadJson) as {
+      responses?: Array<{ fieldId: string; value: string }>;
+    };
     const map = new Map<string, string>();
     (payload.responses ?? []).forEach((r) => map.set(r.fieldId, r.value));
     return map;
@@ -55,7 +71,11 @@ function latestResponses(entries: Entry[]) {
   }
 }
 
-export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: string }) {
+export function PatientHomeworkAssignment({
+  assignmentId,
+}: {
+  assignmentId: string;
+}) {
   const [loading, setLoading] = useState(true);
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -70,13 +90,21 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
       try {
         const resp = await fetch(`/api/homework/${assignmentId}`);
         const body = (await resp.json()) as LoadResponse;
-        if (!resp.ok || "error" in body) throw new Error(body && "error" in body ? body.error : "Could not load.");
+        if (!resp.ok || "error" in body)
+          throw new Error(
+            body && "error" in body ? body.error : "Could not load.",
+          );
         if (!cancelled) {
           setAssignment(body.result.assignment);
           setEntries(body.result.entries);
         }
       } catch (err) {
-        if (!cancelled) setState({ loading: false, error: err instanceof Error ? err.message : "Could not load homework." });
+        if (!cancelled)
+          setState({
+            loading: false,
+            error:
+              err instanceof Error ? err.message : "Could not load homework.",
+          });
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -87,8 +115,14 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
     };
   }, [assignmentId]);
 
-  const snapshot = useMemo(() => (assignment ? safeParseSnapshot(assignment.templateSnapshotJson) : {}), [assignment]);
-  const title = assignment ? (assignment.customTitle ?? snapshot.title ?? "Homework") : "Homework";
+  const snapshot = useMemo(
+    () =>
+      assignment ? safeParseSnapshot(assignment.templateSnapshotJson) : {},
+    [assignment],
+  );
+  const title = assignment
+    ? (assignment.customTitle ?? snapshot.title ?? "Homework")
+    : "Homework";
   const fields = useMemo(() => snapshot.template?.fields ?? [], [snapshot]);
 
   const [values, setValues] = useState<Record<string, string>>({});
@@ -107,7 +141,10 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
   async function post(action: "start" | "save" | "complete") {
     setState({ loading: true });
     try {
-      const responses = fields.map((f) => ({ fieldId: f.id, value: values[f.id] ?? "" }));
+      const responses = fields.map((f) => ({
+        fieldId: f.id,
+        value: values[f.id] ?? "",
+      }));
       const resp = await fetch(`/api/homework/${assignmentId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -116,7 +153,10 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
       const body = (await resp.json()) as { ok?: boolean; error?: string };
       if (!resp.ok) throw new Error(body.error ?? "Request failed.");
       setJournal("");
-      setState({ loading: false, success: action === "complete" ? "Marked completed." : "Saved." });
+      setState({
+        loading: false,
+        success: action === "complete" ? "Marked completed." : "Saved.",
+      });
       // Reload
       const reload = await fetch(`/api/homework/${assignmentId}`);
       const rebody = (await reload.json()) as LoadResponse;
@@ -125,7 +165,10 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
         setEntries(rebody.result.entries);
       }
     } catch (err) {
-      setState({ loading: false, error: err instanceof Error ? err.message : "Request failed." });
+      setState({
+        loading: false,
+        error: err instanceof Error ? err.message : "Request failed.",
+      });
     }
   }
 
@@ -137,7 +180,10 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
-          responses: fields.map((f) => ({ fieldId: f.id, value: values[f.id] ?? "" })),
+          responses: fields.map((f) => ({
+            fieldId: f.id,
+            value: values[f.id] ?? "",
+          })),
         }),
       });
       const body = (await resp.json()) as { ok?: boolean; prompt?: string };
@@ -150,7 +196,9 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
   if (loading) {
     return (
       <main className="min-h-screen bg-background px-4 py-10 text-foreground sm:px-6">
-        <div className="mx-auto max-w-3xl text-sm text-muted-foreground">Loading…</div>
+        <div className="mx-auto max-w-3xl text-sm text-muted-foreground">
+          Loading…
+        </div>
       </main>
     );
   }
@@ -158,7 +206,9 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
   if (!assignment) {
     return (
       <main className="min-h-screen bg-background px-4 py-10 text-foreground sm:px-6">
-        <div className="mx-auto max-w-3xl text-sm text-muted-foreground">Homework not found.</div>
+        <div className="mx-auto max-w-3xl text-sm text-muted-foreground">
+          Homework not found.
+        </div>
       </main>
     );
   }
@@ -173,24 +223,33 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
           <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Assigned {new Date(assignment.assignedAt).toLocaleDateString()}
-            {assignment.dueAt ? ` · Due ${new Date(assignment.dueAt).toLocaleDateString()}` : ""}
+            {assignment.dueAt
+              ? ` · Due ${new Date(assignment.dueAt).toLocaleDateString()}`
+              : ""}
           </p>
         </div>
 
         <Card>
           <CardHeader>
             <CardTitle>Worksheet</CardTitle>
-            <CardDescription>{snapshot.description ?? assignment.instructions ?? ""}</CardDescription>
+            <CardDescription>
+              {snapshot.description ?? assignment.instructions ?? ""}
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             {assignment.status === "completed" ? (
               <div className="rounded-lg border border-border bg-muted/40 p-4">
                 <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 text-primary" aria-hidden="true" />
+                  <CheckCircle2
+                    className="mt-0.5 h-5 w-5 text-primary"
+                    aria-hidden="true"
+                  />
                   <div>
                     <p className="text-sm font-medium">Completed</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {assignment.completedAt ? `Marked completed on ${new Date(assignment.completedAt).toLocaleString()}.` : ""}
+                      {assignment.completedAt
+                        ? `Marked completed on ${new Date(assignment.completedAt).toLocaleString()}.`
+                        : ""}
                     </p>
                   </div>
                 </div>
@@ -207,7 +266,9 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
                       rows={3}
                       value={values[f.id] ?? ""}
                       disabled={!canEdit}
-                      onChange={(e) => setValues((v) => ({ ...v, [f.id]: e.target.value }))}
+                      onChange={(e) =>
+                        setValues((v) => ({ ...v, [f.id]: e.target.value }))
+                      }
                       placeholder={f.placeholder}
                     />
                   </div>
@@ -221,7 +282,9 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
                   rows={6}
                   value={values.freeform ?? ""}
                   disabled={!canEdit}
-                  onChange={(e) => setValues((v) => ({ ...v, freeform: e.target.value }))}
+                  onChange={(e) =>
+                    setValues((v) => ({ ...v, freeform: e.target.value }))
+                  }
                   placeholder="Write your notes here…"
                 />
               </div>
@@ -231,8 +294,18 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
               <div className="grid gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="journal">Journal (optional)</Label>
-                  <Button type="button" size="sm" variant="outline" disabled={promptBusy} onClick={() => void generatePrompt()}>
-                    {promptBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={promptBusy}
+                    onClick={() => void generatePrompt()}
+                  >
+                    {promptBusy ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="mr-2 h-4 w-4" />
+                    )}
                     Reflective prompt
                   </Button>
                 </div>
@@ -256,22 +329,41 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
                 {state.error}
               </p>
             ) : null}
-            {state.success ? <p className="text-sm text-primary">{state.success}</p> : null}
+            {state.success ? (
+              <p className="text-sm text-primary">{state.success}</p>
+            ) : null}
 
             {canEdit ? (
               <div className="flex flex-col gap-2 sm:flex-row">
                 {assignment.status === "not_started" ? (
-                  <Button variant="outline" disabled={state.loading} onClick={() => void post("start")}>
-                    {state.loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  <Button
+                    variant="outline"
+                    disabled={state.loading}
+                    onClick={() => void post("start")}
+                  >
+                    {state.loading ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : null}
                     Start
                   </Button>
                 ) : null}
-                <Button variant="outline" disabled={state.loading} onClick={() => void post("save")}>
-                  {state.loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                <Button
+                  variant="outline"
+                  disabled={state.loading}
+                  onClick={() => void post("save")}
+                >
+                  {state.loading ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : null}
                   Save progress
                 </Button>
-                <Button disabled={state.loading} onClick={() => void post("complete")}>
-                  {state.loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                <Button
+                  disabled={state.loading}
+                  onClick={() => void post("complete")}
+                >
+                  {state.loading ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : null}
                   Mark completed
                 </Button>
               </div>
@@ -283,10 +375,14 @@ export function PatientHomeworkAssignment({ assignmentId }: { assignmentId: stri
           <Card>
             <CardHeader>
               <CardTitle>Therapist summary</CardTitle>
-              <CardDescription>This summary is generated for your therapist to review.</CardDescription>
+              <CardDescription>
+                This summary is generated for your therapist to review.
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <pre className="whitespace-pre-wrap text-sm text-muted-foreground">{assignment.aiSummary}</pre>
+              <pre className="whitespace-pre-wrap text-sm text-muted-foreground">
+                {assignment.aiSummary}
+              </pre>
             </CardContent>
           </Card>
         ) : null}

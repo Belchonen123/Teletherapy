@@ -73,7 +73,9 @@ export const presentingConcernsSchema = z.object({
     .max(120)
     .optional()
     .or(z.literal("")),
-  preferredLanguages: z.array(z.enum(languageOptions)).max(languageOptions.length),
+  preferredLanguages: z
+    .array(z.enum(languageOptions))
+    .max(languageOptions.length),
   specialtyInterests: z
     .array(z.enum(specialtyInterestOptions))
     .max(specialtyInterestOptions.length),
@@ -84,7 +86,12 @@ export const presentingConcernsSaveSchema = z.object({
   step: z.number().int().min(0).max(5),
   completed: z.boolean(),
   savedForLater: z.boolean(),
-  durationMs: z.number().int().min(0).max(2 * 60 * 60 * 1000).optional(),
+  durationMs: z
+    .number()
+    .int()
+    .min(0)
+    .max(2 * 60 * 60 * 1000)
+    .optional(),
 });
 
 export type PresentingConcernsDraft = z.infer<typeof presentingConcernsSchema>;

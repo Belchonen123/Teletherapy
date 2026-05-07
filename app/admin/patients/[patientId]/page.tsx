@@ -90,7 +90,11 @@ export default async function AdminPatientChartPage({
             </CardHeader>
             <CardContent>
               <form action={assignGad7ToPatient} className="space-y-3">
-                <input type="hidden" name="patientId" value={chart.patient._id} />
+                <input
+                  type="hidden"
+                  name="patientId"
+                  value={chart.patient._id}
+                />
                 <textarea
                   name="reason"
                   rows={3}
@@ -125,12 +129,20 @@ export default async function AdminPatientChartPage({
             {chart.intakeResponse ? (
               <div className="flex flex-wrap gap-2">
                 {chart.intakeResponse.symptoms.map((symptom) => (
-                  <Badge key={symptom} variant="secondary" className="capitalize">
+                  <Badge
+                    key={symptom}
+                    variant="secondary"
+                    className="capitalize"
+                  >
                     {symptom}
                   </Badge>
                 ))}
                 {chart.intakeResponse.specialtyInterests.map((interest) => (
-                  <Badge key={interest} variant="secondary" className="capitalize">
+                  <Badge
+                    key={interest}
+                    variant="secondary"
+                    className="capitalize"
+                  >
                     {interest.replace("_", " ")}
                   </Badge>
                 ))}
@@ -143,11 +155,15 @@ export default async function AdminPatientChartPage({
           <CardHeader>
             <CardTitle>Transcript search</CardTitle>
             <CardDescription>
-              Search past transcript segments (PHI). Results include edited text when available.
+              Search past transcript segments (PHI). Results include edited text
+              when available.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <TranscriptSearch actorClerkUserId={userId} patientId={patientId as Id<"patients">} />
+            <TranscriptSearch
+              actorClerkUserId={userId}
+              patientId={patientId as Id<"patients">}
+            />
           </CardContent>
         </Card>
 
@@ -172,7 +188,10 @@ export default async function AdminPatientChartPage({
                 </thead>
                 <tbody>
                   {chart.screenings.map((screening) => (
-                    <tr key={screening._id} className="border-b border-border/70">
+                    <tr
+                      key={screening._id}
+                      className="border-b border-border/70"
+                    >
                       <td className="py-4 pr-4">
                         {formatDate(screening.completedAt)}
                       </td>

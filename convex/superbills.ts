@@ -1,5 +1,10 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { resolvePatientIdForActor } from "./patientAccess";
 function makeToken() {
@@ -16,11 +21,18 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
 
 function normalizeDateIso(value: string) {
   const trimmed = value.trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) throw new ConvexError("Invalid date range.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed))
+    throw new ConvexError("Invalid date range.");
   return trimmed;
 }
 
-async function audit(ctx: MutationCtx, actorId: string, action: string, superbillId: Id<"superbills">, metadata: Record<string, unknown>) {
+async function audit(
+  ctx: MutationCtx,
+  actorId: string,
+  action: string,
+  superbillId: Id<"superbills">,
+  metadata: Record<string, unknown>,
+) {
   await ctx.db.insert("auditEvents", {
     actorId,
     action,
@@ -32,9 +44,16 @@ async function audit(ctx: MutationCtx, actorId: string, action: string, superbil
 }
 
 export const listMine = query({
-  args: { actorClerkUserId: v.string(), targetPatientId: v.optional(v.id("patients")) },
+  args: {
+    actorClerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
+  },
   handler: async (ctx, args) => {
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, args.targetPatientId);
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+    );
     if (!resolved.patientId) return [];
     return await ctx.db
       .query("superbills")
@@ -52,12 +71,18 @@ export const createRequest = mutation({
     endDateIso: v.string(),
   },
   handler: async (ctx, args) => {
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, args.targetPatientId, { createIfMissing: true });
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+      { createIfMissing: true },
+    );
     if (!resolved.patientId) throw new ConvexError("No patient context found.");
 
     const start = normalizeDateIso(args.startDateIso);
     const end = normalizeDateIso(args.endDateIso);
-    if (end < start) throw new ConvexError("End date must be on or after start date.");
+    if (end < start)
+      throw new ConvexError("End date must be on or after start date.");
 
     const now = Date.now();
     const token = makeToken();
@@ -75,7 +100,10 @@ export const createRequest = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "superbill.requested", id, { startDateIso: start, endDateIso: end });
+    await audit(ctx, args.actorClerkUserId, "superbill.requested", id, {
+      startDateIso: start,
+      endDateIso: end,
+    });
     return { superbillId: id, token };
   },
 });
@@ -94,7 +122,10 @@ export const attachPdf = mutation({
     if (!superbill) throw new ConvexError("Superbill not found.");
 
     // Patient can attach only their own; staff can attach for any patient.
-    if (actor.role === "patient" && superbill.clerkUserId !== args.actorClerkUserId) {
+    if (
+      actor.role === "patient" &&
+      superbill.clerkUserId !== args.actorClerkUserId
+    ) {
       throw new ConvexError("Not authorized.");
     }
 
@@ -116,31 +147,46 @@ export const attachPdf = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "superbill.ready", superbill._id, { fileAssetId });
+    await audit(ctx, args.actorClerkUserId, "superbill.ready", superbill._id, {
+      fileAssetId,
+    });
   },
 });
 
 export const markFailed = mutation({
-  args: { actorClerkUserId: v.string(), superbillId: v.id("superbills"), reason: v.string() },
+  args: {
+    actorClerkUserId: v.string(),
+    superbillId: v.id("superbills"),
+    reason: v.string(),
+  },
   handler: async (ctx, args) => {
     const superbill = await ctx.db.get(args.superbillId);
     if (!superbill) return;
     const now = Date.now();
     await ctx.db.patch(superbill._id, { status: "failed", updatedAt: now });
-    await audit(ctx, args.actorClerkUserId, "superbill.failed", superbill._id, { reason: args.reason.slice(0, 500) });
+    await audit(ctx, args.actorClerkUserId, "superbill.failed", superbill._id, {
+      reason: args.reason.slice(0, 500),
+    });
   },
 });
 
 export const getByTokenForActor = query({
   args: { actorClerkUserId: v.string(), token: v.string() },
   handler: async (ctx, args) => {
-    const rows = await ctx.db.query("superbills").withIndex("by_token", (q) => q.eq("token", args.token)).take(1);
+    const rows = await ctx.db
+      .query("superbills")
+      .withIndex("by_token", (q) => q.eq("token", args.token))
+      .take(1);
     const superbill = rows[0] ?? null;
     if (!superbill) return null;
 
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return null;
-    if (actor.role === "patient" && superbill.clerkUserId !== args.actorClerkUserId) return null;
+    if (
+      actor.role === "patient" &&
+      superbill.clerkUserId !== args.actorClerkUserId
+    )
+      return null;
 
     return superbill;
   },
@@ -153,7 +199,11 @@ export const trackDownload = mutation({
     if (!actor || actor.deletedAt) return;
     const superbill = await ctx.db.get(args.superbillId);
     if (!superbill) return;
-    if (actor.role === "patient" && superbill.clerkUserId !== args.actorClerkUserId) return;
+    if (
+      actor.role === "patient" &&
+      superbill.clerkUserId !== args.actorClerkUserId
+    )
+      return;
 
     await ctx.db.insert("superbillDownloads", {
       superbillId: superbill._id,
@@ -171,7 +221,11 @@ export const getPdfContextForGeneration = query({
     if (!actor || actor.deletedAt) return null;
     const superbill = await ctx.db.get(args.superbillId);
     if (!superbill) return null;
-    if (actor.role === "patient" && superbill.clerkUserId !== args.actorClerkUserId) return null;
+    if (
+      actor.role === "patient" &&
+      superbill.clerkUserId !== args.actorClerkUserId
+    )
+      return null;
 
     // Pull signed notes in range (completed + signed requirement).
     const startMs = Date.parse(`${superbill.startDateIso}T00:00:00Z`);
@@ -184,15 +238,29 @@ export const getPdfContextForGeneration = query({
       .filter((q) => q.lte(q.field("sessionDate"), endMs))
       .collect();
 
-    const appointmentIds = Array.from(new Set(signedNotes.map((n) => n.appointmentId).filter(Boolean))) as Array<Id<"appointments">>;
+    const appointmentIds = Array.from(
+      new Set(signedNotes.map((n) => n.appointmentId).filter(Boolean)),
+    ) as Array<Id<"appointments">>;
     const charges = await Promise.all(
-      appointmentIds.map(async (aid) => await ctx.db.query("charges").withIndex("by_appointment", (q) => q.eq("appointmentId", aid)).unique()),
+      appointmentIds.map(
+        async (aid) =>
+          await ctx.db
+            .query("charges")
+            .withIndex("by_appointment", (q) => q.eq("appointmentId", aid))
+            .unique(),
+      ),
     );
     const chargeRows = charges.filter(Boolean);
 
-    const appts = await Promise.all(appointmentIds.map(async (id) => await ctx.db.get(id)));
-    const therapistIds = Array.from(new Set(appts.map((a) => a?.therapistId).filter(Boolean))) as Array<Id<"therapists">>;
-    const therapists = await Promise.all(therapistIds.map(async (id) => await ctx.db.get(id)));
+    const appts = await Promise.all(
+      appointmentIds.map(async (id) => await ctx.db.get(id)),
+    );
+    const therapistIds = Array.from(
+      new Set(appts.map((a) => a?.therapistId).filter(Boolean)),
+    ) as Array<Id<"therapists">>;
+    const therapists = await Promise.all(
+      therapistIds.map(async (id) => await ctx.db.get(id)),
+    );
 
     const patient = await ctx.db.get(superbill.patientId);
 

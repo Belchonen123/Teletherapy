@@ -28,10 +28,7 @@ function formatStateToken(state: string) {
   return state.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 }
 
-const guardianConsentBody = (
-  state: string,
-  claimAge?: number,
-) => [
+const guardianConsentBody = (state: string, claimAge?: number) => [
   `I am the legal guardian listed as the responsible adult for this minor patient in ${state}.`,
   "I confirm that I have legal authority to consent to treatment and communicate with the clinic on the minor patient's behalf.",
   "I understand that some mental health information may be restricted by the minor's state confidentiality rules and the clinician's documented best-interest decision process.",
@@ -115,6 +112,10 @@ export function getConsentForms(
   ];
 }
 
-export function findConsentForm(type: ConsentFormType, state?: string, context?: ConsentFormContext) {
+export function findConsentForm(
+  type: ConsentFormType,
+  state?: string,
+  context?: ConsentFormContext,
+) {
   return getConsentForms(state, context).find((form) => form.type === type);
 }

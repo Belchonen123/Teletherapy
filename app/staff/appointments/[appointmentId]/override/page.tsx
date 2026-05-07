@@ -5,7 +5,13 @@ import { auth } from "@clerk/nextjs/server";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
@@ -56,20 +62,29 @@ export default async function StaffAppointmentOverridePage({
           <Badge variant="secondary" className="mb-3">
             Policy override
           </Badge>
-          <h1 className="text-3xl font-semibold tracking-tight">Override cancellation policy</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            Override cancellation policy
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Use this for illness or emergencies so late cancellations are not counted against the patient.
+            Use this for illness or emergencies so late cancellations are not
+            counted against the patient.
           </p>
         </div>
 
         <Card>
           <CardHeader>
             <CardTitle>Appointment</CardTitle>
-            <CardDescription>{appt.patientDisplayName} with {appt.therapistDisplayName}</CardDescription>
+            <CardDescription>
+              {appt.patientDisplayName} with {appt.therapistDisplayName}
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <form action={staffOverridePolicy} className="space-y-3">
-              <input type="hidden" name="appointmentId" value={String(appt._id)} />
+              <input
+                type="hidden"
+                name="appointmentId"
+                value={String(appt._id)}
+              />
               <label className="grid gap-1 text-sm">
                 <span className="font-medium">Override reason</span>
                 <textarea
@@ -91,4 +106,3 @@ export default async function StaffAppointmentOverridePage({
     </main>
   );
 }
-

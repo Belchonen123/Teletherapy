@@ -24,37 +24,53 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
   const parsed = schema.safeParse(body);
-  if (!parsed.success) return Response.json({ error: "Invalid input" }, { status: 400 });
+  if (!parsed.success)
+    return Response.json({ error: "Invalid input" }, { status: 400 });
 
   const user = await currentUser();
   const email = user?.primaryEmailAddress?.emailAddress ?? null;
 
   const convex = getConvexServerClient();
   const activePatientId = await getActivePatientIdFromCookies();
-  const appointment = await convex.query(api.patientAppointments.getByIdForActor, {
-    actorClerkUserId: userId,
-    appointmentId: parsed.data.appointmentId as Id<"appointments">,
-  });
-  if (!appointment) return Response.json({ error: "Appointment not found" }, { status: 404 });
+  const appointment = await convex.query(
+    api.patientAppointments.getByIdForActor,
+    {
+      actorClerkUserId: userId,
+      appointmentId: parsed.data.appointmentId as Id<"appointments">,
+    },
+  );
+  if (!appointment)
+    return Response.json({ error: "Appointment not found" }, { status: 404 });
 
   const copayCents = appointment.copayCents ?? 0;
-  if (copayCents <= 0) return Response.json({ error: "No copay due" }, { status: 400 });
+  if (copayCents <= 0)
+    return Response.json({ error: "No copay due" }, { status: 400 });
 
   const stripe = getStripeServer();
-  const baseUrl = process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const baseUrl =
+    process.env.APP_BASE_URL ??
+    process.env.NEXT_PUBLIC_APP_URL ??
+    "http://localhost:3000";
 
   // Create a Stripe Customer per Clerk user (stored in Convex).
-  const account = await convex.mutation(api.patientBilling.ensureBillingAccount, {
-    clerkUserId: userId,
-    patientId: (activePatientId ?? appointment.patientId) as Id<"patients">,
-    email: email ?? undefined,
-  });
-  if (!account) return Response.json({ error: "Billing account unavailable" }, { status: 500 });
+  const account = await convex.mutation(
+    api.patientBilling.ensureBillingAccount,
+    {
+      clerkUserId: userId,
+      patientId: (activePatientId ?? appointment.patientId) as Id<"patients">,
+      email: email ?? undefined,
+    },
+  );
+  if (!account)
+    return Response.json(
+      { error: "Billing account unavailable" },
+      { status: 500 },
+    );
 
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     customer: account.stripeCustomerId ?? undefined,
-    customer_email: account.stripeCustomerId ? undefined : email ?? undefined,
+    customer_email: account.stripeCustomerId ? undefined : (email ?? undefined),
     line_items: [
       {
         quantity: 1,

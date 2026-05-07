@@ -1,6 +1,11 @@
 import { ConvexError, v } from "convex/values";
 
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { resolvePatientIdForActor } from "./patientAccess";
 
@@ -156,7 +161,8 @@ function mockResponseForScenario(s: string) {
         ...base,
         status: "prior_auth_required" as const,
         reasonCode: "requires_prior_auth" as const,
-        reasonText: "Prior authorization is required before services can be billed.",
+        reasonText:
+          "Prior authorization is required before services can be billed.",
       };
     case "secondary_only":
       return {
@@ -224,7 +230,8 @@ async function insertEligibilityCheck(args: {
       reasonText: response.reasonText ?? null,
       copayCents: response.copayCents ?? null,
       coverageEndDateIso: response.coverageEndDateIso ?? null,
-      medicaidRedeterminationDateIso: response.medicaidRedeterminationDateIso ?? null,
+      medicaidRedeterminationDateIso:
+        response.medicaidRedeterminationDateIso ?? null,
       checkedAt: response.checkedAt,
       expiresAt: response.expiresAt,
     }),
@@ -232,15 +239,22 @@ async function insertEligibilityCheck(args: {
     createdAt: response.checkedAt,
   });
 
-  await audit(args.ctx, args.actorClerkUserId, "eligibility.checked", "eligibilityCheck", checkId, {
-    patientId: args.patientId,
-    appointmentId: args.appointmentId ?? null,
-    insuranceRecordId: args.insuranceRecordId ?? null,
-    trigger: args.trigger,
-    status: response.status,
-    reasonCode: response.reasonCode ?? null,
-    // Keep audit trail PHI-safe: no member IDs, no names, no DOB.
-  });
+  await audit(
+    args.ctx,
+    args.actorClerkUserId,
+    "eligibility.checked",
+    "eligibilityCheck",
+    checkId,
+    {
+      patientId: args.patientId,
+      appointmentId: args.appointmentId ?? null,
+      insuranceRecordId: args.insuranceRecordId ?? null,
+      trigger: args.trigger,
+      status: response.status,
+      reasonCode: response.reasonCode ?? null,
+      // Keep audit trail PHI-safe: no member IDs, no names, no DOB.
+    },
+  );
 
   return (await args.ctx.db.get(checkId))!;
 }
@@ -251,7 +265,11 @@ export const getLatestForActor = query({
     targetPatientId: v.optional(v.id("patients")),
   },
   handler: async (ctx, args) => {
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, args.targetPatientId);
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+    );
     if (!resolved.patientId) return null;
 
     const checks = await ctx.db
@@ -270,11 +288,17 @@ export const ensureFreshForBooking = mutation({
     targetPatientId: v.optional(v.id("patients")),
   },
   handler: async (ctx, args) => {
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, args.targetPatientId, { createIfMissing: true });
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+      { createIfMissing: true },
+    );
     if (!resolved.patientId) throw new ConvexError("No patient context found.");
 
     const insurance = await getPrimaryInsurance(ctx, resolved.patientId);
-    const hasInsuredPrimary = insurance?.coverageStatus === "insured" && Boolean(insurance.confirmedAt);
+    const hasInsuredPrimary =
+      insurance?.coverageStatus === "insured" && Boolean(insurance.confirmedAt);
     if (!hasInsuredPrimary) {
       // No eligibility needed for self-pay/no-insurance paths. Return null so UI can proceed.
       return null;
@@ -308,7 +332,9 @@ export const recheckForPatient = mutation({
   args: {
     actorClerkUserId: v.string(),
     patientId: v.id("patients"),
-    trigger: v.optional(v.union(v.literal("insurance_update"), v.literal("manual"))),
+    trigger: v.optional(
+      v.union(v.literal("insurance_update"), v.literal("manual")),
+    ),
     scenario: v.optional(mockScenario),
   },
   handler: async (ctx, args) => {
@@ -317,7 +343,8 @@ export const recheckForPatient = mutation({
     if (actor.role === "patient") throw new ConvexError("Not authorized.");
 
     const insurance = await getPrimaryInsurance(ctx, args.patientId);
-    const scenario = args.scenario ?? insurance?.eligibilityMockScenario ?? "auto";
+    const scenario =
+      args.scenario ?? insurance?.eligibilityMockScenario ?? "auto";
     return await insertEligibilityCheck({
       ctx,
       actorClerkUserId: args.actorClerkUserId,
@@ -338,7 +365,11 @@ export const recheckForAppointment = mutation({
     if (!appt) return null;
 
     const insurance = await getPrimaryInsurance(ctx, appt.patientId);
-    if (!insurance || insurance.coverageStatus !== "insured" || !insurance.confirmedAt) {
+    if (
+      !insurance ||
+      insurance.coverageStatus !== "insured" ||
+      !insurance.confirmedAt
+    ) {
       return null;
     }
 
@@ -395,7 +426,9 @@ export const listRecentFailuresForStaff = query({
       copayCents: c.copayCents ?? null,
       coverageEndDateIso: c.coverageEndDateIso ?? null,
       medicaidRedeterminationDateIso: c.medicaidRedeterminationDateIso ?? null,
-      nextSteps: suggestedNextSteps(c.reasonCode as EligibilityReasonCode | undefined),
+      nextSteps: suggestedNextSteps(
+        c.reasonCode as EligibilityReasonCode | undefined,
+      ),
     }));
   },
 });

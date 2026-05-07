@@ -23,10 +23,13 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "bad_request" }, { status: 400 });
   }
 
-  const result = await getConvexServerClient().action(api.videoRooms.issueMeetingToken, {
-    actorClerkUserId: userId,
-    sessionId: parsed.data.sessionId as Id<"sessions">,
-  });
+  const result = await getConvexServerClient().action(
+    api.videoRooms.issueMeetingToken,
+    {
+      actorClerkUserId: userId,
+      sessionId: parsed.data.sessionId as Id<"sessions">,
+    },
+  );
 
   return Response.json({ ok: true, ...result });
 }

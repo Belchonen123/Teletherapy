@@ -30,13 +30,23 @@ function titleFromSnapshot(item: Item) {
   }
 }
 
-export function StaffHomeworkPanel({ clerkUserId, items }: { clerkUserId: string; items: Item[] }) {
+export function StaffHomeworkPanel({
+  clerkUserId,
+  items,
+}: {
+  clerkUserId: string;
+  items: Item[];
+}) {
   const generate = useAction(api.homework.generateAiSummary);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   if (!items.length) {
-    return <p className="text-sm text-muted-foreground">No homework assignments yet.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        No homework assignments yet.
+      </p>
+    );
   }
 
   return (
@@ -50,7 +60,9 @@ export function StaffHomeworkPanel({ clerkUserId, items }: { clerkUserId: string
       {items.map((item) => {
         const title = titleFromSnapshot(item);
         const completed = item.status === "completed";
-        const canSummarize = completed && (!item.aiSummary || item.aiSummaryStatus !== "generated");
+        const canSummarize =
+          completed &&
+          (!item.aiSummary || item.aiSummaryStatus !== "generated");
         return (
           <div key={item._id} className="rounded-md border border-border p-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -66,7 +78,9 @@ export function StaffHomeworkPanel({ clerkUserId, items }: { clerkUserId: string
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Assigned {new Date(item.assignedAt).toLocaleDateString()}
-                  {item.completedAt ? ` · Completed ${new Date(item.completedAt).toLocaleDateString()}` : ""}
+                  {item.completedAt
+                    ? ` · Completed ${new Date(item.completedAt).toLocaleDateString()}`
+                    : ""}
                 </p>
               </div>
 
@@ -84,14 +98,19 @@ export function StaffHomeworkPanel({ clerkUserId, items }: { clerkUserId: string
                         assignmentId: item._id as Id<"homeworkAssignments">,
                       });
                     } catch (e) {
-                      setError(e instanceof Error ? e.message : "AI summary failed.");
+                      setError(
+                        e instanceof Error ? e.message : "AI summary failed.",
+                      );
                     } finally {
                       setBusyId(null);
                     }
                   }}
                 >
                   {busyId === item._id ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+                    <Loader2
+                      className="mr-2 size-4 animate-spin"
+                      aria-hidden="true"
+                    />
                   ) : (
                     <Sparkles className="mr-2 size-4" aria-hidden="true" />
                   )}
@@ -101,7 +120,9 @@ export function StaffHomeworkPanel({ clerkUserId, items }: { clerkUserId: string
             </div>
 
             {item.aiSummary ? (
-              <pre className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{item.aiSummary}</pre>
+              <pre className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">
+                {item.aiSummary}
+              </pre>
             ) : null}
           </div>
         );
@@ -109,4 +130,3 @@ export function StaffHomeworkPanel({ clerkUserId, items }: { clerkUserId: string
     </div>
   );
 }
-

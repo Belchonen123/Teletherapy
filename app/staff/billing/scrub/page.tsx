@@ -17,10 +17,13 @@ export default async function BillingScrubPage() {
   if (!role || !isStaffRole(role)) redirect("/account");
 
   const convex = getConvexServerClient();
-  const charges = await convex.query(api.billingBot.listApprovedChargesForStaff, {
-    actorClerkUserId: user.id,
-    limit: 80,
-  });
+  const charges = await convex.query(
+    api.billingBot.listApprovedChargesForStaff,
+    {
+      actorClerkUserId: user.id,
+      limit: 80,
+    },
+  );
   const impact = await convex.query(api.billingBot.getImpactReport, {
     actorClerkUserId: user.id,
     days: 7,
@@ -31,9 +34,12 @@ export default async function BillingScrubPage() {
       <section className="mx-auto max-w-7xl space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight">Billing Bot</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Billing Bot
+            </h1>
             <p className="text-sm text-muted-foreground">
-              Pre-submission claim scrubber (modifier/POS/diagnosis/time limits). AI is BAA-gated.
+              Pre-submission claim scrubber (modifier/POS/diagnosis/time
+              limits). AI is BAA-gated.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -50,10 +56,13 @@ export default async function BillingScrubPage() {
         </div>
 
         <Card className="p-4">
-          <BillingScrubClient clerkUserId={user.id} initialCharges={charges} initialImpact={impact} />
+          <BillingScrubClient
+            clerkUserId={user.id}
+            initialCharges={charges}
+            initialImpact={impact}
+          />
         </Card>
       </section>
     </main>
   );
 }
-

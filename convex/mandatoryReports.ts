@@ -1,6 +1,11 @@
 import { ConvexError, v } from "convex/values";
 
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
@@ -20,7 +25,10 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
     .unique();
 }
 
-async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
+async function resolveTherapistIdForActor(
+  ctx: QueryCtx | MutationCtx,
+  clerkUserId: string,
+) {
   const user = await getAppUser(ctx, clerkUserId);
   if (!user || user.deletedAt) return null;
   if (!isStaff(user.role as AppRole)) return null;
@@ -29,14 +37,16 @@ async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUser
     .query("therapists")
     .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
     .unique();
-  if (byClerk) return { role: user.role as AppRole, therapistId: byClerk._id, user };
+  if (byClerk)
+    return { role: user.role as AppRole, therapistId: byClerk._id, user };
 
   if (user.email) {
     const byEmail = await ctx.db
       .query("therapists")
       .withIndex("by_email", (q) => q.eq("email", user.email ?? ""))
       .unique();
-    if (byEmail) return { role: user.role as AppRole, therapistId: byEmail._id, user };
+    if (byEmail)
+      return { role: user.role as AppRole, therapistId: byEmail._id, user };
   }
   return { role: user.role as AppRole, therapistId: null, user };
 }
@@ -54,7 +64,11 @@ function canAccessReport(args: {
 }) {
   if (args.actor.deletedAt) return false;
   if (!isStaff(args.actor.role as AppRole)) return false;
-  if (args.actorTherapistId && args.actorTherapistId === args.report.therapistId) return true;
+  if (
+    args.actorTherapistId &&
+    args.actorTherapistId === args.report.therapistId
+  )
+    return true;
   if (args.actor.role === "supervisor") return true;
   if (isLegalAdmin(args.actor)) return true;
   return false;
@@ -64,15 +78,24 @@ export const initiate = mutation({
   args: {
     actorClerkUserId: v.string(),
     patientId: v.id("patients"),
-    reportType: v.union(v.literal("child_abuse"), v.literal("elder_abuse"), v.literal("duty_to_warn")),
+    reportType: v.union(
+      v.literal("child_abuse"),
+      v.literal("elder_abuse"),
+      v.literal("duty_to_warn"),
+    ),
     // optional link to a specific session
     sessionId: v.optional(v.id("sessions")),
   },
   handler: async (ctx, args) => {
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-    if (!resolved?.user || resolved.user.deletedAt) throw new ConvexError("Unauthorized");
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
+    if (!resolved?.user || resolved.user.deletedAt)
+      throw new ConvexError("Unauthorized");
     if (resolved.role === "patient") throw new ConvexError("Forbidden");
-    if (!resolved.therapistId) throw new ConvexError("Therapist profile not found.");
+    if (!resolved.therapistId)
+      throw new ConvexError("Therapist profile not found.");
 
     const patient = await ctx.db.get(args.patientId);
     if (!patient) throw new ConvexError("Patient not found.");
@@ -103,7 +126,9 @@ export const initiate = mutation({
       .order("desc")
       .take(10);
     for (const n of notes.slice(0, 3)) {
-      noteRefs.push(`note:${String(n._id)} status:${n.status} type:${n.noteType}`);
+      noteRefs.push(
+        `note:${String(n._id)} status:${n.status} type:${n.noteType}`,
+      );
     }
 
     const now = Date.now();
@@ -129,7 +154,10 @@ export const initiate = mutation({
       reportId,
       actorClerkUserId: args.actorClerkUserId,
       eventType: "initiated",
-      metadataJson: JSON.stringify({ reportType: args.reportType, state }).slice(0, 5000),
+      metadataJson: JSON.stringify({
+        reportType: args.reportType,
+        state,
+      }).slice(0, 5000),
       createdAt: now,
     });
 
@@ -138,7 +166,11 @@ export const initiate = mutation({
       action: "mandatory_report.initiated",
       resourceType: "mandatoryReport",
       resourceId: String(reportId),
-      metadata: JSON.stringify({ patientId: args.patientId, reportType: args.reportType, state }).slice(0, 5000),
+      metadata: JSON.stringify({
+        patientId: args.patientId,
+        reportType: args.reportType,
+        state,
+      }).slice(0, 5000),
       createdAt: now,
     });
 
@@ -149,7 +181,10 @@ export const initiate = mutation({
 export const listForPatient = query({
   args: { actorClerkUserId: v.string(), patientId: v.id("patients") },
   handler: async (ctx, args) => {
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     if (!resolved?.user || resolved.user.deletedAt) return [];
     if (!isStaff(resolved.role as AppRole)) return [];
 
@@ -159,27 +194,45 @@ export const listForPatient = query({
       .order("desc")
       .take(50);
 
-    return rows.filter((r) => canAccessReport({ actor: resolved.user!, actorTherapistId: resolved.therapistId, report: r })).map((r) => ({
-      reportId: r._id,
-      reportType: r.reportType,
-      status: r.status,
-      state: r.state,
-      legalHold: r.legalHold,
-      createdAt: r.createdAt,
-      updatedAt: r.updatedAt,
-      sentAt: r.sentAt ?? null,
-    }));
+    return rows
+      .filter((r) =>
+        canAccessReport({
+          actor: resolved.user!,
+          actorTherapistId: resolved.therapistId,
+          report: r,
+        }),
+      )
+      .map((r) => ({
+        reportId: r._id,
+        reportType: r.reportType,
+        status: r.status,
+        state: r.state,
+        legalHold: r.legalHold,
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+        sentAt: r.sentAt ?? null,
+      }));
   },
 });
 
 export const getForActor = query({
   args: { actorClerkUserId: v.string(), reportId: v.id("mandatoryReports") },
   handler: async (ctx, args) => {
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     if (!resolved?.user || resolved.user.deletedAt) return null;
     const report = await ctx.db.get(args.reportId);
     if (!report) return null;
-    if (!canAccessReport({ actor: resolved.user, actorTherapistId: resolved.therapistId, report })) return null;
+    if (
+      !canAccessReport({
+        actor: resolved.user,
+        actorTherapistId: resolved.therapistId,
+        report,
+      })
+    )
+      return null;
 
     return report;
   },
@@ -195,11 +248,22 @@ export const updateDraft = mutation({
     recipientPhone: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-    if (!resolved?.user || resolved.user.deletedAt) throw new ConvexError("Unauthorized");
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
+    if (!resolved?.user || resolved.user.deletedAt)
+      throw new ConvexError("Unauthorized");
     const report = await ctx.db.get(args.reportId);
     if (!report) throw new ConvexError("Not found");
-    if (!canAccessReport({ actor: resolved.user, actorTherapistId: resolved.therapistId, report })) throw new ConvexError("Forbidden");
+    if (
+      !canAccessReport({
+        actor: resolved.user,
+        actorTherapistId: resolved.therapistId,
+        report,
+      })
+    )
+      throw new ConvexError("Forbidden");
 
     const now = Date.now();
     await ctx.db.patch(report._id, {
@@ -227,11 +291,22 @@ export const markSent = mutation({
     outcome: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-    if (!resolved?.user || resolved.user.deletedAt) throw new ConvexError("Unauthorized");
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
+    if (!resolved?.user || resolved.user.deletedAt)
+      throw new ConvexError("Unauthorized");
     const report = await ctx.db.get(args.reportId);
     if (!report) throw new ConvexError("Not found");
-    if (!canAccessReport({ actor: resolved.user, actorTherapistId: resolved.therapistId, report })) throw new ConvexError("Forbidden");
+    if (
+      !canAccessReport({
+        actor: resolved.user,
+        actorTherapistId: resolved.therapistId,
+        report,
+      })
+    )
+      throw new ConvexError("Forbidden");
 
     const now = Date.now();
     await ctx.db.patch(report._id, {
@@ -265,11 +340,22 @@ export const attachPdf = mutation({
     fileAssetId: v.id("fileAssets"),
   },
   handler: async (ctx, args) => {
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-    if (!resolved?.user || resolved.user.deletedAt) throw new ConvexError("Unauthorized");
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
+    if (!resolved?.user || resolved.user.deletedAt)
+      throw new ConvexError("Unauthorized");
     const report = await ctx.db.get(args.reportId);
     if (!report) throw new ConvexError("Not found");
-    if (!canAccessReport({ actor: resolved.user, actorTherapistId: resolved.therapistId, report })) throw new ConvexError("Forbidden");
+    if (
+      !canAccessReport({
+        actor: resolved.user,
+        actorTherapistId: resolved.therapistId,
+        report,
+      })
+    )
+      throw new ConvexError("Forbidden");
 
     const now = Date.now();
     await ctx.db.patch(report._id, {
@@ -290,7 +376,10 @@ export const attachPdf = mutation({
 export const listInitiatedForAlerts = query({
   args: { actorClerkUserId: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     if (!resolved?.user || resolved.user.deletedAt) return [];
     const role = resolved.user.role as AppRole;
     if (role !== "supervisor" && role !== "admin") return [];

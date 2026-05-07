@@ -77,7 +77,11 @@ export const latestPhq9 = query({
     targetPatientId: v.optional(v.id("patients")),
   },
   handler: async (ctx, args) => {
-    const context = await resolvePatientIdForActor(ctx, args.clerkUserId, args.targetPatientId);
+    const context = await resolvePatientIdForActor(
+      ctx,
+      args.clerkUserId,
+      args.targetPatientId,
+    );
     if (!context.patientId) {
       return null;
     }
@@ -96,7 +100,11 @@ export const latestGad7 = query({
     targetPatientId: v.optional(v.id("patients")),
   },
   handler: async (ctx, args) => {
-    const context = await resolvePatientIdForActor(ctx, args.clerkUserId, args.targetPatientId);
+    const context = await resolvePatientIdForActor(
+      ctx,
+      args.clerkUserId,
+      args.targetPatientId,
+    );
 
     if (!context.patientId) {
       return null;
@@ -118,7 +126,11 @@ export const listMine = query({
     targetPatientId: v.optional(v.id("patients")),
   },
   handler: async (ctx, args) => {
-    const context = await resolvePatientIdForActor(ctx, args.clerkUserId, args.targetPatientId);
+    const context = await resolvePatientIdForActor(
+      ctx,
+      args.clerkUserId,
+      args.targetPatientId,
+    );
     if (!context.patientId) {
       return [];
     }
@@ -215,7 +227,7 @@ export const recordPhq9 = mutation({
           q9Score: args.q9Score,
           totalScore: args.totalScore,
         },
-    );
+      );
     }
 
     return { screeningId, alertId };
@@ -503,7 +515,9 @@ export const openAlertsForUser = query({
   handler: async (ctx, args) => {
     return await ctx.db
       .query("clinicalAlerts")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.clerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.clerkUserId),
+      )
       .order("desc")
       .filter((q) => q.eq(q.field("status"), "open"))
       .take(10);

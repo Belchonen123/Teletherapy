@@ -19,7 +19,9 @@ export default async function BillingArPage() {
   if (!role || !isStaffRole(role)) redirect("/account");
 
   const convex = getConvexServerClient();
-  const summary = await convex.query(api.ar.getSummary, { actorClerkUserId: user.id });
+  const summary = await convex.query(api.ar.getSummary, {
+    actorClerkUserId: user.id,
+  });
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
@@ -28,7 +30,8 @@ export default async function BillingArPage() {
           <div className="space-y-1">
             <h1 className="text-2xl font-semibold tracking-tight">A/R aging</h1>
             <p className="text-sm text-muted-foreground">
-              Behavioral health benchmark: under {summary?.benchmarkDaysHealthy ?? 45} days is generally healthy.
+              Behavioral health benchmark: under{" "}
+              {summary?.benchmarkDaysHealthy ?? 45} days is generally healthy.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -59,7 +62,9 @@ export default async function BillingArPage() {
             <p className="mt-2 text-2xl font-semibold">
               {summary ? summary.avgDaysInAr : "—"}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">Average across open claims with outstanding dollars.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Average across open claims with outstanding dollars.
+            </p>
           </Card>
 
           <Card className="p-4">
@@ -68,20 +73,31 @@ export default async function BillingArPage() {
               Total A/R
             </div>
             <p className="mt-2 text-2xl font-semibold">
-              {summary ? `$${(summary.totalOutstandingCents / 100).toFixed(2)}` : "—"}
+              {summary
+                ? `$${(summary.totalOutstandingCents / 100).toFixed(2)}`
+                : "—"}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">Outstanding expected reimbursement (placeholder).</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Outstanding expected reimbursement (placeholder).
+            </p>
           </Card>
 
           <Card className="p-4">
             <div className="flex items-center gap-2 text-sm font-semibold">
-              <ShieldAlert className="size-4 text-amber-600" aria-hidden="true" />
+              <ShieldAlert
+                className="size-4 text-amber-600"
+                aria-hidden="true"
+              />
               Timely filing risk
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              Highlighting claims older than {summary?.timelyFilingRiskDays ?? 150} days.
+              Highlighting claims older than{" "}
+              {summary?.timelyFilingRiskDays ?? 150} days.
             </p>
-            <Badge variant="outline" className="mt-2 inline-flex items-center gap-1">
+            <Badge
+              variant="outline"
+              className="mt-2 inline-flex items-center gap-1"
+            >
               <Download className="size-3" aria-hidden="true" />
               Export available
             </Badge>

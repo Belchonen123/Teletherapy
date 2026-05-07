@@ -4,7 +4,13 @@ import { BarChart3 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { requireRole } from "@/lib/auth/server";
@@ -19,23 +25,32 @@ export default async function AdminCancellationReportPage({
   const lookback = typeof params.days === "string" ? Number(params.days) : 90;
   const lookbackDays = Number.isFinite(lookback) ? lookback : 90;
 
-  const report = await getConvexServerClient().query(api.reports.cancellationReasonsSummary, {
-    actorClerkUserId: clerkUserId,
-    lookbackDays,
-  });
+  const report = await getConvexServerClient().query(
+    api.reports.cancellationReasonsSummary,
+    {
+      actorClerkUserId: clerkUserId,
+      lookbackDays,
+    },
+  );
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
       <section className="mx-auto max-w-4xl space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <Badge variant="secondary" className="mb-3 inline-flex items-center gap-2">
+            <Badge
+              variant="secondary"
+              className="mb-3 inline-flex items-center gap-2"
+            >
               <BarChart3 className="size-4" aria-hidden="true" />
               Admin report
             </Badge>
-            <h1 className="text-3xl font-semibold tracking-tight">Cancellation reasons</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">
+              Cancellation reasons
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Aggregated across the practice for the last {report.lookbackDays} days.
+              Aggregated across the practice for the last {report.lookbackDays}{" "}
+              days.
             </p>
           </div>
           <Button asChild variant="outline">
@@ -46,7 +61,9 @@ export default async function AdminCancellationReportPage({
         <Card>
           <CardHeader>
             <CardTitle>Summary</CardTitle>
-            <CardDescription>Total cancellation events: {report.total}</CardDescription>
+            <CardDescription>
+              Total cancellation events: {report.total}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {report.rows.length ? (
@@ -60,11 +77,16 @@ export default async function AdminCancellationReportPage({
                   </thead>
                   <tbody>
                     {report.rows.map((row) => (
-                      <tr key={row.reason} className="border-b border-border/70">
+                      <tr
+                        key={row.reason}
+                        className="border-b border-border/70"
+                      >
                         <td className="py-4 pr-4">
                           <p className="font-medium">{row.reason}</p>
                         </td>
-                        <td className="px-4 py-4 text-muted-foreground">{row.count}</td>
+                        <td className="px-4 py-4 text-muted-foreground">
+                          {row.count}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

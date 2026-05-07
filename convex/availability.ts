@@ -1,7 +1,12 @@
 import { DateTime } from "luxon";
 import { ConvexError, v } from "convex/values";
 
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { type Doc, type Id } from "./_generated/dataModel";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
@@ -17,7 +22,10 @@ function isStaffRole(role: AppRole) {
   return role === "therapist" || role === "supervisor" || role === "admin";
 }
 
-async function getTherapistByActor(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
+async function getTherapistByActor(
+  ctx: QueryCtx | MutationCtx,
+  clerkUserId: string,
+) {
   const user = await getAppUser(ctx, clerkUserId);
   if (!user || user.deletedAt) return null;
   if (!isStaffRole(user.role as AppRole)) return null;
@@ -107,11 +115,18 @@ function buildUtcIntervalFromLocalDateTime(args: {
   startTime: string; // HH:mm
   endTime: string; // HH:mm
 }) {
-  const start = DateTime.fromISO(`${args.dateIso}T${args.startTime}`, { zone: args.zone });
-  const end = DateTime.fromISO(`${args.dateIso}T${args.endTime}`, { zone: args.zone });
+  const start = DateTime.fromISO(`${args.dateIso}T${args.startTime}`, {
+    zone: args.zone,
+  });
+  const end = DateTime.fromISO(`${args.dateIso}T${args.endTime}`, {
+    zone: args.zone,
+  });
   if (!start.isValid || !end.isValid) return null;
   if (end <= start) return null;
-  return { startUtcMs: start.toUTC().toMillis(), endUtcMs: end.toUTC().toMillis() };
+  return {
+    startUtcMs: start.toUTC().toMillis(),
+    endUtcMs: end.toUTC().toMillis(),
+  };
 }
 
 export const upsertWeeklyRule = mutation({
@@ -122,27 +137,46 @@ export const upsertWeeklyRule = mutation({
     weekday: v.number(), // 0..6
     startMinuteLocal: v.number(),
     endMinuteLocal: v.number(),
-    status: v.union(v.literal("available"), v.literal("blocked"), v.literal("in_person_only")),
-    visitTypes: v.optional(v.array(v.union(v.literal("initial"), v.literal("individual"), v.literal("family"), v.literal("group")))),
+    status: v.union(
+      v.literal("available"),
+      v.literal("blocked"),
+      v.literal("in_person_only"),
+    ),
+    visitTypes: v.optional(
+      v.array(
+        v.union(
+          v.literal("initial"),
+          v.literal("individual"),
+          v.literal("family"),
+          v.literal("group"),
+        ),
+      ),
+    ),
     note: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     assertZone(args.timezone);
-    if (args.weekday < 0 || args.weekday > 6) throw new ConvexError("Invalid weekday.");
-    if (args.startMinuteLocal < 0 || args.startMinuteLocal >= 24 * 60) throw new ConvexError("Invalid start minute.");
-    if (args.endMinuteLocal <= 0 || args.endMinuteLocal > 24 * 60) throw new ConvexError("Invalid end minute.");
-    if (args.endMinuteLocal <= args.startMinuteLocal) throw new ConvexError("End must be after start.");
+    if (args.weekday < 0 || args.weekday > 6)
+      throw new ConvexError("Invalid weekday.");
+    if (args.startMinuteLocal < 0 || args.startMinuteLocal >= 24 * 60)
+      throw new ConvexError("Invalid start minute.");
+    if (args.endMinuteLocal <= 0 || args.endMinuteLocal > 24 * 60)
+      throw new ConvexError("Invalid end minute.");
+    if (args.endMinuteLocal <= args.startMinuteLocal)
+      throw new ConvexError("End must be after start.");
 
     const actor = await getTherapistByActor(ctx, args.actorClerkUserId);
     if (!actor?.role) throw new ConvexError("Not authorized.");
     if (actor.role !== "admin") {
-      if (!actor.therapistId) throw new ConvexError("No therapist profile linked.");
+      if (!actor.therapistId)
+        throw new ConvexError("No therapist profile linked.");
       if (args.therapistId && args.therapistId !== actor.therapistId) {
         throw new ConvexError("You can only edit your own availability.");
       }
     }
 
-    const therapistId = (args.therapistId ?? actor.therapistId) as Id<"therapists"> | null;
+    const therapistId = (args.therapistId ??
+      actor.therapistId) as Id<"therapists"> | null;
     if (!therapistId) throw new ConvexError("Therapist not found.");
 
     const now = Date.now();
@@ -169,18 +203,28 @@ export const upsertWeeklyRule = mutation({
     };
 
     const id = existing
-      ? (await (async () => {
+      ? await (async () => {
           await ctx.db.patch(existing._id, patch);
           return existing._id;
-        })())
-      : await ctx.db.insert("therapistAvailability", { ...patch, createdAt: now });
+        })()
+      : await ctx.db.insert("therapistAvailability", {
+          ...patch,
+          createdAt: now,
+        });
 
-    await audit(ctx, args.actorClerkUserId, "availability.weekly_rule.upserted", "therapistAvailability", id, {
-      therapistId,
-      weekday: args.weekday,
-      status: args.status,
-      visitTypes: args.visitTypes ?? null,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "availability.weekly_rule.upserted",
+      "therapistAvailability",
+      id,
+      {
+        therapistId,
+        weekday: args.weekday,
+        status: args.status,
+        visitTypes: args.visitTypes ?? null,
+      },
+    );
 
     return id;
   },
@@ -207,12 +251,14 @@ export const createOneOffBlock = mutation({
     const actor = await getTherapistByActor(ctx, args.actorClerkUserId);
     if (!actor?.role) throw new ConvexError("Not authorized.");
     if (actor.role !== "admin") {
-      if (!actor.therapistId) throw new ConvexError("No therapist profile linked.");
+      if (!actor.therapistId)
+        throw new ConvexError("No therapist profile linked.");
       if (args.therapistId && args.therapistId !== actor.therapistId) {
         throw new ConvexError("You can only edit your own availability.");
       }
     }
-    const therapistId = (args.therapistId ?? actor.therapistId) as Id<"therapists"> | null;
+    const therapistId = (args.therapistId ??
+      actor.therapistId) as Id<"therapists"> | null;
     if (!therapistId) throw new ConvexError("Therapist not found.");
 
     const dateIso = toIsoDate(args.dateLocal, args.timezone) ?? args.dateLocal;
@@ -231,12 +277,19 @@ export const createOneOffBlock = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "availability.one_off_block.created", "therapistAvailability", id, {
-      therapistId,
-      dateLocal: dateIso,
-      startTimeLocal: args.startTimeLocal,
-      endTimeLocal: args.endTimeLocal,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "availability.one_off_block.created",
+      "therapistAvailability",
+      id,
+      {
+        therapistId,
+        dateLocal: dateIso,
+        startTimeLocal: args.startTimeLocal,
+        endTimeLocal: args.endTimeLocal,
+      },
+    );
 
     return id;
   },
@@ -256,19 +309,24 @@ export const createVacationBlock = mutation({
     const startIso = toIsoDate(args.startDateLocal, args.timezone);
     const endIso = toIsoDate(args.endDateLocal, args.timezone);
     if (!startIso || !endIso) throw new ConvexError("Invalid dates.");
-    if (DateTime.fromISO(endIso, { zone: args.timezone }) < DateTime.fromISO(startIso, { zone: args.timezone })) {
+    if (
+      DateTime.fromISO(endIso, { zone: args.timezone }) <
+      DateTime.fromISO(startIso, { zone: args.timezone })
+    ) {
       throw new ConvexError("End date must be after start date.");
     }
 
     const actor = await getTherapistByActor(ctx, args.actorClerkUserId);
     if (!actor?.role) throw new ConvexError("Not authorized.");
     if (actor.role !== "admin") {
-      if (!actor.therapistId) throw new ConvexError("No therapist profile linked.");
+      if (!actor.therapistId)
+        throw new ConvexError("No therapist profile linked.");
       if (args.therapistId && args.therapistId !== actor.therapistId) {
         throw new ConvexError("You can only edit your own availability.");
       }
     }
-    const therapistId = (args.therapistId ?? actor.therapistId) as Id<"therapists"> | null;
+    const therapistId = (args.therapistId ??
+      actor.therapistId) as Id<"therapists"> | null;
     if (!therapistId) throw new ConvexError("Therapist not found.");
 
     const now = Date.now();
@@ -285,12 +343,20 @@ export const createVacationBlock = mutation({
     });
 
     // Placeholder notice behavior: we’ll compute impacted appointments later when scheduling is live.
-    await audit(ctx, args.actorClerkUserId, "availability.vacation_block.created", "therapistAvailability", id, {
-      therapistId,
-      startDateLocal: startIso,
-      endDateLocal: endIso,
-      notice: "Patients impacted will be notified when appointment messaging is enabled.",
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "availability.vacation_block.created",
+      "therapistAvailability",
+      id,
+      {
+        therapistId,
+        startDateLocal: startIso,
+        endDateLocal: endIso,
+        notice:
+          "Patients impacted will be notified when appointment messaging is enabled.",
+      },
+    );
 
     return id;
   },
@@ -327,10 +393,17 @@ export const setTherapistPreferences = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "availability.preferences.updated", "therapists", therapistId, {
-      timezone: args.timezone ?? null,
-      bufferMinutes: buffer ?? null,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "availability.preferences.updated",
+      "therapists",
+      therapistId,
+      {
+        timezone: args.timezone ?? null,
+        bufferMinutes: buffer ?? null,
+      },
+    );
   },
 });
 
@@ -345,8 +418,8 @@ export const listForTherapist = query({
 
     const targetTherapistId =
       actor.role === "admin"
-        ? args.therapistId ?? null
-        : actor.therapistId ?? null;
+        ? (args.therapistId ?? null)
+        : (actor.therapistId ?? null);
 
     if (!targetTherapistId) return null;
 
@@ -408,7 +481,12 @@ function expandWeeklyRule(args: {
   const status = args.rule.status as string;
   const visitTypes = (args.rule.visitTypes ?? []) as string[];
 
-  if (weekday0 === undefined || startMinute === undefined || endMinute === undefined) return [];
+  if (
+    weekday0 === undefined ||
+    startMinute === undefined ||
+    endMinute === undefined
+  )
+    return [];
 
   const startUtc = DateTime.fromMillis(args.rangeStartUtcMs, { zone: "utc" });
   const endUtc = DateTime.fromMillis(args.rangeEndUtcMs, { zone: "utc" });
@@ -418,15 +496,30 @@ function expandWeeklyRule(args: {
   const luxonWeekday = weekdayToLuxon(weekday0);
 
   let cursor = startLocal.startOf("day");
-  const out: Array<{ startUtcMs: number; endUtcMs: number; status: string; visitTypes: string[]; sourceId: string }> = [];
+  const out: Array<{
+    startUtcMs: number;
+    endUtcMs: number;
+    status: string;
+    visitTypes: string[];
+    sourceId: string;
+  }> = [];
 
   while (cursor <= endLocal) {
     if (cursor.weekday === luxonWeekday) {
       const dateIso = cursor.toISODate();
       const startTime = minutesToTime(startMinute);
       const endTime = minutesToTime(endMinute);
-      const interval = buildUtcIntervalFromLocalDateTime({ zone, dateIso: dateIso!, startTime, endTime });
-      if (interval && interval.endUtcMs > args.rangeStartUtcMs && interval.startUtcMs < args.rangeEndUtcMs) {
+      const interval = buildUtcIntervalFromLocalDateTime({
+        zone,
+        dateIso: dateIso!,
+        startTime,
+        endTime,
+      });
+      if (
+        interval &&
+        interval.endUtcMs > args.rangeStartUtcMs &&
+        interval.startUtcMs < args.rangeEndUtcMs
+      ) {
         out.push({
           startUtcMs: interval.startUtcMs,
           endUtcMs: interval.endUtcMs,
@@ -461,17 +554,32 @@ function expandOneOffOrVacation(args: {
   if (args.item.kind === "one_off_block") {
     const st = args.item.startTimeLocal;
     const et = args.item.endTimeLocal;
-    const interval = buildUtcIntervalFromLocalDateTime({ zone, dateIso: startDate, startTime: st, endTime: et });
+    const interval = buildUtcIntervalFromLocalDateTime({
+      zone,
+      dateIso: startDate,
+      startTime: st,
+      endTime: et,
+    });
     if (!interval) return [];
-    return interval.endUtcMs > args.rangeStartUtcMs && interval.startUtcMs < args.rangeEndUtcMs
-      ? [{ startUtcMs: interval.startUtcMs, endUtcMs: interval.endUtcMs, status, visitTypes, sourceId: String(args.item._id) }]
+    return interval.endUtcMs > args.rangeStartUtcMs &&
+      interval.startUtcMs < args.rangeEndUtcMs
+      ? [
+          {
+            startUtcMs: interval.startUtcMs,
+            endUtcMs: interval.endUtcMs,
+            status,
+            visitTypes,
+            sourceId: String(args.item._id),
+          },
+        ]
       : [];
   }
 
   // Vacation blocks the whole days.
   const startUtcMs = start.toUTC().toMillis();
   const endUtcMs = end.toUTC().toMillis();
-  if (endUtcMs <= args.rangeStartUtcMs || startUtcMs >= args.rangeEndUtcMs) return [];
+  if (endUtcMs <= args.rangeStartUtcMs || startUtcMs >= args.rangeEndUtcMs)
+    return [];
   return [
     {
       startUtcMs,
@@ -490,7 +598,12 @@ export const getSlotsForBooking = query({
     rangeEndUtcMs: v.number(),
     // For UI-only rendering of labels; data remains UTC.
     patientTimezone: v.string(),
-    visitType: v.union(v.literal("initial"), v.literal("individual"), v.literal("family"), v.literal("group")),
+    visitType: v.union(
+      v.literal("initial"),
+      v.literal("individual"),
+      v.literal("family"),
+      v.literal("group"),
+    ),
     durationMinutes: v.number(),
     modality: v.union(v.literal("telehealth"), v.literal("in_person")),
   },
@@ -498,14 +611,21 @@ export const getSlotsForBooking = query({
     assertZone(args.patientTimezone);
 
     const therapist = await ctx.db.get(args.therapistId);
-    if (!therapist || therapist.status !== "active") return { slots: [], bufferMinutes: 15 };
+    if (!therapist || therapist.status !== "active")
+      return { slots: [], bufferMinutes: 15 };
 
     const items = await ctx.db
       .query("therapistAvailability")
       .withIndex("by_therapist", (q) => q.eq("therapistId", args.therapistId))
       .collect();
 
-    const expanded: Array<{ startUtcMs: number; endUtcMs: number; status: string; visitTypes: string[]; sourceId: string }> = [];
+    const expanded: Array<{
+      startUtcMs: number;
+      endUtcMs: number;
+      status: string;
+      visitTypes: string[];
+      sourceId: string;
+    }> = [];
 
     for (const item of items) {
       if (item.kind === "weekly_rule") {
@@ -529,10 +649,14 @@ export const getSlotsForBooking = query({
 
     // Apply blocks over availability (simple subtraction by filtering overlapping availability).
     const blocks = expanded.filter((s) => s.status === "blocked");
-    const avail = expanded.filter((s) => s.status === "available" || s.status === "in_person_only");
+    const avail = expanded.filter(
+      (s) => s.status === "available" || s.status === "in_person_only",
+    );
 
     const filteredAvail = avail.filter((slot) => {
-      return !blocks.some((b) => b.startUtcMs < slot.endUtcMs && b.endUtcMs > slot.startUtcMs);
+      return !blocks.some(
+        (b) => b.startUtcMs < slot.endUtcMs && b.endUtcMs > slot.startUtcMs,
+      );
     });
 
     const existingAppointments = await ctx.db
@@ -545,7 +669,8 @@ export const getSlotsForBooking = query({
 
     // Split into 30-minute bookable windows, respecting buffer (best-effort).
     const bufferMinutes = therapist.bufferMinutes ?? 15;
-    const slotMs = Math.max(15, Math.min(180, Math.floor(args.durationMinutes))) * 60 * 1000;
+    const slotMs =
+      Math.max(15, Math.min(180, Math.floor(args.durationMinutes))) * 60 * 1000;
     const bufferMs = bufferMinutes * 60 * 1000;
     const windows: Array<{
       startUtcMs: number;
@@ -555,7 +680,10 @@ export const getSlotsForBooking = query({
     }> = [];
 
     for (const slot of filteredAvail) {
-      if (slot.visitTypes?.length && !slot.visitTypes.includes(args.visitType)) {
+      if (
+        slot.visitTypes?.length &&
+        !slot.visitTypes.includes(args.visitType)
+      ) {
         continue;
       }
 
@@ -568,15 +696,17 @@ export const getSlotsForBooking = query({
         const candidateStart = cursor;
         const candidateEnd = cursor + slotMs;
         const overlapsBooked = existingAppointments.some(
-          (appt) => appt.startsAt < candidateEnd && appt.endsAt > candidateStart,
+          (appt) =>
+            appt.startsAt < candidateEnd && appt.endsAt > candidateStart,
         );
         if (!overlapsBooked) {
-        windows.push({
-          startUtcMs: candidateStart,
-          endUtcMs: candidateEnd,
-          status: slot.status === "in_person_only" ? "in_person_only" : "available",
-          visitTypes: slot.visitTypes ?? [],
-        });
+          windows.push({
+            startUtcMs: candidateStart,
+            endUtcMs: candidateEnd,
+            status:
+              slot.status === "in_person_only" ? "in_person_only" : "available",
+            visitTypes: slot.visitTypes ?? [],
+          });
         }
         cursor = cursor + slotMs + bufferMs;
       }
@@ -605,7 +735,11 @@ export const getPracticeCapacity = query({
       .withIndex("by_status", (q) => q.eq("status", "active"))
       .collect();
 
-    const results: Array<{ therapistId: Id<"therapists">; displayName: string; availableSlots: number }> = [];
+    const results: Array<{
+      therapistId: Id<"therapists">;
+      displayName: string;
+      availableSlots: number;
+    }> = [];
 
     for (const t of therapists) {
       const items = await ctx.db
@@ -613,7 +747,13 @@ export const getPracticeCapacity = query({
         .withIndex("by_therapist", (q) => q.eq("therapistId", t._id))
         .collect();
 
-      const expanded: Array<{ startUtcMs: number; endUtcMs: number; status: string; visitTypes: string[]; sourceId: string }> = [];
+      const expanded: Array<{
+        startUtcMs: number;
+        endUtcMs: number;
+        status: string;
+        visitTypes: string[];
+        sourceId: string;
+      }> = [];
       for (const item of items) {
         if (item.kind === "weekly_rule") {
           expanded.push(
@@ -635,15 +775,29 @@ export const getPracticeCapacity = query({
       }
 
       const blocks = expanded.filter((s) => s.status === "blocked");
-      const avail = expanded.filter((s) => s.status === "available" || s.status === "in_person_only");
-      const filtered = avail.filter((slot) => !blocks.some((b) => b.startUtcMs < slot.endUtcMs && b.endUtcMs > slot.startUtcMs));
+      const avail = expanded.filter(
+        (s) => s.status === "available" || s.status === "in_person_only",
+      );
+      const filtered = avail.filter(
+        (slot) =>
+          !blocks.some(
+            (b) => b.startUtcMs < slot.endUtcMs && b.endUtcMs > slot.startUtcMs,
+          ),
+      );
 
       let count = 0;
       for (const slot of filtered) {
-        count += Math.max(0, Math.floor((slot.endUtcMs - slot.startUtcMs) / (30 * 60 * 1000)));
+        count += Math.max(
+          0,
+          Math.floor((slot.endUtcMs - slot.startUtcMs) / (30 * 60 * 1000)),
+        );
       }
 
-      results.push({ therapistId: t._id, displayName: t.displayName, availableSlots: count });
+      results.push({
+        therapistId: t._id,
+        displayName: t.displayName,
+        availableSlots: count,
+      });
     }
 
     results.sort((a, b) => b.availableSlots - a.availableSlots);

@@ -1,4 +1,9 @@
-import { type MutationCtx, type QueryCtx, mutation, query } from "./_generated/server";
+import {
+  type MutationCtx,
+  type QueryCtx,
+  mutation,
+  query,
+} from "./_generated/server";
 import { type Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 

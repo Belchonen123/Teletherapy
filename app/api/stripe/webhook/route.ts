@@ -23,7 +23,10 @@ export async function POST(req: Request) {
   try {
     event = stripe.webhooks.constructEvent(rawBody, signature, secret);
   } catch (err) {
-    return new Response(`Webhook Error: ${err instanceof Error ? err.message : "Invalid signature"}`, { status: 400 });
+    return new Response(
+      `Webhook Error: ${err instanceof Error ? err.message : "Invalid signature"}`,
+      { status: 400 },
+    );
   }
 
   const convex = getConvexServerClient();
@@ -36,13 +39,21 @@ export async function POST(req: Request) {
     const patientId = session.metadata?.patientId ?? null;
 
     if (kind && clerkUserId && patientId) {
-      await convex.mutation(api.patientBilling.markPaymentSucceededByStripeSession, {
-        clerkUserId,
-        patientId: patientId as Id<"patients">,
-        stripeCheckoutSessionId: session.id,
-        stripePaymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : undefined,
-        appointmentId: appointmentId ? (appointmentId as Id<"appointments">) : undefined,
-      });
+      await convex.mutation(
+        api.patientBilling.markPaymentSucceededByStripeSession,
+        {
+          clerkUserId,
+          patientId: patientId as Id<"patients">,
+          stripeCheckoutSessionId: session.id,
+          stripePaymentIntentId:
+            typeof session.payment_intent === "string"
+              ? session.payment_intent
+              : undefined,
+          appointmentId: appointmentId
+            ? (appointmentId as Id<"appointments">)
+            : undefined,
+        },
+      );
     }
   }
 

@@ -2,7 +2,13 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { requireRole } from "@/lib/auth/server";
@@ -12,7 +18,11 @@ import { StaffHomeworkPanel } from "@/components/homework/staff-homework-panel";
 export default async function StaffPatientHomeworkPage(props: {
   params: Promise<{ patientId: string }>;
 }) {
-  const { clerkUserId } = await requireRole(["therapist", "supervisor", "admin"]);
+  const { clerkUserId } = await requireRole([
+    "therapist",
+    "supervisor",
+    "admin",
+  ]);
   const { patientId } = await props.params;
 
   const convex = getConvexServerClient();
@@ -29,7 +39,9 @@ export default async function StaffPatientHomeworkPage(props: {
             <Badge variant="secondary" className="mb-3">
               Staff
             </Badge>
-            <h1 className="text-3xl font-semibold tracking-tight">Patient homework</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">
+              Patient homework
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Review completion patterns and AI summaries ahead of the session.
             </p>
@@ -54,4 +66,3 @@ export default async function StaffPatientHomeworkPage(props: {
     </main>
   );
 }
-

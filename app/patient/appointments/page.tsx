@@ -6,12 +6,21 @@ import { auth } from "@clerk/nextjs/server";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { requireRole } from "@/lib/auth/server";
 import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
-import { cancelOccurrenceAction, cancelSeriesAction } from "@/app/actions/series";
+import {
+  cancelOccurrenceAction,
+  cancelSeriesAction,
+} from "@/app/actions/series";
 
 export default async function PatientAppointmentsPage() {
   await requireRole(["patient", "therapist", "supervisor", "admin"]);
@@ -32,7 +41,8 @@ export default async function PatientAppointmentsPage() {
     horizonDays: 90,
   });
 
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "America/New_York";
+  const timezone =
+    Intl.DateTimeFormat().resolvedOptions().timeZone ?? "America/New_York";
   const seriesById = new Map(data.series.map((s) => [s.seriesId, s]));
 
   return (
@@ -40,13 +50,19 @@ export default async function PatientAppointmentsPage() {
       <section className="mx-auto max-w-5xl space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <Badge variant="secondary" className="mb-3 inline-flex items-center gap-2">
+            <Badge
+              variant="secondary"
+              className="mb-3 inline-flex items-center gap-2"
+            >
               <CalendarDays className="size-4" aria-hidden="true" />
               Appointments
             </Badge>
-            <h1 className="text-3xl font-semibold tracking-tight">Upcoming sessions</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">
+              Upcoming sessions
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Individual appointments and recurring series are editable per occurrence.
+              Individual appointments and recurring series are editable per
+              occurrence.
             </p>
           </div>
           <Button asChild variant="outline">
@@ -57,18 +73,30 @@ export default async function PatientAppointmentsPage() {
         {data.appointments.length ? (
           <div className="grid gap-4">
             {data.appointments.map((appt) => {
-              const start = DateTime.fromMillis(appt.startsAt, { zone: "utc" }).setZone(timezone);
-              const end = DateTime.fromMillis(appt.endsAt, { zone: "utc" }).setZone(timezone);
-              const series = appt.seriesId ? seriesById.get(appt.seriesId) : null;
+              const start = DateTime.fromMillis(appt.startsAt, {
+                zone: "utc",
+              }).setZone(timezone);
+              const end = DateTime.fromMillis(appt.endsAt, {
+                zone: "utc",
+              }).setZone(timezone);
+              const series = appt.seriesId
+                ? seriesById.get(appt.seriesId)
+                : null;
               return (
                 <Card key={String(appt.appointmentId)}>
                   <CardHeader>
                     <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                       <span>{appt.therapistDisplayName}</span>
-                      {appt.seriesId ? <Badge variant="secondary">Series</Badge> : <Badge variant="outline">Single</Badge>}
+                      {appt.seriesId ? (
+                        <Badge variant="secondary">Series</Badge>
+                      ) : (
+                        <Badge variant="outline">Single</Badge>
+                      )}
                     </CardTitle>
                     <CardDescription>
-                      {start.toFormat("ccc, LLL d")} · {start.toFormat("h:mm a")} - {end.toFormat("h:mm a")} · {appt.visitType} · {appt.modality}
+                      {start.toFormat("ccc, LLL d")} ·{" "}
+                      {start.toFormat("h:mm a")} - {end.toFormat("h:mm a")} ·{" "}
+                      {appt.visitType} · {appt.modality}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -76,7 +104,8 @@ export default async function PatientAppointmentsPage() {
                       {appt.seriesId && series ? (
                         <p className="inline-flex items-center gap-2">
                           <Repeat className="size-4" aria-hidden="true" />
-                          {series.weeks} weeks · {series.timeLocal} · Holiday policy {series.holidayPolicy}
+                          {series.weeks} weeks · {series.timeLocal} · Holiday
+                          policy {series.holidayPolicy}
                         </p>
                       ) : (
                         <p>Appointment ID {String(appt.appointmentId)}</p>
@@ -90,14 +119,24 @@ export default async function PatientAppointmentsPage() {
                         </Link>
                       </Button>
                       <Button asChild size="sm" variant="outline">
-                        <Link href={`/patient/appointments/${appt.appointmentId}/manage`}>
+                        <Link
+                          href={`/patient/appointments/${appt.appointmentId}/manage`}
+                        >
                           Manage
                         </Link>
                       </Button>
                       <form action={cancelOccurrenceAction}>
-                        <input type="hidden" name="appointmentId" value={String(appt.appointmentId)} />
+                        <input
+                          type="hidden"
+                          name="appointmentId"
+                          value={String(appt.appointmentId)}
+                        />
                         {appt.seriesId ? (
-                          <input type="hidden" name="seriesId" value={appt.seriesId} />
+                          <input
+                            type="hidden"
+                            name="seriesId"
+                            value={appt.seriesId}
+                          />
                         ) : null}
                         <Button type="submit" size="sm" variant="outline">
                           <CircleX className="mr-2 size-4" aria-hidden="true" />
@@ -106,7 +145,11 @@ export default async function PatientAppointmentsPage() {
                       </form>
                       {appt.seriesId ? (
                         <form action={cancelSeriesAction}>
-                          <input type="hidden" name="seriesId" value={appt.seriesId} />
+                          <input
+                            type="hidden"
+                            name="seriesId"
+                            value={appt.seriesId}
+                          />
                           <Button type="submit" size="sm" variant="destructive">
                             Cancel series
                           </Button>

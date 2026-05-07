@@ -4,4 +4,3 @@ declare module "date-holidays" {
     isHoliday(date: string | Date): false | unknown | unknown[];
   }
 }
-

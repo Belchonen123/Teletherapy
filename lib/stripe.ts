@@ -8,4 +8,3 @@ export function getStripeServer() {
   // Keep API version pinned for consistent webhook parsing.
   return new Stripe(key, { apiVersion: "2024-06-20" });
 }
-

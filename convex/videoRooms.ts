@@ -18,7 +18,10 @@ function requireDailyKey() {
   return key;
 }
 
-async function dailyFetch(path: string, init: RequestInit = {}): Promise<unknown> {
+async function dailyFetch(
+  path: string,
+  init: RequestInit = {},
+): Promise<unknown> {
   const key = requireDailyKey();
   const resp = await fetch(`https://api.daily.co/v1${path}`, {
     ...init,
@@ -30,7 +33,9 @@ async function dailyFetch(path: string, init: RequestInit = {}): Promise<unknown
   });
   const json = await resp.json().catch(() => null);
   if (!resp.ok) {
-    const msg = (json && (json.error ?? json.message)) || `Daily API error (${resp.status})`;
+    const msg =
+      (json && (json.error ?? json.message)) ||
+      `Daily API error (${resp.status})`;
     throw new ConvexError(msg);
   }
   return json;
@@ -40,8 +45,13 @@ function roomNameForSession(sessionId: Id<"sessions">) {
   return `teletherapy_${String(sessionId)}`;
 }
 
-async function ensureRoom(ctx: ActionCtx, sessionId: Id<"sessions">): Promise<RoomInfo> {
-  const current = (await ctx.runQuery(api.video.getSessionInternal, { sessionId })) as SessionInternal;
+async function ensureRoom(
+  ctx: ActionCtx,
+  sessionId: Id<"sessions">,
+): Promise<RoomInfo> {
+  const current = (await ctx.runQuery(api.video.getSessionInternal, {
+    sessionId,
+  })) as SessionInternal;
   if (!current) throw new ConvexError("Session not found.");
   if (current.dailyRoomName && current.dailyRoomUrl) {
     return { roomName: current.dailyRoomName, roomUrl: current.dailyRoomUrl };
@@ -63,7 +73,11 @@ async function ensureRoom(ctx: ActionCtx, sessionId: Id<"sessions">): Promise<Ro
 
   const roomUrl = typeof created.url === "string" ? created.url : null;
   if (!roomUrl) throw new ConvexError("Daily room did not return a URL.");
-  await ctx.runMutation(api.video.saveDailyRoom, { sessionId, roomName: name, roomUrl });
+  await ctx.runMutation(api.video.saveDailyRoom, {
+    sessionId,
+    roomName: name,
+    roomUrl,
+  });
   return { roomName: name, roomUrl };
 }
 

@@ -77,9 +77,9 @@ export function PatientContextIndicator() {
             You are managing patient
           </AlertTitle>
           <AlertDescription className="mt-1 text-sm">
-            <span className="font-medium">{context.patient.displayName}</span> (minor
-            flow mode). Your actions are scoped to this dependent&apos;s clinical chart
-            and insurance, consents, and screenings.
+            <span className="font-medium">{context.patient.displayName}</span>{" "}
+            (minor flow mode). Your actions are scoped to this dependent&apos;s
+            clinical chart and insurance, consents, and screenings.
             <Badge className="ml-2" variant="secondary">
               dependent
             </Badge>

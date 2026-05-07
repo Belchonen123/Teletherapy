@@ -9,7 +9,11 @@ import { StaffPatientTimeline } from "@/components/patient-timeline/staff-patien
 export default async function StaffPatientChartPage(props: {
   params: Promise<{ patientId: string }>;
 }) {
-  const { clerkUserId } = await requireRole(["therapist", "supervisor", "admin"]);
+  const { clerkUserId } = await requireRole([
+    "therapist",
+    "supervisor",
+    "admin",
+  ]);
   const { patientId } = await props.params;
 
   return (
@@ -20,7 +24,9 @@ export default async function StaffPatientChartPage(props: {
             <Badge variant="secondary" className="mb-3">
               Staff
             </Badge>
-            <h1 className="text-3xl font-semibold tracking-tight">Patient chart</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">
+              Patient chart
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Timeline is the default view for quick pre-session review.
             </p>
@@ -30,13 +36,19 @@ export default async function StaffPatientChartPage(props: {
               <Link href="/staff/patients">Back</Link>
             </Button>
             <Button asChild variant="outline">
-              <Link href={`/staff/patients/${patientId}/authorizations`}>Authorizations</Link>
+              <Link href={`/staff/patients/${patientId}/authorizations`}>
+                Authorizations
+              </Link>
             </Button>
             <Button asChild variant="outline">
-              <Link href={`/staff/patients/${patientId}/treatment-plan`}>Treatment plan</Link>
+              <Link href={`/staff/patients/${patientId}/treatment-plan`}>
+                Treatment plan
+              </Link>
             </Button>
             <Button asChild variant="outline">
-              <Link href={`/staff/patients/${patientId}/homework`}>Homework</Link>
+              <Link href={`/staff/patients/${patientId}/homework`}>
+                Homework
+              </Link>
             </Button>
             <Button asChild variant="outline">
               <Link href={`/staff/patients/${patientId}/reports`}>Reports</Link>

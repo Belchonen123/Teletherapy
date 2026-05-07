@@ -25,16 +25,22 @@ type ChargeRow = {
   expectedReimbursementCents?: number | null;
 };
 
-type ImpactReport =
-  | {
-      windowDays: number;
-      totalRuns: number;
-      totalBlockers: number;
-      totalWarnings: number;
+type ImpactReport = {
+  windowDays: number;
+  totalRuns: number;
+  totalBlockers: number;
+  totalWarnings: number;
+  savedRevenueCents: number;
+  byPayer: Record<
+    string,
+    {
+      runs: number;
+      blockers: number;
+      warnings: number;
       savedRevenueCents: number;
-      byPayer: Record<string, { runs: number; blockers: number; warnings: number; savedRevenueCents: number }>;
     }
-  | null;
+  >;
+} | null;
 
 type ScrubFinding = {
   severity: "blocker" | "warning";
@@ -48,7 +54,11 @@ function formatMoney(cents: number) {
 }
 
 function formatDate(ms: number) {
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "2-digit", year: "numeric" }).format(new Date(ms));
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  }).format(new Date(ms));
 }
 
 export function BillingScrubClient({
@@ -83,7 +93,8 @@ export function BillingScrubClient({
   }>(null);
 
   const selectedIds = useMemo(
-    () => initialCharges.filter((c) => selected[String(c._id)]).map((c) => c._id),
+    () =>
+      initialCharges.filter((c) => selected[String(c._id)]).map((c) => c._id),
     [initialCharges, selected],
   );
 
@@ -136,11 +147,14 @@ export function BillingScrubClient({
           <p className="mt-2 text-sm text-muted-foreground">
             Saved revenue (heuristic):{" "}
             <span className="font-semibold text-foreground">
-              {initialImpact ? formatMoney(initialImpact.savedRevenueCents) : "—"}
+              {initialImpact
+                ? formatMoney(initialImpact.savedRevenueCents)
+                : "—"}
             </span>
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Runs: {initialImpact?.totalRuns ?? "—"} | Blockers: {initialImpact?.totalBlockers ?? "—"} | Warnings:{" "}
+            Runs: {initialImpact?.totalRuns ?? "—"} | Blockers:{" "}
+            {initialImpact?.totalBlockers ?? "—"} | Warnings:{" "}
             {initialImpact?.totalWarnings ?? "—"}
           </p>
         </Card>
@@ -148,16 +162,22 @@ export function BillingScrubClient({
         <Card className="p-3 md:col-span-2">
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-[220px] flex-1">
-              <label className="text-xs font-medium text-muted-foreground">Payer name</label>
-              <Input value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="e.g. NY Medicaid" />
+              <label className="text-xs font-medium text-muted-foreground">
+                Payer name
+              </label>
+              <Input
+                value={payerName}
+                onChange={(e) => setPayerName(e.target.value)}
+                placeholder="e.g. NY Medicaid"
+              />
             </div>
             <Button onClick={onRun} disabled={busy || selectedIds.length === 0}>
               {busy ? "Scrubbing…" : "Run scrub"}
             </Button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            AI findings only appear when `ANTHROPIC_BAA_CONFIRMED=true` and `ANTHROPIC_API_KEY` are set. Deterministic
-            checks always run.
+            AI findings only appear when `ANTHROPIC_BAA_CONFIRMED=true` and
+            `ANTHROPIC_API_KEY` are set. Deterministic checks always run.
           </p>
         </Card>
       </div>
@@ -172,10 +192,15 @@ export function BillingScrubClient({
 
         <div className="grid gap-2">
           {initialCharges.length === 0 ? (
-            <div className="text-sm text-muted-foreground">No approved charges yet.</div>
+            <div className="text-sm text-muted-foreground">
+              No approved charges yet.
+            </div>
           ) : (
             initialCharges.map((c) => (
-              <div key={String(c._id)} className="flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm">
+              <div
+                key={String(c._id)}
+                className="flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm"
+              >
                 <Checkbox
                   checked={Boolean(selected[String(c._id)])}
                   onCheckedChange={(next) =>
@@ -191,13 +216,17 @@ export function BillingScrubClient({
                     DOS {formatDate(c.dateOfServiceUtcMs)} • CPT {c.cpt}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    ICD-10: {c.icd10?.length ? c.icd10.join(", ") : "—"} • POS: {c.placeOfService ?? "—"} • Mod:{" "}
+                    ICD-10: {c.icd10?.length ? c.icd10.join(", ") : "—"} • POS:{" "}
+                    {c.placeOfService ?? "—"} • Mod:{" "}
                     {c.modifiers?.length ? c.modifiers.join(", ") : "—"}
                   </div>
                 </div>
                 <Badge variant="secondary">{c.status}</Badge>
                 <div className="text-xs text-muted-foreground">
-                  Expected: {typeof c.expectedReimbursementCents === "number" ? formatMoney(c.expectedReimbursementCents) : "—"}
+                  Expected:{" "}
+                  {typeof c.expectedReimbursementCents === "number"
+                    ? formatMoney(c.expectedReimbursementCents)
+                    : "—"}
                 </div>
               </div>
             ))
@@ -212,35 +241,65 @@ export function BillingScrubClient({
             <div className="flex flex-wrap items-center gap-2">
               {result.blockerCount > 0 ? (
                 <Badge variant="destructive">
-                  <AlertTriangle className="mr-1 inline-block size-3" aria-hidden="true" />
+                  <AlertTriangle
+                    className="mr-1 inline-block size-3"
+                    aria-hidden="true"
+                  />
                   {result.blockerCount} blockers
                 </Badge>
               ) : (
                 <Badge variant="outline">
-                  <CheckCircle2 className="mr-1 inline-block size-3 text-emerald-600" aria-hidden="true" />
+                  <CheckCircle2
+                    className="mr-1 inline-block size-3 text-emerald-600"
+                    aria-hidden="true"
+                  />
                   No blockers
                 </Badge>
               )}
               {result.warningCount > 0 ? (
                 <Badge variant="secondary">
-                  <ShieldAlert className="mr-1 inline-block size-3" aria-hidden="true" />
+                  <ShieldAlert
+                    className="mr-1 inline-block size-3"
+                    aria-hidden="true"
+                  />
                   {result.warningCount} warnings
                 </Badge>
               ) : null}
-              <Badge variant="outline">Saved revenue: {formatMoney(result.savedRevenueCents)}</Badge>
-              <Badge variant="outline">{result.aiEnabled ? `AI: ${result.aiModel ?? "enabled"}` : "AI: off"}</Badge>
+              <Badge variant="outline">
+                Saved revenue: {formatMoney(result.savedRevenueCents)}
+              </Badge>
+              <Badge variant="outline">
+                {result.aiEnabled
+                  ? `AI: ${result.aiModel ?? "enabled"}`
+                  : "AI: off"}
+              </Badge>
             </div>
 
             <div className="space-y-2">
               {result.findings.length === 0 ? (
-                <div className="text-sm text-muted-foreground">No findings.</div>
+                <div className="text-sm text-muted-foreground">
+                  No findings.
+                </div>
               ) : (
                 result.findings.map((f, idx) => (
-                  <div key={`${f.code}-${idx}`} className="rounded-md border p-3">
+                  <div
+                    key={`${f.code}-${idx}`}
+                    className="rounded-md border p-3"
+                  >
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={f.severity === "blocker" ? "destructive" : "secondary"}>{f.severity}</Badge>
+                      <Badge
+                        variant={
+                          f.severity === "blocker" ? "destructive" : "secondary"
+                        }
+                      >
+                        {f.severity}
+                      </Badge>
                       <Badge variant="outline">{f.code}</Badge>
-                      {f.chargeId ? <span className="text-xs text-muted-foreground">Charge {f.chargeId}</span> : null}
+                      {f.chargeId ? (
+                        <span className="text-xs text-muted-foreground">
+                          Charge {f.chargeId}
+                        </span>
+                      ) : null}
                     </div>
                     <p className="mt-2 text-sm">{f.message}</p>
                   </div>
@@ -254,14 +313,21 @@ export function BillingScrubClient({
                 disabled={
                   submitBusy ||
                   selectedIds.length === 0 ||
-                  (result.blockerCount > 0 && (!overrideBlockers || overrideReason.trim().length < 8))
+                  (result.blockerCount > 0 &&
+                    (!overrideBlockers || overrideReason.trim().length < 8))
                 }
               >
                 {submitBusy ? "Submitting…" : "Submit mock claim"}
               </Button>
-              {result.blockerCount > 0 ? <p className="text-xs text-muted-foreground">Blocked unless overridden.</p> : null}
+              {result.blockerCount > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Blocked unless overridden.
+                </p>
+              ) : null}
               {submitClaimId ? (
-                <Badge variant="outline">Submitted claim: {String(submitClaimId)}</Badge>
+                <Badge variant="outline">
+                  Submitted claim: {String(submitClaimId)}
+                </Badge>
               ) : null}
             </div>
 
@@ -270,7 +336,9 @@ export function BillingScrubClient({
                 <div className="flex items-start gap-3">
                   <Checkbox
                     checked={overrideBlockers}
-                    onCheckedChange={(next) => setOverrideBlockers(Boolean(next))}
+                    onCheckedChange={(next) =>
+                      setOverrideBlockers(Boolean(next))
+                    }
                     aria-label="Override blockers"
                   />
                   <div className="flex-1 space-y-2">
@@ -282,7 +350,8 @@ export function BillingScrubClient({
                       className="min-h-[80px]"
                     />
                     <p className="text-xs text-muted-foreground">
-                      Overrides are logged. Use only when you have payer confirmation or internal policy guidance.
+                      Overrides are logged. Use only when you have payer
+                      confirmation or internal policy guidance.
                     </p>
                   </div>
                 </div>

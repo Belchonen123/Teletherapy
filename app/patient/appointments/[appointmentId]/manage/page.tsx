@@ -6,7 +6,13 @@ import { auth } from "@clerk/nextjs/server";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
@@ -49,8 +55,12 @@ export default async function ManageAppointmentPage({
   }
 
   const tz = appointment.patientTimezone ?? "America/New_York";
-  const start = DateTime.fromMillis(appointment.startsAt, { zone: "utc" }).setZone(tz);
-  const hoursUntil = Math.round((appointment.startsAt - Date.now()) / (60 * 60 * 1000));
+  const start = DateTime.fromMillis(appointment.startsAt, {
+    zone: "utc",
+  }).setZone(tz);
+  const hoursUntil = Math.round(
+    (appointment.startsAt - Date.now()) / (60 * 60 * 1000),
+  );
   const lateCancel = hoursUntil < policy.cancelNoticeHours;
 
   return (
@@ -71,7 +81,8 @@ export default async function ManageAppointmentPage({
             Reschedule or cancel
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Policy default is {policy.cancelNoticeHours} hour notice. Times shown in {tz}.
+            Policy default is {policy.cancelNoticeHours} hour notice. Times
+            shown in {tz}.
           </p>
         </div>
 
@@ -79,7 +90,8 @@ export default async function ManageAppointmentPage({
           <CardHeader>
             <CardTitle>Current appointment</CardTitle>
             <CardDescription>
-              {appointment.therapistDisplayName} · {appointment.visitType} · {appointment.modality}
+              {appointment.therapistDisplayName} · {appointment.visitType} ·{" "}
+              {appointment.modality}
             </CardDescription>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
@@ -89,7 +101,8 @@ export default async function ManageAppointmentPage({
             </p>
             {lateCancel ? (
               <p className="mt-2 text-sm text-destructive">
-                This is within {policy.cancelNoticeHours} hours, so it will be recorded as a late cancel unless your therapist overrides it.
+                This is within {policy.cancelNoticeHours} hours, so it will be
+                recorded as a late cancel unless your therapist overrides it.
               </p>
             ) : null}
           </CardContent>
@@ -109,19 +122,36 @@ export default async function ManageAppointmentPage({
         <Card>
           <CardHeader>
             <CardTitle>Cancel appointment</CardTitle>
-            <CardDescription>Optional reason helps us improve scheduling.</CardDescription>
+            <CardDescription>
+              Optional reason helps us improve scheduling.
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <form action="/api/appointments/cancel" method="post" className="space-y-3">
-              <input type="hidden" name="appointmentId" value={String(appointment._id)} />
+            <form
+              action="/api/appointments/cancel"
+              method="post"
+              className="space-y-3"
+            >
+              <input
+                type="hidden"
+                name="appointmentId"
+                value={String(appointment._id)}
+              />
               <label className="grid gap-1 text-sm">
                 <span className="font-medium">Reason (optional)</span>
-                <select name="reason" className="h-10 rounded-md border border-input bg-background px-3 text-sm">
+                <select
+                  name="reason"
+                  className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                >
                   <option value="">Choose one</option>
                   <option value="feeling_better">Feeling better</option>
-                  <option value="scheduling_conflict">Scheduling conflict</option>
+                  <option value="scheduling_conflict">
+                    Scheduling conflict
+                  </option>
                   <option value="too_expensive">Too expensive</option>
-                  <option value="not_a_fit">Did not connect with therapist</option>
+                  <option value="not_a_fit">
+                    Did not connect with therapist
+                  </option>
                   <option value="other">Other</option>
                 </select>
               </label>
@@ -145,4 +175,3 @@ export default async function ManageAppointmentPage({
     </main>
   );
 }
-

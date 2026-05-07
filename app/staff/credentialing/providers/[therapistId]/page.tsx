@@ -11,7 +11,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ProviderCredentialingClient } from "./ui";
 
-export default async function ProviderCredentialingPage({ params }: { params: Promise<{ therapistId: string }> }) {
+export default async function ProviderCredentialingPage({
+  params,
+}: {
+  params: Promise<{ therapistId: string }>;
+}) {
   const user = await currentUser();
   if (!user) redirect("/staff/sign-in");
   const role = await getCurrentRole();
@@ -20,7 +24,9 @@ export default async function ProviderCredentialingPage({ params }: { params: Pr
   const { therapistId } = await params;
   const convex = getConvexServerClient();
 
-  const provider = await convex.query(api.therapists.getByIdInternal, { therapistId: therapistId as Id<"therapists"> });
+  const provider = await convex.query(api.therapists.getByIdInternal, {
+    therapistId: therapistId as Id<"therapists">,
+  });
   if (!provider) redirect("/staff/credentialing");
 
   const deadlines = await convex.query(api.credentialing.listUpcoming, {
@@ -28,18 +34,25 @@ export default async function ProviderCredentialingPage({ params }: { params: Pr
     therapistId: provider._id,
     limit: 100,
   });
-  const payerCredentials = await convex.query(api.credentialing.listPayerCredentialsForTherapist, {
-    actorClerkUserId: user.id,
-    therapistId: provider._id,
-  });
+  const payerCredentials = await convex.query(
+    api.credentialing.listPayerCredentialsForTherapist,
+    {
+      actorClerkUserId: user.id,
+      therapistId: provider._id,
+    },
+  );
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
       <section className="mx-auto max-w-5xl space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight">{provider.displayName}</h1>
-            <p className="text-sm text-muted-foreground">Provider credentialing record (single source of truth).</p>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {provider.displayName}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Provider credentialing record (single source of truth).
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">

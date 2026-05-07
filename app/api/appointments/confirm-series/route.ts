@@ -15,7 +15,12 @@ const schema = z.object({
 
 function buildSeriesIcs(args: {
   uidPrefix: string;
-  events: Array<{ startUtcMs: number; endUtcMs: number; summary: string; description: string }>;
+  events: Array<{
+    startUtcMs: number;
+    endUtcMs: number;
+    summary: string;
+    description: string;
+  }>;
 }) {
   const toUtc = (ms: number) => {
     const d = new Date(ms);
@@ -33,7 +38,11 @@ function buildSeriesIcs(args: {
   };
 
   const esc = (value: string) =>
-    value.replace(/\\\\/g, "\\\\\\\\").replace(/\\n/g, "\\\\n").replace(/,/g, "\\\\,").replace(/;/g, "\\\\;");
+    value
+      .replace(/\\\\/g, "\\\\\\\\")
+      .replace(/\\n/g, "\\\\n")
+      .replace(/,/g, "\\\\,")
+      .replace(/;/g, "\\\\;");
 
   const lines: string[] = [
     "BEGIN:VCALENDAR",
@@ -65,7 +74,8 @@ async function sendSms(toPhone: string | undefined, body: string) {
   const messagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID;
   const from = process.env.TWILIO_PHONE_NUMBER;
 
-  if (!accountSid || !authToken || (!messagingServiceSid && !from)) return { status: "skipped" as const };
+  if (!accountSid || !authToken || (!messagingServiceSid && !from))
+    return { status: "skipped" as const };
   if (!toPhone) return { status: "skipped" as const };
 
   const client = twilio(accountSid, authToken);
@@ -90,12 +100,14 @@ export async function POST(request: Request) {
   }
 
   const parsed = schema.safeParse(body);
-  if (!parsed.success) return Response.json({ error: "Invalid input" }, { status: 400 });
+  if (!parsed.success)
+    return Response.json({ error: "Invalid input" }, { status: 400 });
 
   const user = await currentUser();
   const patientEmail = user?.primaryEmailAddress?.emailAddress;
   const patientName = user?.firstName ?? patientEmail ?? "Patient";
-  if (!patientEmail) return Response.json({ error: "Missing email" }, { status: 400 });
+  if (!patientEmail)
+    return Response.json({ error: "Missing email" }, { status: 400 });
 
   const convex = getConvexServerClient();
   const summary = await convex.query(api.series.getSeriesSummaryForActor, {
@@ -103,10 +115,13 @@ export async function POST(request: Request) {
     seriesId: parsed.data.seriesId,
   });
 
-  if (!summary) return Response.json({ error: "Series not found" }, { status: 404 });
+  if (!summary)
+    return Response.json({ error: "Series not found" }, { status: 404 });
 
   const resendKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.APPOINTMENT_FROM_EMAIL ?? "Teletherapy <appointments@resend.dev>";
+  const fromEmail =
+    process.env.APPOINTMENT_FROM_EMAIL ??
+    "Teletherapy <appointments@resend.dev>";
 
   const subject = `Recurring appointments confirmed (${summary.appointments.length} sessions)`;
   const dateList = summary.appointments
@@ -171,9 +186,11 @@ export async function POST(request: Request) {
   }
 
   // SMS: short summary.
-  const smsResult = await sendSms(undefined, `Recurring series confirmed with ${summary.therapistDisplayName}.`);
+  const smsResult = await sendSms(
+    undefined,
+    `Recurring series confirmed with ${summary.therapistDisplayName}.`,
+  );
   void smsResult;
 
   return Response.json({ ok: true, email: emailStatus });
 }
-

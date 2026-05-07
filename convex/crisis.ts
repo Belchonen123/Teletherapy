@@ -1,5 +1,11 @@
 import { ConvexError, v } from "convex/values";
-import { action, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  action,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
@@ -15,12 +21,16 @@ function isStaff(role: AppRole): role is StaffRole {
 function toBasicAuth(user: string, pass: string) {
   const raw = `${user}:${pass}`;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const maybeBuffer = (globalThis as any).Buffer as undefined | { from: (s: string) => { toString: (e: string) => string } };
+  const maybeBuffer = (globalThis as any).Buffer as
+    | undefined
+    | { from: (s: string) => { toString: (e: string) => string } };
   if (maybeBuffer?.from) {
     return maybeBuffer.from(raw).toString("base64");
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const btoaFn = (globalThis as any).btoa as undefined | ((s: string) => string);
+  const btoaFn = (globalThis as any).btoa as
+    | undefined
+    | ((s: string) => string);
   if (btoaFn) return btoaFn(raw);
   throw new Error("Base64 encoding not available.");
 }
@@ -32,7 +42,10 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
     .unique();
 }
 
-async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
+async function resolveTherapistIdForActor(
+  ctx: QueryCtx | MutationCtx,
+  clerkUserId: string,
+) {
   const appUser = await getAppUser(ctx, clerkUserId);
   if (!appUser || appUser.deletedAt) return null;
   if (!isStaff(appUser.role as AppRole)) return null;
@@ -41,28 +54,44 @@ async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUser
     .query("therapists")
     .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
     .unique();
-  if (byClerk) return { role: appUser.role as StaffRole, therapistId: byClerk._id };
+  if (byClerk)
+    return { role: appUser.role as StaffRole, therapistId: byClerk._id };
 
   if (appUser.email) {
     const byEmail = await ctx.db
       .query("therapists")
       .withIndex("by_email", (q) => q.eq("email", appUser.email ?? ""))
       .unique();
-    if (byEmail) return { role: appUser.role as StaffRole, therapistId: byEmail._id };
+    if (byEmail)
+      return { role: appUser.role as StaffRole, therapistId: byEmail._id };
   }
   return { role: appUser.role as StaffRole, therapistId: null };
 }
 
 async function supervisorEmails(ctx: QueryCtx) {
-  const admins = await ctx.db.query("appUsers").withIndex("by_role", (q) => q.eq("role", "admin")).collect();
-  const supervisors = await ctx.db.query("appUsers").withIndex("by_role", (q) => q.eq("role", "supervisor")).collect();
-  const emails = [...admins, ...supervisors].map((u) => u.email).filter((e): e is string => Boolean(e));
+  const admins = await ctx.db
+    .query("appUsers")
+    .withIndex("by_role", (q) => q.eq("role", "admin"))
+    .collect();
+  const supervisors = await ctx.db
+    .query("appUsers")
+    .withIndex("by_role", (q) => q.eq("role", "supervisor"))
+    .collect();
+  const emails = [...admins, ...supervisors]
+    .map((u) => u.email)
+    .filter((e): e is string => Boolean(e));
   return Array.from(new Set(emails)).slice(0, 25);
 }
 
 async function supervisorPhones(ctx: QueryCtx) {
-  const admins = await ctx.db.query("appUsers").withIndex("by_role", (q) => q.eq("role", "admin")).collect();
-  const supervisors = await ctx.db.query("appUsers").withIndex("by_role", (q) => q.eq("role", "supervisor")).collect();
+  const admins = await ctx.db
+    .query("appUsers")
+    .withIndex("by_role", (q) => q.eq("role", "admin"))
+    .collect();
+  const supervisors = await ctx.db
+    .query("appUsers")
+    .withIndex("by_role", (q) => q.eq("role", "supervisor"))
+    .collect();
   const clerkIds = [...admins, ...supervisors].map((u) => u.clerkUserId);
 
   const phones: string[] = [];
@@ -81,15 +110,23 @@ export const startMonitoringIfNeeded = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new ConvexError("Session not found.");
 
     // Only the assigned therapist (or supervisor/admin) can start monitoring.
     if (actor.role === "therapist") {
-      const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-      if (!resolved?.therapistId || resolved.therapistId !== session.therapistId) throw new ConvexError("Not authorized.");
+      const resolved = await resolveTherapistIdForActor(
+        ctx,
+        args.actorClerkUserId,
+      );
+      if (
+        !resolved?.therapistId ||
+        resolved.therapistId !== session.therapistId
+      )
+        throw new ConvexError("Not authorized.");
     }
 
     const now = Date.now();
@@ -101,7 +138,9 @@ export const startMonitoringIfNeeded = mutation({
       updatedAt: now,
     });
 
-    await ctx.scheduler.runAfter(30_000, api.crisis.monitorTick, { sessionId: session._id });
+    await ctx.scheduler.runAfter(30_000, api.crisis.monitorTick, {
+      sessionId: session._id,
+    });
 
     await ctx.db.insert("auditEvents", {
       actorId: args.actorClerkUserId,
@@ -117,11 +156,19 @@ export const monitorTick = action({
   args: { sessionId: v.id("sessions") },
   handler: async (ctx, args) => {
     const internalJobKey = process.env.CONVEX_INTERNAL_JOB_KEY;
-    const session = await ctx.runQuery(api.video.getSessionStatusBySessionIdInternal, { sessionId: args.sessionId, internalJobKey });
+    const session = await ctx.runQuery(
+      api.video.getSessionStatusBySessionIdInternal,
+      { sessionId: args.sessionId, internalJobKey },
+    );
     if (!session) return;
 
     // Stop monitoring after end.
-    if (session.endedAt || session.status === "completed" || session.status === "locked") return;
+    if (
+      session.endedAt ||
+      session.status === "completed" ||
+      session.status === "locked"
+    )
+      return;
 
     const now = Date.now();
     const since = session.lastCrisisScanAt ?? session.startedAt ?? now - 30_000;
@@ -142,13 +189,20 @@ export const monitorTick = action({
     const signal = classifyCrisisSignals(inputs);
 
     // Always advance scan time and reschedule.
-    await ctx.runMutation(api.crisis._setLastScanAt, { sessionId: session._id, ts: now });
-    await ctx.scheduler.runAfter(30_000, api.crisis.monitorTick, { sessionId: session._id });
+    await ctx.runMutation(api.crisis._setLastScanAt, {
+      sessionId: session._id,
+      ts: now,
+    });
+    await ctx.scheduler.runAfter(30_000, api.crisis.monitorTick, {
+      sessionId: session._id,
+    });
 
     if (!signal) return;
 
     // Avoid spamming multiple events back-to-back.
-    const existing = await ctx.runQuery(api.crisis._openEventForSession, { sessionId: session._id });
+    const existing = await ctx.runQuery(api.crisis._openEventForSession, {
+      sessionId: session._id,
+    });
     if (existing) return;
 
     const eventId = await ctx.runMutation(api.crisis._createEvent, {
@@ -195,10 +249,14 @@ export const _recentTranscriptSegments = query({
   handler: async (ctx, args) => {
     const rows = await ctx.db
       .query("transcriptSegments")
-      .withIndex("by_appointment", (q) => q.eq("appointmentId", args.appointmentId))
+      .withIndex("by_appointment", (q) =>
+        q.eq("appointmentId", args.appointmentId),
+      )
       .order("desc")
       .take(120);
-    return rows.filter((r) => r.createdAt > args.since).map((r) => ({ text: r.editedText ?? r.text, createdAt: r.createdAt }));
+    return rows
+      .filter((r) => r.createdAt > args.since)
+      .map((r) => ({ text: r.editedText ?? r.text, createdAt: r.createdAt }));
   },
 });
 
@@ -210,7 +268,9 @@ export const _recentSessionMessages = query({
       .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
       .order("desc")
       .take(120);
-    return rows.filter((r) => r.createdAt > args.since).map((r) => ({ body: r.body, createdAt: r.createdAt }));
+    return rows
+      .filter((r) => r.createdAt > args.since)
+      .map((r) => ({ body: r.body, createdAt: r.createdAt }));
   },
 });
 
@@ -219,7 +279,10 @@ export const _setLastScanAt = mutation({
   handler: async (ctx, args) => {
     const session = await ctx.db.get(args.sessionId);
     if (!session) return;
-    await ctx.db.patch(session._id, { lastCrisisScanAt: args.ts, updatedAt: args.ts });
+    await ctx.db.patch(session._id, {
+      lastCrisisScanAt: args.ts,
+      updatedAt: args.ts,
+    });
   },
 });
 
@@ -240,7 +303,11 @@ export const _createEvent = mutation({
     appointmentId: v.id("appointments"),
     patientId: v.id("patients"),
     therapistId: v.id("therapists"),
-    category: v.union(v.literal("suicide"), v.literal("homicide"), v.literal("abuse")),
+    category: v.union(
+      v.literal("suicide"),
+      v.literal("homicide"),
+      v.literal("abuse"),
+    ),
     confidence: v.number(),
     matchedTerms: v.array(v.string()),
     snippet: v.string(),
@@ -264,7 +331,10 @@ export const _createEvent = mutation({
 
     const session = await ctx.db.get(args.sessionId);
     if (session) {
-      await ctx.db.patch(session._id, { activeCrisisEventId: id, updatedAt: args.detectedAt });
+      await ctx.db.patch(session._id, {
+        activeCrisisEventId: id,
+        updatedAt: args.detectedAt,
+      });
     }
 
     return id;
@@ -295,7 +365,11 @@ export const _auditDetected = mutation({
   args: {
     crisisEventId: v.id("crisisEvents"),
     sessionId: v.id("sessions"),
-    category: v.union(v.literal("suicide"), v.literal("homicide"), v.literal("abuse")),
+    category: v.union(
+      v.literal("suicide"),
+      v.literal("homicide"),
+      v.literal("abuse"),
+    ),
     confidence: v.number(),
     matchedTerms: v.array(v.string()),
     detectedAt: v.number(),
@@ -322,7 +396,11 @@ export const _notifySupervisors = action({
   args: {
     crisisEventId: v.id("crisisEvents"),
     sessionId: v.id("sessions"),
-    category: v.union(v.literal("suicide"), v.literal("homicide"), v.literal("abuse")),
+    category: v.union(
+      v.literal("suicide"),
+      v.literal("homicide"),
+      v.literal("abuse"),
+    ),
     snippet: v.string(),
   },
   handler: async (ctx, args) => {
@@ -334,7 +412,9 @@ export const _notifySupervisors = action({
       const { Resend } = await import("resend");
       const resend = new Resend(process.env.RESEND_API_KEY);
       await resend.emails.send({
-        from: process.env.CLINICAL_ALERT_FROM_EMAIL ?? "Teletherapy <onboarding@resend.dev>",
+        from:
+          process.env.CLINICAL_ALERT_FROM_EMAIL ??
+          "Teletherapy <onboarding@resend.dev>",
         to: emails,
         subject: `Crisis escalation detected (${args.category})`,
         text:
@@ -366,15 +446,19 @@ export const _notifySupervisors = action({
             } else if (from) {
               params.set("From", from);
             }
-            const resp = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-              method: "POST",
-              headers: {
-                Authorization: `Basic ${basic}`,
-                "Content-Type": "application/x-www-form-urlencoded",
+            const resp = await fetch(
+              `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
+              {
+                method: "POST",
+                headers: {
+                  Authorization: `Basic ${basic}`,
+                  "Content-Type": "application/x-www-form-urlencoded",
+                },
+                body: params.toString(),
               },
-              body: params.toString(),
-            });
-            if (!resp.ok) throw new Error(`Twilio SMS failed with ${resp.status}`);
+            );
+            if (!resp.ok)
+              throw new Error(`Twilio SMS failed with ${resp.status}`);
           } catch {
             // Avoid PHI in logs.
           }
@@ -411,16 +495,26 @@ export const activeForSession = query({
     if (actor.role === "patient") {
       const isThisPatient = await ctx.db
         .query("patients")
-        .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+        .withIndex("by_clerk_user_id", (q) =>
+          q.eq("clerkUserId", args.actorClerkUserId),
+        )
         .unique();
-      if (!isThisPatient || isThisPatient._id !== session.patientId) return null;
+      if (!isThisPatient || isThisPatient._id !== session.patientId)
+        return null;
       return session.activeCrisisEventId ? { status: "active" as const } : null;
     }
 
     if (!isStaff(actor.role as AppRole)) return null;
     if (actor.role === "therapist") {
-      const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-      if (!resolved?.therapistId || resolved.therapistId !== session.therapistId) return null;
+      const resolved = await resolveTherapistIdForActor(
+        ctx,
+        args.actorClerkUserId,
+      );
+      if (
+        !resolved?.therapistId ||
+        resolved.therapistId !== session.therapistId
+      )
+        return null;
     }
 
     if (!session.activeCrisisEventId) return null;
@@ -440,18 +534,27 @@ export const activeForSession = query({
 });
 
 export const dismissEvent = mutation({
-  args: { actorClerkUserId: v.string(), crisisEventId: v.id("crisisEvents"), reason: v.string() },
+  args: {
+    actorClerkUserId: v.string(),
+    crisisEventId: v.id("crisisEvents"),
+    reason: v.string(),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const ev = await ctx.db.get(args.crisisEventId);
     if (!ev) throw new ConvexError("Not found.");
 
     if (actor.role === "therapist") {
-      const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-      if (!resolved?.therapistId || resolved.therapistId !== ev.therapistId) throw new ConvexError("Not authorized.");
+      const resolved = await resolveTherapistIdForActor(
+        ctx,
+        args.actorClerkUserId,
+      );
+      if (!resolved?.therapistId || resolved.therapistId !== ev.therapistId)
+        throw new ConvexError("Not authorized.");
     }
 
     const now = Date.now();
@@ -465,7 +568,10 @@ export const dismissEvent = mutation({
 
     const session = await ctx.db.get(ev.sessionId);
     if (session?.activeCrisisEventId === ev._id) {
-      await ctx.db.patch(session._id, { activeCrisisEventId: undefined, updatedAt: now });
+      await ctx.db.patch(session._id, {
+        activeCrisisEventId: undefined,
+        updatedAt: now,
+      });
     }
 
     await ctx.db.insert("auditEvents", {
@@ -473,7 +579,9 @@ export const dismissEvent = mutation({
       action: "crisis.dismissed",
       resourceType: "crisisEvent",
       resourceId: String(ev._id),
-      metadata: JSON.stringify({ reason: args.reason.trim().slice(0, 500) }).slice(0, 5000),
+      metadata: JSON.stringify({
+        reason: args.reason.trim().slice(0, 500),
+      }).slice(0, 5000),
       createdAt: now,
     });
   },
@@ -496,14 +604,19 @@ export const resolveEvent = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const ev = await ctx.db.get(args.crisisEventId);
     if (!ev) throw new ConvexError("Not found.");
 
     if (actor.role === "therapist") {
-      const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-      if (!resolved?.therapistId || resolved.therapistId !== ev.therapistId) throw new ConvexError("Not authorized.");
+      const resolved = await resolveTherapistIdForActor(
+        ctx,
+        args.actorClerkUserId,
+      );
+      if (!resolved?.therapistId || resolved.therapistId !== ev.therapistId)
+        throw new ConvexError("Not authorized.");
     }
 
     const now = Date.now();
@@ -517,7 +630,10 @@ export const resolveEvent = mutation({
 
     const session = await ctx.db.get(ev.sessionId);
     if (session?.activeCrisisEventId === ev._id) {
-      await ctx.db.patch(session._id, { activeCrisisEventId: undefined, updatedAt: now });
+      await ctx.db.patch(session._id, {
+        activeCrisisEventId: undefined,
+        updatedAt: now,
+      });
     }
 
     await ctx.db.insert("auditEvents", {
@@ -550,14 +666,19 @@ export const addAction = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const ev = await ctx.db.get(args.crisisEventId);
     if (!ev) throw new ConvexError("Not found.");
 
     if (actor.role === "therapist") {
-      const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-      if (!resolved?.therapistId || resolved.therapistId !== ev.therapistId) throw new ConvexError("Not authorized.");
+      const resolved = await resolveTherapistIdForActor(
+        ctx,
+        args.actorClerkUserId,
+      );
+      if (!resolved?.therapistId || resolved.therapistId !== ev.therapistId)
+        throw new ConvexError("Not authorized.");
     }
 
     const now = Date.now();
@@ -577,7 +698,10 @@ export const addAction = mutation({
       action: "crisis.action_logged",
       resourceType: "crisisEvent",
       resourceId: String(ev._id),
-      metadata: JSON.stringify({ actionType: args.actionType, actionId: String(id) }).slice(0, 5000),
+      metadata: JSON.stringify({
+        actionType: args.actionType,
+        actionId: String(id),
+      }).slice(0, 5000),
       createdAt: now,
     });
   },
@@ -591,8 +715,14 @@ export const listOpenAlerts = query({
     if (actor.role !== "admin" && actor.role !== "supervisor") return [];
 
     const limit = Math.max(1, Math.min(100, Math.floor(args.limit ?? 25)));
-    const alerts = await ctx.db.query("staffAlerts").withIndex("by_created_at", (q) => q).order("desc").take(200);
-    const crisisAlerts = alerts.filter((a) => a.kind === "crisis").slice(0, limit);
+    const alerts = await ctx.db
+      .query("staffAlerts")
+      .withIndex("by_created_at", (q) => q)
+      .order("desc")
+      .take(200);
+    const crisisAlerts = alerts
+      .filter((a) => a.kind === "crisis")
+      .slice(0, limit);
 
     const out: Array<{
       alertId: Id<"staffAlerts">;

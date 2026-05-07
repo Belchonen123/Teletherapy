@@ -20,16 +20,28 @@ export type BirpFields = {
   plan: string;
 };
 
-export function emptyFields(template: NoteTemplateType): Record<string, string> {
+export function emptyFields(
+  template: NoteTemplateType,
+): Record<string, string> {
   if (template === "soap") {
-    const f: SoapFields = { subjective: "", objective: "", assessment: "", plan: "" };
+    const f: SoapFields = {
+      subjective: "",
+      objective: "",
+      assessment: "",
+      plan: "",
+    };
     return f;
   }
   if (template === "dap") {
     const f: DapFields = { data: "", assessment: "", plan: "" };
     return f;
   }
-  const f: BirpFields = { behavior: "", intervention: "", response: "", plan: "" };
+  const f: BirpFields = {
+    behavior: "",
+    intervention: "",
+    response: "",
+    plan: "",
+  };
   return f;
 }
 
@@ -52,4 +64,3 @@ export function sectionLabel(key: string) {
   };
   return map[key] ?? key;
 }
-

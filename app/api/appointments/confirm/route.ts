@@ -43,7 +43,11 @@ function buildIcs(args: {
   const dtEnd = toUtc(args.endUtcMs);
 
   const esc = (value: string) =>
-    value.replace(/\\\\/g, "\\\\\\\\").replace(/\\n/g, "\\\\n").replace(/,/g, "\\\\,").replace(/;/g, "\\\\;");
+    value
+      .replace(/\\\\/g, "\\\\\\\\")
+      .replace(/\\n/g, "\\\\n")
+      .replace(/,/g, "\\\\,")
+      .replace(/;/g, "\\\\;");
 
   return [
     "BEGIN:VCALENDAR",
@@ -64,7 +68,12 @@ function buildIcs(args: {
 }
 
 async function sendEmails(args: {
-  appointment: { startsAt: number; endsAt: number; visitType: string; modality: string };
+  appointment: {
+    startsAt: number;
+    endsAt: number;
+    visitType: string;
+    modality: string;
+  };
   therapistEmail: string;
   therapistName: string;
   patientEmail: string;
@@ -74,7 +83,9 @@ async function sendEmails(args: {
   if (!apiKey) return { status: "skipped" as const };
 
   const resend = new Resend(apiKey);
-  const fromEmail = process.env.APPOINTMENT_FROM_EMAIL ?? "Teletherapy <appointments@resend.dev>";
+  const fromEmail =
+    process.env.APPOINTMENT_FROM_EMAIL ??
+    "Teletherapy <appointments@resend.dev>";
 
   const uid = `teletherapy-${randomUUID()}`;
   const ics = buildIcs({
@@ -188,13 +199,15 @@ export async function POST(request: Request) {
     patient && typeof patient.encryptedPhone === "string"
       ? patient.encryptedPhone
       : undefined;
-  const patientPhone =
-    decryptField(encryptedPhone) ?? undefined;
+  const patientPhone = decryptField(encryptedPhone) ?? undefined;
 
-  const appointment = await convex.query(api.patientAppointments.getByIdForActor, {
-    actorClerkUserId: userId,
-    appointmentId: parsed.data.appointmentId as Id<"appointments">,
-  });
+  const appointment = await convex.query(
+    api.patientAppointments.getByIdForActor,
+    {
+      actorClerkUserId: userId,
+      appointmentId: parsed.data.appointmentId as Id<"appointments">,
+    },
+  );
 
   if (!appointment) {
     return Response.json({ error: "Appointment not found" }, { status: 404 });
@@ -203,11 +216,15 @@ export async function POST(request: Request) {
   const therapist = await convex.query(api.therapists.getPublicProfile, {
     therapistId: appointment.therapistId,
   });
-  const therapistContact = await convex.query(api.therapists.getContactForBooking, {
-    therapistId: appointment.therapistId,
-  });
+  const therapistContact = await convex.query(
+    api.therapists.getContactForBooking,
+    {
+      therapistId: appointment.therapistId,
+    },
+  );
   const therapistEmail = therapistContact?.email ?? undefined;
-  const therapistName = therapist?.displayName ?? therapistContact?.displayName ?? "Therapist";
+  const therapistName =
+    therapist?.displayName ?? therapistContact?.displayName ?? "Therapist";
 
   const emailResult = therapistEmail
     ? await sendEmails({
@@ -229,5 +246,9 @@ export async function POST(request: Request) {
     body: `Your teletherapy appointment is confirmed. Visit type: ${appointment.visitType}.`,
   });
 
-  return Response.json({ ok: true, email: emailResult.status, sms: smsResult.status });
+  return Response.json({
+    ok: true,
+    email: emailResult.status,
+    sms: smsResult.status,
+  });
 }

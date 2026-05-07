@@ -21,7 +21,8 @@ function pathFor(points: TrendPoint[], maxScore: number) {
 
   return points
     .map((point, index) => {
-      const x = points.length === 1 ? 150 : 20 + (index / (points.length - 1)) * 260;
+      const x =
+        points.length === 1 ? 150 : 20 + (index / (points.length - 1)) * 260;
       const y = 90 - (point.totalScore / maxScore) * 70;
 
       return `${index === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`;
@@ -42,8 +43,12 @@ export function ScreeningTrendChart({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        <Badge variant="secondary">PHQ-9: {latestPhq9?.totalScore ?? "none"}</Badge>
-        <Badge variant="secondary">GAD-7: {latestGad7?.totalScore ?? "none"}</Badge>
+        <Badge variant="secondary">
+          PHQ-9: {latestPhq9?.totalScore ?? "none"}
+        </Badge>
+        <Badge variant="secondary">
+          GAD-7: {latestGad7?.totalScore ?? "none"}
+        </Badge>
       </div>
       <div className="rounded-lg border border-border bg-background p-4">
         <svg
@@ -82,7 +87,9 @@ export function ScreeningTrendChart({
           {phq9.map((point, index) => (
             <circle
               key={point._id}
-              cx={phq9.length === 1 ? 150 : 20 + (index / (phq9.length - 1)) * 260}
+              cx={
+                phq9.length === 1 ? 150 : 20 + (index / (phq9.length - 1)) * 260
+              }
               cy={90 - (point.totalScore / 27) * 70}
               r="4"
               className="fill-primary"
@@ -91,7 +98,9 @@ export function ScreeningTrendChart({
           {gad7.map((point, index) => (
             <circle
               key={point._id}
-              cx={gad7.length === 1 ? 150 : 20 + (index / (gad7.length - 1)) * 260}
+              cx={
+                gad7.length === 1 ? 150 : 20 + (index / (gad7.length - 1)) * 260
+              }
               cy={90 - (point.totalScore / 21) * 70}
               r="4"
               className="fill-accent"

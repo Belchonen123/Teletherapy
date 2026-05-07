@@ -219,8 +219,12 @@ export function Gad7Screening({
                 style={{ width: `${progress}%` }}
               />
             </div>
-            <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">
-              Current responses suggest {getGad7Interpretation(currentScore).label}.
+            <p
+              className="mt-3 text-xs text-muted-foreground"
+              aria-live="polite"
+            >
+              Current responses suggest{" "}
+              {getGad7Interpretation(currentScore).label}.
             </p>
           </div>
         </div>

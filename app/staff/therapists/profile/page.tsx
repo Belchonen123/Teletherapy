@@ -61,14 +61,16 @@ export default async function StaffTherapistProfilePage({
       <main className="min-h-screen bg-background px-4 py-10 text-center text-sm text-muted-foreground sm:px-6">
         <p>Therapist profile is not available for this session.</p>
         <p className="mt-2">
-          For staff accounts, open your profile via <Link href="/staff/therapists">Therapist Directory</Link>.
+          For staff accounts, open your profile via{" "}
+          <Link href="/staff/therapists">Therapist Directory</Link>.
         </p>
       </main>
     );
   }
 
   const canEditCompliance = role === "admin";
-  const canEditProfile = role === "admin" || therapist.clerkUserId === clerkUserId;
+  const canEditProfile =
+    role === "admin" || therapist.clerkUserId === clerkUserId;
   const hasPending = therapist.pendingBioStatus === "pending";
 
   return (
@@ -83,7 +85,8 @@ export default async function StaffTherapistProfilePage({
               {therapist.displayName}
             </h1>
             <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-              Use this page to update therapist information and route profile updates through review flow.
+              Use this page to update therapist information and route profile
+              updates through review flow.
             </p>
           </div>
           <Button asChild variant="outline">
@@ -98,7 +101,8 @@ export default async function StaffTherapistProfilePage({
           <CardHeader>
             <CardTitle>Profile photo</CardTitle>
             <CardDescription>
-              Cropped images keep cards visually consistent across the directory.
+              Cropped images keep cards visually consistent across the
+              directory.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -120,7 +124,8 @@ export default async function StaffTherapistProfilePage({
           <CardHeader>
             <CardTitle>Public profile details</CardTitle>
             <CardDescription>
-              Fields below send to pending review for therapist/supervisor roles.
+              Fields below send to pending review for therapist/supervisor
+              roles.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -181,7 +186,9 @@ export default async function StaffTherapistProfilePage({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="grid gap-2">
-                  <Label htmlFor="specialties">Specialties (comma separated)</Label>
+                  <Label htmlFor="specialties">
+                    Specialties (comma separated)
+                  </Label>
                   <Input
                     id="specialties"
                     name="specialties"
@@ -190,7 +197,9 @@ export default async function StaffTherapistProfilePage({
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="modalities">Modalities (comma separated)</Label>
+                  <Label htmlFor="modalities">
+                    Modalities (comma separated)
+                  </Label>
                   <Input
                     id="modalities"
                     name="modalities"
@@ -215,7 +224,9 @@ export default async function StaffTherapistProfilePage({
                   <Input
                     id="acceptedInsurance"
                     name="acceptedInsurance"
-                    defaultValue={asCommaText(therapist.acceptedInsurance ?? [])}
+                    defaultValue={asCommaText(
+                      therapist.acceptedInsurance ?? [],
+                    )}
                   />
                 </div>
               </div>
@@ -261,7 +272,10 @@ export default async function StaffTherapistProfilePage({
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form action={updateTherapistComplianceProfile} className="space-y-4">
+              <form
+                action={updateTherapistComplianceProfile}
+                className="space-y-4"
+              >
                 <input type="hidden" name="therapistId" value={therapist._id} />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="grid gap-2">
@@ -290,7 +304,9 @@ export default async function StaffTherapistProfilePage({
                     />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="licenseExpiration">License expiration</Label>
+                    <Label htmlFor="licenseExpiration">
+                      License expiration
+                    </Label>
                     <Input
                       id="licenseExpiration"
                       name="licenseExpiration"
@@ -301,11 +317,15 @@ export default async function StaffTherapistProfilePage({
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="grid gap-2">
-                    <Label htmlFor="medicaidEnrollmentStatus">Medicaid enrollment</Label>
+                    <Label htmlFor="medicaidEnrollmentStatus">
+                      Medicaid enrollment
+                    </Label>
                     <select
                       id="medicaidEnrollmentStatus"
                       name="medicaidEnrollmentStatus"
-                      defaultValue={therapist.medicaidEnrollmentStatus ?? "unknown"}
+                      defaultValue={
+                        therapist.medicaidEnrollmentStatus ?? "unknown"
+                      }
                       className="h-10 rounded-md border border-input bg-background px-3 text-sm"
                     >
                       <option value="unknown">Unknown</option>
@@ -335,30 +355,48 @@ export default async function StaffTherapistProfilePage({
             <CardHeader>
               <CardTitle>Admin review of pending changes</CardTitle>
               <CardDescription>
-                The current draft from this therapist awaits approval before public
-                publication.
+                The current draft from this therapist awaits approval before
+                public publication.
               </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-3 text-sm text-muted-foreground">
                 <p>
-                  Submitted by: {therapist.pendingBio?.submittedByClerkUserId ?? "Unknown"}
+                  Submitted by:{" "}
+                  {therapist.pendingBio?.submittedByClerkUserId ?? "Unknown"}
                 </p>
                 <p>
-                  Submitted at: {new Date(therapist.pendingBio?.submittedAt ?? 0).toLocaleString()}
+                  Submitted at:{" "}
+                  {new Date(
+                    therapist.pendingBio?.submittedAt ?? 0,
+                  ).toLocaleString()}
                 </p>
               </div>
               <div className="mt-4 grid gap-2 sm:grid-cols-2">
                 <form action={reviewTherapistDraft} className="grid gap-2">
-                  <input type="hidden" name="therapistId" value={therapist._id} />
+                  <input
+                    type="hidden"
+                    name="therapistId"
+                    value={therapist._id}
+                  />
                   <input type="hidden" name="action" value="approve" />
-                  <Input name="reviewNotes" placeholder="Review notes (optional)" />
+                  <Input
+                    name="reviewNotes"
+                    placeholder="Review notes (optional)"
+                  />
                   <Button type="submit">Approve profile changes</Button>
                 </form>
                 <form action={reviewTherapistDraft} className="grid gap-2">
-                  <input type="hidden" name="therapistId" value={therapist._id} />
+                  <input
+                    type="hidden"
+                    name="therapistId"
+                    value={therapist._id}
+                  />
                   <input type="hidden" name="action" value="reject" />
-                  <Input name="reviewNotes" placeholder="Reason for rejection" />
+                  <Input
+                    name="reviewNotes"
+                    placeholder="Reason for rejection"
+                  />
                   <Button type="submit" variant="destructive">
                     <XCircle className="mr-2 size-4" aria-hidden="true" />
                     Reject with reason
@@ -382,7 +420,8 @@ export default async function StaffTherapistProfilePage({
                 <div>
                   <dt className="font-medium text-foreground">License</dt>
                   <dd>
-                    {therapist.licenseType ?? "-"} / {therapist.licenseNumber ?? "-"}
+                    {therapist.licenseType ?? "-"} /{" "}
+                    {therapist.licenseNumber ?? "-"}
                   </dd>
                 </div>
                 <div>
@@ -396,7 +435,10 @@ export default async function StaffTherapistProfilePage({
                 <div>
                   <dt className="font-medium text-foreground">Medicaid</dt>
                   <dd className="capitalize">
-                    {(therapist.medicaidEnrollmentStatus ?? "unknown").replace("_", " ")}
+                    {(therapist.medicaidEnrollmentStatus ?? "unknown").replace(
+                      "_",
+                      " ",
+                    )}
                   </dd>
                 </div>
               </dl>

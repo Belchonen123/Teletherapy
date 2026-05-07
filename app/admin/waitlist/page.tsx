@@ -8,7 +8,10 @@ export default async function AdminWaitlistPage() {
   const { clerkUserId } = await requireRole(["admin", "supervisor"]);
   const convex = getConvexServerClient();
 
-  const entries = await convex.query(api.waitlist.adminList, { actorClerkUserId: clerkUserId, status: "active" });
+  const entries = await convex.query(api.waitlist.adminList, {
+    actorClerkUserId: clerkUserId,
+    status: "active",
+  });
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
@@ -16,4 +19,3 @@ export default async function AdminWaitlistPage() {
     </main>
   );
 }
-

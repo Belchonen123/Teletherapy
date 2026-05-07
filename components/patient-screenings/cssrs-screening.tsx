@@ -196,9 +196,17 @@ export function CssrsScreening() {
               <div className="rounded-lg border border-border bg-muted/50 p-4 text-sm leading-6">
                 <p className="font-medium">Local crisis options</p>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
-                  <li>Call your local county crisis line if your clinic gave you one.</li>
-                  <li>Go to the nearest emergency department if you cannot stay safe.</li>
-                  <li>Ask a trusted person to stay with you while help is coming.</li>
+                  <li>
+                    Call your local county crisis line if your clinic gave you
+                    one.
+                  </li>
+                  <li>
+                    Go to the nearest emergency department if you cannot stay
+                    safe.
+                  </li>
+                  <li>
+                    Ask a trusted person to stay with you while help is coming.
+                  </li>
                 </ul>
               </div>
 
@@ -222,7 +230,9 @@ export function CssrsScreening() {
               <label className="flex gap-3 rounded-lg border border-border bg-card p-4 text-sm">
                 <Checkbox
                   checked={acknowledged}
-                  onCheckedChange={(checked) => setAcknowledged(Boolean(checked))}
+                  onCheckedChange={(checked) =>
+                    setAcknowledged(Boolean(checked))
+                  }
                   aria-label="I have reviewed the crisis resources"
                 />
                 <span>
@@ -280,7 +290,9 @@ export function CssrsScreening() {
             <HeartHandshake className="size-6" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-sm font-medium text-primary">C-SSRS safety check</p>
+            <p className="text-sm font-medium text-primary">
+              C-SSRS safety check
+            </p>
             <h1 className="mt-2 text-3xl font-semibold tracking-normal sm:text-4xl">
               A short safety check-in.
             </h1>

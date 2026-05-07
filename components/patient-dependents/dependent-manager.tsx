@@ -63,7 +63,11 @@ type DependentRecord = {
   minorConfidentialityAge?: number;
   minorCanClaimFromAge?: number;
   minorStateCode?: string;
-  guardianRelationship?: "primary" | "secondary" | "financial_authority" | "shared";
+  guardianRelationship?:
+    | "primary"
+    | "secondary"
+    | "financial_authority"
+    | "shared";
   isGuardianManagedMinor?: boolean;
   financialDecisionAuthority?: "guardian" | "shared" | "patient";
   guardianConsentState?: string;
@@ -173,7 +177,10 @@ export function PatientDependentManager() {
     };
   }, []);
 
-  function updatePrimary<K extends keyof GuardianFormData>(key: K, value: string | boolean) {
+  function updatePrimary<K extends keyof GuardianFormData>(
+    key: K,
+    value: string | boolean,
+  ) {
     setForm((current) => ({
       ...current,
       primaryGuardian: {
@@ -232,23 +239,23 @@ export function PatientDependentManager() {
       const guardians: GuardianSubmitData[] = [
         {
           guardianName: form.primaryGuardian.guardianName.trim(),
-          guardianEmail:
-            form.primaryGuardian.guardianEmail.trim() || undefined,
-          guardianPhone:
-            form.primaryGuardian.guardianPhone.trim() || undefined,
+          guardianEmail: form.primaryGuardian.guardianEmail.trim() || undefined,
+          guardianPhone: form.primaryGuardian.guardianPhone.trim() || undefined,
           guardianRelationship:
             form.primaryGuardian.guardianRelationship.trim() || undefined,
           guardianRole: "primary" as const,
           canMakeMedicalDecisions: form.primaryGuardian.canMakeMedicalDecisions,
           canMakeFinancialDecisions:
             form.primaryGuardian.canMakeFinancialDecisions,
-          canReceiveClinicalCopy:
-            form.primaryGuardian.canReceiveClinicalCopy,
+          canReceiveClinicalCopy: form.primaryGuardian.canReceiveClinicalCopy,
           sharedCustody: form.sharedCustody || undefined,
         },
       ];
 
-      if (form.includeSecondaryGuardian && form.secondaryGuardian.guardianName.trim()) {
+      if (
+        form.includeSecondaryGuardian &&
+        form.secondaryGuardian.guardianName.trim()
+      ) {
         guardians.push({
           guardianName: form.secondaryGuardian.guardianName.trim(),
           guardianEmail:
@@ -262,8 +269,7 @@ export function PatientDependentManager() {
             form.secondaryGuardian.canMakeMedicalDecisions,
           canMakeFinancialDecisions:
             form.secondaryGuardian.canMakeFinancialDecisions,
-          canReceiveClinicalCopy:
-            form.secondaryGuardian.canReceiveClinicalCopy,
+          canReceiveClinicalCopy: form.secondaryGuardian.canReceiveClinicalCopy,
           sharedCustody: form.sharedCustody || undefined,
         });
       }
@@ -379,7 +385,10 @@ export function PatientDependentManager() {
               and then hand off access when they age into independent access.
             </p>
           </div>
-          <Button variant="outline" onClick={() => setShowForm((current) => !current)}>
+          <Button
+            variant="outline"
+            onClick={() => setShowForm((current) => !current)}
+          >
             {showForm ? "Cancel create" : "Create minor account"}
           </Button>
         </header>
@@ -406,8 +415,8 @@ export function PatientDependentManager() {
           <CardContent>
             {list.length === 0 ? (
               <p className="rounded-md border border-dashed border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-                No minor dependents yet. Add one so you can start intake on their
-                behalf.
+                No minor dependents yet. Add one so you can start intake on
+                their behalf.
               </p>
             ) : (
               <div className="overflow-x-auto">
@@ -416,7 +425,9 @@ export function PatientDependentManager() {
                     <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
                       <th className="pb-3 pr-4 font-medium">Minor</th>
                       <th className="px-4 py-3 font-medium">State</th>
-                      <th className="px-4 py-3 font-medium">Minor claim rule</th>
+                      <th className="px-4 py-3 font-medium">
+                        Minor claim rule
+                      </th>
                       <th className="px-4 py-3 font-medium">Authority</th>
                       <th className="px-4 py-3 font-medium">Actions</th>
                     </tr>
@@ -427,7 +438,9 @@ export function PatientDependentManager() {
                         <td className="py-4 pr-4">
                           <p className="font-medium">{child.displayName}</p>
                           <p className="text-xs text-muted-foreground">
-                            {child.isGuardianManagedMinor ? "Minor profile" : "Adult"}
+                            {child.isGuardianManagedMinor
+                              ? "Minor profile"
+                              : "Adult"}
                           </p>
                         </td>
                         <td className="px-4 py-4 font-mono text-xs text-muted-foreground">
@@ -468,7 +481,9 @@ export function PatientDependentManager() {
                                 : "Create claim link"}
                             </Button>
                             <Button size="sm" asChild>
-                              <Link href={`/patient/intake/presenting-concerns`}>
+                              <Link
+                                href={`/patient/intake/presenting-concerns`}
+                              >
                                 <ShieldCheck className="h-4 w-4" />
                                 Child chart
                               </Link>
@@ -582,8 +597,10 @@ export function PatientDependentManager() {
                       onChange={(event) =>
                         setForm((current) => ({
                           ...current,
-                          financialDecisionAuthority:
-                            event.target.value as "guardian" | "shared" | "patient",
+                          financialDecisionAuthority: event.target.value as
+                            | "guardian"
+                            | "shared"
+                            | "patient",
                         }))
                       }
                       className="h-10 rounded-md border border-input bg-background px-3 text-sm"
@@ -616,7 +633,8 @@ export function PatientDependentManager() {
                       }
                     />
                     <p className="text-xs text-muted-foreground">
-                      If blank, this defaults to state confidentiality threshold.
+                      If blank, this defaults to state confidentiality
+                      threshold.
                       {typeof claimAgeHint === "number"
                         ? ` Suggested default: ${claimAgeHint}.`
                         : ""}
@@ -652,10 +670,12 @@ export function PatientDependentManager() {
 
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-base">Primary guardian legal authority</CardTitle>
+                    <CardTitle className="text-base">
+                      Primary guardian legal authority
+                    </CardTitle>
                     <CardDescription className="text-xs">
-                      Set medical, financial, and communication permissions for this
-                      minor chart.
+                      Set medical, financial, and communication permissions for
+                      this minor chart.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="grid gap-3 sm:grid-cols-3">
@@ -663,7 +683,10 @@ export function PatientDependentManager() {
                       <Checkbox
                         checked={form.primaryGuardian.canMakeMedicalDecisions}
                         onCheckedChange={(value) =>
-                          updatePrimary("canMakeMedicalDecisions", Boolean(value))
+                          updatePrimary(
+                            "canMakeMedicalDecisions",
+                            Boolean(value),
+                          )
                         }
                       />
                       Can make medical treatment decisions
@@ -672,7 +695,10 @@ export function PatientDependentManager() {
                       <Checkbox
                         checked={form.primaryGuardian.canMakeFinancialDecisions}
                         onCheckedChange={(value) =>
-                          updatePrimary("canMakeFinancialDecisions", Boolean(value))
+                          updatePrimary(
+                            "canMakeFinancialDecisions",
+                            Boolean(value),
+                          )
                         }
                       />
                       Financial responsibility
@@ -681,7 +707,10 @@ export function PatientDependentManager() {
                       <Checkbox
                         checked={form.primaryGuardian.canReceiveClinicalCopy}
                         onCheckedChange={(value) =>
-                          updatePrimary("canReceiveClinicalCopy", Boolean(value))
+                          updatePrimary(
+                            "canReceiveClinicalCopy",
+                            Boolean(value),
+                          )
                         }
                       />
                       Receive clinical updates
@@ -755,12 +784,17 @@ export function PatientDependentManager() {
                           placeholder="Relationship"
                           value={form.secondaryGuardian.guardianRelationship}
                           onChange={(event) =>
-                            updateSecondary("guardianRelationship", event.target.value)
+                            updateSecondary(
+                              "guardianRelationship",
+                              event.target.value,
+                            )
                           }
                         />
                         <label className="flex items-center gap-2">
                           <Checkbox
-                            checked={form.secondaryGuardian.canMakeMedicalDecisions}
+                            checked={
+                              form.secondaryGuardian.canMakeMedicalDecisions
+                            }
                             onCheckedChange={(value) =>
                               updateSecondary(
                                 "canMakeMedicalDecisions",
@@ -772,7 +806,9 @@ export function PatientDependentManager() {
                         </label>
                         <label className="flex items-center gap-2">
                           <Checkbox
-                            checked={form.secondaryGuardian.canMakeFinancialDecisions}
+                            checked={
+                              form.secondaryGuardian.canMakeFinancialDecisions
+                            }
                             onCheckedChange={(value) =>
                               updateSecondary(
                                 "canMakeFinancialDecisions",

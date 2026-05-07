@@ -14,7 +14,6 @@ import {
   Sparkles,
   UserRound,
 } from "lucide-react";
-import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -100,10 +99,10 @@ export default function Home() {
               <a href="#book-demo">Request a Demo</a>
             </Button>
             <Button asChild>
-              <Link href="/sign-in">
+              <a href="/account">
                 <LogIn className="size-4" aria-hidden="true" />
                 Open App
-              </Link>
+              </a>
             </Button>
           </div>
         </header>
@@ -128,17 +127,22 @@ export default function Home() {
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </a>
               </Button>
-              <Button variant="outline" size="lg" className="soft-hover" asChild>
-                <Link href="/sign-in">
+              <Button
+                variant="outline"
+                size="lg"
+                className="soft-hover"
+                asChild
+              >
+                <a href="/account">
                   <UserRound className="size-4" aria-hidden="true" />
                   Open Patient App
-                </Link>
+                </a>
               </Button>
               <Button variant="ghost" size="lg" className="soft-hover" asChild>
-                <Link href="/staff/sign-in">
+                <a href="/staff">
                   Staff Sign In
                   <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
+                </a>
               </Button>
             </div>
             <div className="mt-8 grid gap-3 text-sm text-muted-foreground sm:grid-cols-2">

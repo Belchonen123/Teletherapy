@@ -16,7 +16,12 @@ import { cn } from "@/lib/utils";
 
 declare global {
   interface Window {
-    posthog?: { capture: (eventName: string, properties?: Record<string, unknown>) => void };
+    posthog?: {
+      capture: (
+        eventName: string,
+        properties?: Record<string, unknown>,
+      ) => void;
+    };
   }
 }
 
@@ -76,7 +81,10 @@ function ChecklistRow({
 }) {
   return (
     <div className="flex items-start gap-3 rounded-md border p-3">
-      <Checkbox checked={checked} onCheckedChange={(v) => onChange(Boolean(v))} />
+      <Checkbox
+        checked={checked}
+        onCheckedChange={(v) => onChange(Boolean(v))}
+      />
       <div className="min-w-0">
         <p className="text-sm font-medium">
           {label}{" "}
@@ -144,7 +152,8 @@ export function SessionHandoffClient({
       0,
   );
   const [homework, setHomework] = useState(data.handoff?.homework ?? "");
-  const [homeworkTemplateKey, setHomeworkTemplateKey] = useState<string>("cbt_thought_record");
+  const [homeworkTemplateKey, setHomeworkTemplateKey] =
+    useState<string>("cbt_thought_record");
   const [homeworkDueDays, setHomeworkDueDays] = useState<number>(7);
   const [homeworkCadenceDays, setHomeworkCadenceDays] = useState<number>(2);
   const [cadence, setCadence] = useState<"weekly" | "biweekly">(
@@ -215,7 +224,9 @@ export function SessionHandoffClient({
         actorClerkUserId: clerkUserId,
         patientId: data.patientId,
         therapistId: data.therapistId,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? "America/New_York",
+        timezone:
+          Intl.DateTimeFormat().resolvedOptions().timeZone ??
+          "America/New_York",
         weekday,
         timeLocal,
         weeks: 12,
@@ -244,7 +255,9 @@ export function SessionHandoffClient({
       });
       setSavedAt(Date.now());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not propose next visit.");
+      setError(
+        e instanceof Error ? e.message : "Could not propose next visit.",
+      );
     } finally {
       setBusy(false);
     }
@@ -276,11 +289,15 @@ export function SessionHandoffClient({
             Unfinished items from prior work that could affect care continuity.
           </p>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
-            <Badge variant={cleanup.openClinicalAlerts ? "destructive" : "secondary"}>
-              {cleanup.openClinicalAlerts} open clinical alert{cleanup.openClinicalAlerts === 1 ? "" : "s"}
+            <Badge
+              variant={cleanup.openClinicalAlerts ? "destructive" : "secondary"}
+            >
+              {cleanup.openClinicalAlerts} open clinical alert
+              {cleanup.openClinicalAlerts === 1 ? "" : "s"}
             </Badge>
             <Badge variant={cleanup.overdueNotes ? "destructive" : "secondary"}>
-              {cleanup.overdueNotes} overdue note{cleanup.overdueNotes === 1 ? "" : "s"}
+              {cleanup.overdueNotes} overdue note
+              {cleanup.overdueNotes === 1 ? "" : "s"}
             </Badge>
           </div>
         </div>
@@ -340,7 +357,8 @@ export function SessionHandoffClient({
         <div className="rounded-md border p-4">
           <p className="text-sm font-semibold">Billing (must-do)</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Suggested: {data.suggestedBilling.code} based on {data.durationMinutes} minutes. Confirm or adjust.
+            Suggested: {data.suggestedBilling.code} based on{" "}
+            {data.durationMinutes} minutes. Confirm or adjust.
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div>
@@ -388,14 +406,25 @@ export function SessionHandoffClient({
               >
                 Biweekly
               </Button>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void proposeNextVisit()}>
-                {busy ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : null}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void proposeNextVisit()}
+              >
+                {busy ? (
+                  <Loader2
+                    className="mr-2 size-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : null}
                 Create proposal
               </Button>
             </div>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Creates a patient-confirmed recurring series proposal based on today’s end time.
+            Creates a patient-confirmed recurring series proposal based on
+            today’s end time.
           </p>
         </div>
 
@@ -449,7 +478,8 @@ export function SessionHandoffClient({
                   setBusy(true);
                   try {
                     const dueAt =
-                      Date.now() + Math.max(1, homeworkDueDays) * 24 * 60 * 60 * 1000;
+                      Date.now() +
+                      Math.max(1, homeworkDueDays) * 24 * 60 * 60 * 1000;
                     await assignHomework({
                       actorClerkUserId: clerkUserId,
                       patientId: data.patientId,
@@ -469,7 +499,9 @@ export function SessionHandoffClient({
                     setSavedAt(Date.now());
                   } catch (e) {
                     setError(
-                      e instanceof Error ? e.message : "Could not assign homework.",
+                      e instanceof Error
+                        ? e.message
+                        : "Could not assign homework.",
                     );
                   } finally {
                     setBusy(false);
@@ -477,7 +509,10 @@ export function SessionHandoffClient({
                 }}
               >
                 {busy ? (
-                  <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+                  <Loader2
+                    className="mr-2 size-4 animate-spin"
+                    aria-hidden="true"
+                  />
                 ) : null}
                 Assign
               </Button>
@@ -496,8 +531,20 @@ export function SessionHandoffClient({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-semibold">Patient recap (optional)</p>
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void draftRecap()}>
-                {busy ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : <Sparkles className="mr-2 size-4" aria-hidden="true" />}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void draftRecap()}
+              >
+                {busy ? (
+                  <Loader2
+                    className="mr-2 size-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Sparkles className="mr-2 size-4" aria-hidden="true" />
+                )}
                 Draft from transcript
               </Button>
               <Button
@@ -507,11 +554,17 @@ export function SessionHandoffClient({
                   setError(null);
                   setBusy(true);
                   try {
-                    await sendRecap({ actorClerkUserId: clerkUserId, sessionId: data.sessionId, recapFinal });
+                    await sendRecap({
+                      actorClerkUserId: clerkUserId,
+                      sessionId: data.sessionId,
+                      recapFinal,
+                    });
                     setFlags((f) => ({ ...f, recapSent: true }));
                     setSavedAt(Date.now());
                   } catch (e) {
-                    setError(e instanceof Error ? e.message : "Could not send recap.");
+                    setError(
+                      e instanceof Error ? e.message : "Could not send recap.",
+                    );
                   } finally {
                     setBusy(false);
                   }
@@ -521,7 +574,9 @@ export function SessionHandoffClient({
               </Button>
             </div>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">Review before sending.</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Review before sending.
+          </p>
           <Textarea
             className="mt-3"
             rows={5}
@@ -533,18 +588,37 @@ export function SessionHandoffClient({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button disabled={saving} variant="outline" onClick={() => void persist(false)}>
-          {saving ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : null}
+        <Button
+          disabled={saving}
+          variant="outline"
+          onClick={() => void persist(false)}
+        >
+          {saving ? (
+            <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+          ) : null}
           Save progress
         </Button>
-        <Button disabled={saving || completed || !mustReady} onClick={() => void persist(true)}>
-          {saving ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="mr-2 size-4" aria-hidden="true" />}
+        <Button
+          disabled={saving || completed || !mustReady}
+          onClick={() => void persist(true)}
+        >
+          {saving ? (
+            <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <CheckCircle2 className="mr-2 size-4" aria-hidden="true" />
+          )}
           Complete handoff
         </Button>
 
-        {savedAt ? <span className="text-xs text-muted-foreground">Saved {new Date(savedAt).toLocaleTimeString()}</span> : null}
+        {savedAt ? (
+          <span className="text-xs text-muted-foreground">
+            Saved {new Date(savedAt).toLocaleTimeString()}
+          </span>
+        ) : null}
         {completed ? (
-          <Badge className={cn("ml-auto", "bg-accent text-accent-foreground")}>Completed</Badge>
+          <Badge className={cn("ml-auto", "bg-accent text-accent-foreground")}>
+            Completed
+          </Badge>
         ) : null}
       </div>
 
@@ -556,7 +630,8 @@ export function SessionHandoffClient({
 
       {!mustReady ? (
         <p className="text-xs text-muted-foreground">
-          To complete: check <span className="font-medium">Draft notes</span> and <span className="font-medium">Confirm billing</span>.
+          To complete: check <span className="font-medium">Draft notes</span>{" "}
+          and <span className="font-medium">Confirm billing</span>.
         </p>
       ) : null}
     </div>

@@ -9,9 +9,11 @@ export const _auditReminderRun = internalMutation({
       action: "handoff.reminder_run",
       resourceType: "system",
       resourceId: "handoff",
-      metadata: JSON.stringify({ ranAt: args.ranAt, rows: args.rows }).slice(0, 5000),
+      metadata: JSON.stringify({ ranAt: args.ranAt, rows: args.rows }).slice(
+        0,
+        5000,
+      ),
       createdAt: Date.now(),
     });
   },
 });
-

@@ -37,15 +37,29 @@ function bucketLabel(bucket: string) {
   return "90+";
 }
 
-export function ArAgingClient(props: { clerkUserId: string; initial: ArSummary | null }) {
-  const live = useQuery(api.ar.getSummary, { actorClerkUserId: props.clerkUserId }) as ArSummary | null | undefined;
-  const summary = (live ?? (props.initial as ArSummary | null)) as ArSummary | null;
+export function ArAgingClient(props: {
+  clerkUserId: string;
+  initial: ArSummary | null;
+}) {
+  const live = useQuery(api.ar.getSummary, {
+    actorClerkUserId: props.clerkUserId,
+  }) as ArSummary | null | undefined;
+  const summary = (live ??
+    (props.initial as ArSummary | null)) as ArSummary | null;
 
-  const [drill, setDrill] = useState<{ payer: string; bucket: BucketKey } | null>(null);
+  const [drill, setDrill] = useState<{
+    payer: string;
+    bucket: BucketKey;
+  } | null>(null);
   const drillRows = useQuery(
     api.ar.listClaimsForCell,
     drill
-      ? { actorClerkUserId: props.clerkUserId, payerName: drill.payer, bucket: drill.bucket, limit: 50 }
+      ? {
+          actorClerkUserId: props.clerkUserId,
+          payerName: drill.payer,
+          bucket: drill.bucket,
+          limit: 50,
+        }
       : "skip",
   );
 
@@ -62,10 +76,20 @@ export function ArAgingClient(props: { clerkUserId: string; initial: ArSummary |
       const item = byPayer[payer];
       for (const bucket of ["0_30", "31_60", "61_90", "90_plus"] as const) {
         const cell = item.buckets[bucket];
-        rows.push([payer, item.payerCategory ?? "unknown", bucket, String(cell.count), String(cell.dollarsCents)].join(","));
+        rows.push(
+          [
+            payer,
+            item.payerCategory ?? "unknown",
+            bucket,
+            String(cell.count),
+            String(cell.dollarsCents),
+          ].join(","),
+        );
       }
     }
-    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([rows.join("\n")], {
+      type: "text/csv;charset=utf-8",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -92,7 +116,9 @@ export function ArAgingClient(props: { clerkUserId: string; initial: ArSummary |
                 <th className="py-2 pr-2">Payer</th>
                 <th className="py-2 pr-2">Category</th>
                 {(["0_30", "31_60", "61_90", "90_plus"] as const).map((b) => (
-                  <th key={b} className="py-2 pr-2">{bucketLabel(b)}</th>
+                  <th key={b} className="py-2 pr-2">
+                    {bucketLabel(b)}
+                  </th>
                 ))}
                 <th className="py-2 pr-2">Timely risk</th>
               </tr>
@@ -105,29 +131,40 @@ export function ArAgingClient(props: { clerkUserId: string; initial: ArSummary |
                   <tr key={payer} className="border-t">
                     <td className="py-2 pr-2 font-medium">{payer}</td>
                     <td className="py-2 pr-2">
-                      <Badge variant="outline">{item.payerCategory ?? "unknown"}</Badge>
+                      <Badge variant="outline">
+                        {item.payerCategory ?? "unknown"}
+                      </Badge>
                     </td>
-                    {(["0_30", "31_60", "61_90", "90_plus"] as const).map((b) => {
-                      const cell = item.buckets[b];
-                      const isRisk = b === "90_plus" && item.timelyRiskCount > 0;
-                      return (
-                        <td key={b} className="py-2 pr-2">
-                          <button
-                            type="button"
-                            className={[
-                              "w-full rounded-md border px-2 py-2 text-left hover:bg-muted/30",
-                              isRisk ? "border-amber-300 bg-amber-50/40" : "",
-                            ].join(" ")}
-                            onClick={() => setDrill({ payer, bucket: b })}
-                          >
-                            <div className="text-xs text-muted-foreground">{cell.count} claims</div>
-                            <div className="font-semibold">{money(cell.dollarsCents)}</div>
-                          </button>
-                        </td>
-                      );
-                    })}
+                    {(["0_30", "31_60", "61_90", "90_plus"] as const).map(
+                      (b) => {
+                        const cell = item.buckets[b];
+                        const isRisk =
+                          b === "90_plus" && item.timelyRiskCount > 0;
+                        return (
+                          <td key={b} className="py-2 pr-2">
+                            <button
+                              type="button"
+                              className={[
+                                "w-full rounded-md border px-2 py-2 text-left hover:bg-muted/30",
+                                isRisk ? "border-amber-300 bg-amber-50/40" : "",
+                              ].join(" ")}
+                              onClick={() => setDrill({ payer, bucket: b })}
+                            >
+                              <div className="text-xs text-muted-foreground">
+                                {cell.count} claims
+                              </div>
+                              <div className="font-semibold">
+                                {money(cell.dollarsCents)}
+                              </div>
+                            </button>
+                          </td>
+                        );
+                      },
+                    )}
                     <td className="py-2 pr-2">
-                      <Badge variant={item.timelyRiskCount ? "secondary" : "outline"}>
+                      <Badge
+                        variant={item.timelyRiskCount ? "secondary" : "outline"}
+                      >
                         {item.timelyRiskCount}
                       </Badge>
                     </td>
@@ -143,7 +180,12 @@ export function ArAgingClient(props: { clerkUserId: string; initial: ArSummary |
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold">Drill-down</p>
           {drill ? (
-            <Button type="button" size="sm" variant="ghost" onClick={() => setDrill(null)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setDrill(null)}
+            >
               Clear
             </Button>
           ) : null}
@@ -160,17 +202,24 @@ export function ArAgingClient(props: { clerkUserId: string; initial: ArSummary |
             {!drillRows ? (
               <p className="text-sm text-muted-foreground">Loading...</p>
             ) : drillRows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No claims in this cell.</p>
+              <p className="text-sm text-muted-foreground">
+                No claims in this cell.
+              </p>
             ) : (
               drillRows.map((r) => (
                 <div key={r.claimId} className="rounded-md border p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge variant="secondary">{r.status.replaceAll("_", " ")}</Badge>
+                    <Badge variant="secondary">
+                      {r.status.replaceAll("_", " ")}
+                    </Badge>
                     <Badge variant="outline">{r.daysInAr}d</Badge>
                   </div>
-                  <p className="mt-2 text-sm font-medium">{money(r.outstandingCents)}</p>
+                  <p className="mt-2 text-sm font-medium">
+                    {money(r.outstandingCents)}
+                  </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    DOS: {new Date(r.earliestDosUtcMs).toISOString().slice(0, 10)}
+                    DOS:{" "}
+                    {new Date(r.earliestDosUtcMs).toISOString().slice(0, 10)}
                   </p>
                   <Button asChild size="sm" variant="outline" className="mt-2">
                     <a href="/staff/billing/claims">

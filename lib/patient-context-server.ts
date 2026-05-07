@@ -18,7 +18,9 @@ export async function getActivePatientContextFromCookies(args: {
 
   return getConvexServerClient().query(api.patients.getPatientByContext, {
     actorClerkUserId: args.actorClerkUserId,
-    activePatientId: contextCookie.activePatientId as Id<"patients"> | undefined,
+    activePatientId: contextCookie.activePatientId as
+      | Id<"patients">
+      | undefined,
   });
 }
 

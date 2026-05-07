@@ -18,7 +18,10 @@ export function SessionChat({
   clerkUserId: string;
   sessionId: Id<"sessions">;
 }) {
-  const rawMessages = useQuery(api.video.listMessages, { actorClerkUserId: clerkUserId, sessionId });
+  const rawMessages = useQuery(api.video.listMessages, {
+    actorClerkUserId: clerkUserId,
+    sessionId,
+  });
   const messages = useMemo(() => rawMessages ?? [], [rawMessages]);
   const send = useMutation(api.video.sendMessage);
   const [text, setText] = useState("");
@@ -34,7 +37,11 @@ export function SessionChat({
     try {
       await send({ actorClerkUserId: clerkUserId, sessionId, body });
       setText("");
-      window.setTimeout(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 50);
+      window.setTimeout(
+        () =>
+          endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }),
+        50,
+      );
     } finally {
       setSending(false);
     }
@@ -42,7 +49,9 @@ export function SessionChat({
 
   return (
     <div className="flex h-full flex-col rounded-md border bg-card">
-      <div className="border-b px-3 py-2 text-xs font-semibold text-muted-foreground">Chat</div>
+      <div className="border-b px-3 py-2 text-xs font-semibold text-muted-foreground">
+        Chat
+      </div>
       <div className="flex-1 space-y-2 overflow-auto px-3 py-3">
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground">No messages yet.</p>
@@ -50,11 +59,28 @@ export function SessionChat({
           items.map((m) => {
             const mine = m.senderClerkUserId === clerkUserId;
             return (
-              <div key={String(m._id)} className={cn("flex", mine ? "justify-end" : "justify-start")}>
-                <div className={cn("max-w-[85%] rounded-md px-3 py-2 text-sm", mine ? "bg-primary text-primary-foreground" : "bg-muted")}>
+              <div
+                key={String(m._id)}
+                className={cn("flex", mine ? "justify-end" : "justify-start")}
+              >
+                <div
+                  className={cn(
+                    "max-w-[85%] rounded-md px-3 py-2 text-sm",
+                    mine ? "bg-primary text-primary-foreground" : "bg-muted",
+                  )}
+                >
                   <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                  <p className={cn("mt-1 text-[10px] opacity-70", mine ? "text-primary-foreground" : "text-muted-foreground")}>
-                    {DateTime.fromMillis(m.createdAt).toLocaleString(DateTime.TIME_SIMPLE)}
+                  <p
+                    className={cn(
+                      "mt-1 text-[10px] opacity-70",
+                      mine
+                        ? "text-primary-foreground"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {DateTime.fromMillis(m.createdAt).toLocaleString(
+                      DateTime.TIME_SIMPLE,
+                    )}
                   </p>
                 </div>
               </div>

@@ -7,7 +7,13 @@ import { AlertTriangle, Clock, FileText } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -33,11 +39,16 @@ export function SupervisionQueue({ clerkUserId }: { clerkUserId: string }) {
     status: "pending",
   }) as Row[] | undefined;
 
-  const [commentByReviewId, setCommentByReviewId] = useState<Record<string, string>>({});
+  const [commentByReviewId, setCommentByReviewId] = useState<
+    Record<string, string>
+  >({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const ordered = useMemo(() => (rows ?? []).slice().sort((a, b) => b.ageHours - a.ageHours), [rows]);
+  const ordered = useMemo(
+    () => (rows ?? []).slice().sort((a, b) => b.ageHours - a.ageHours),
+    [rows],
+  );
 
   async function approve(reviewId: string) {
     setError(null);
@@ -46,7 +57,10 @@ export function SupervisionQueue({ clerkUserId }: { clerkUserId: string }) {
       const resp = await fetch("/api/supervision/approve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reviewId, comments: commentByReviewId[reviewId] }),
+        body: JSON.stringify({
+          reviewId,
+          comments: commentByReviewId[reviewId],
+        }),
       });
       const body = (await resp.json()) as { error?: string };
       if (!resp.ok) throw new Error(body.error ?? "Approve failed.");
@@ -81,7 +95,8 @@ export function SupervisionQueue({ clerkUserId }: { clerkUserId: string }) {
       <CardHeader>
         <CardTitle>Pending note sign-offs</CardTitle>
         <CardDescription>
-          Queue is ordered by age. Overdue items are flagged based on each associate’s configured window (default 72h).
+          Queue is ordered by age. Overdue items are flagged based on each
+          associate’s configured window (default 72h).
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -92,22 +107,32 @@ export function SupervisionQueue({ clerkUserId }: { clerkUserId: string }) {
         ) : null}
 
         {!ordered?.length ? (
-          <p className="text-sm text-muted-foreground">No pending supervision notes.</p>
+          <p className="text-sm text-muted-foreground">
+            No pending supervision notes.
+          </p>
         ) : null}
 
         {(ordered ?? []).map((row) => (
-          <div key={row.reviewId} className="rounded-md border border-border p-4">
+          <div
+            key={row.reviewId}
+            className="rounded-md border border-border p-4"
+          >
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={row.overdue ? "destructive" : "secondary"}>
                     {row.overdue ? "Overdue" : "Pending"}
                   </Badge>
-                  <p className="text-sm font-semibold">{row.patientDisplayName}</p>
-                  <span className="text-xs text-muted-foreground">Associate: {row.associateDisplayName}</span>
+                  <p className="text-sm font-semibold">
+                    {row.patientDisplayName}
+                  </p>
+                  <span className="text-xs text-muted-foreground">
+                    Associate: {row.associateDisplayName}
+                  </span>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Submitted {new Date(row.submittedAt).toLocaleString()} · Age {Math.round(row.ageHours)}h · Window {row.windowHours}h
+                  Submitted {new Date(row.submittedAt).toLocaleString()} · Age{" "}
+                  {Math.round(row.ageHours)}h · Window {row.windowHours}h
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -137,7 +162,12 @@ export function SupervisionQueue({ clerkUserId }: { clerkUserId: string }) {
               <Textarea
                 rows={3}
                 value={commentByReviewId[row.reviewId] ?? ""}
-                onChange={(e) => setCommentByReviewId((m) => ({ ...m, [row.reviewId]: e.target.value }))}
+                onChange={(e) =>
+                  setCommentByReviewId((m) => ({
+                    ...m,
+                    [row.reviewId]: e.target.value,
+                  }))
+                }
                 placeholder="Comments for revision, or optional note before co-signing…"
               />
             </div>
@@ -151,7 +181,10 @@ export function SupervisionQueue({ clerkUserId }: { clerkUserId: string }) {
               </Button>
               <Button
                 variant="outline"
-                disabled={busy === row.reviewId || !(commentByReviewId[row.reviewId] ?? "").trim()}
+                disabled={
+                  busy === row.reviewId ||
+                  !(commentByReviewId[row.reviewId] ?? "").trim()
+                }
                 onClick={() => void reject(row.reviewId)}
               >
                 Request revisions
@@ -163,4 +196,3 @@ export function SupervisionQueue({ clerkUserId }: { clerkUserId: string }) {
     </Card>
   );
 }
-

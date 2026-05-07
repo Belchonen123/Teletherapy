@@ -52,7 +52,12 @@ export const gad7ResponsesSchema = z
 
 export const gad7SubmitSchema = z.object({
   responses: gad7ResponsesSchema,
-  durationMs: z.number().int().min(0).max(60 * 60 * 1000).optional(),
+  durationMs: z
+    .number()
+    .int()
+    .min(0)
+    .max(60 * 60 * 1000)
+    .optional(),
 });
 
 export function scoreGad7(

@@ -38,8 +38,10 @@ export function PatientVideoSessionClient({
   initialStatus: SessionStatus;
 }) {
   const status =
-    (useQuery(api.video.getSessionStatus, { actorClerkUserId: clerkUserId, appointmentId }) as SessionStatus | null) ??
-    initialStatus;
+    (useQuery(api.video.getSessionStatus, {
+      actorClerkUserId: clerkUserId,
+      appointmentId,
+    }) as SessionStatus | null) ?? initialStatus;
   const recordConsent = useMutation(api.video.recordConsent);
   const startWaitingRoom = useMutation(api.video.startWaitingRoom);
   const leaveWaitingRoom = useMutation(api.video.leaveWaitingRoom);
@@ -73,7 +75,9 @@ export function PatientVideoSessionClient({
         | { ok: false; error: string }
         | null;
       if (!resp.ok || !data || !data.ok) {
-        throw new Error((data && "error" in data ? data.error : null) ?? "Could not join");
+        throw new Error(
+          (data && "error" in data ? data.error : null) ?? "Could not join",
+        );
       }
       setRoom({ url: data.roomUrl, token: data.token });
     } finally {
@@ -81,7 +85,9 @@ export function PatientVideoSessionClient({
     }
   }
 
-  const inWaitingRoom = status.waitingRoomStatus === "waiting" || status.waitingRoomStatus === "admitted";
+  const inWaitingRoom =
+    status.waitingRoomStatus === "waiting" ||
+    status.waitingRoomStatus === "admitted";
   const admitted = status.waitingRoomStatus === "admitted";
 
   if (room) {
@@ -117,7 +123,11 @@ export function PatientVideoSessionClient({
             void leaveWaitingRoom({ actorClerkUserId: clerkUserId, sessionId });
           }}
           onSendMessage={async (body) => {
-            await sendMessage({ actorClerkUserId: clerkUserId, sessionId, body });
+            await sendMessage({
+              actorClerkUserId: clerkUserId,
+              sessionId,
+              body,
+            });
           }}
         />
 
@@ -125,7 +135,11 @@ export function PatientVideoSessionClient({
           <Button disabled={!admitted || joining} onClick={() => void join()}>
             Join session
           </Button>
-          {!admitted ? <p className="text-sm text-muted-foreground">Waiting to be admitted.</p> : null}
+          {!admitted ? (
+            <p className="text-sm text-muted-foreground">
+              Waiting to be admitted.
+            </p>
+          ) : null}
         </div>
       </div>
     );
@@ -137,9 +151,14 @@ export function PatientVideoSessionClient({
         <p className="font-medium">{consent.title}</p>
         <p className="mt-2 text-muted-foreground">{consent.body}</p>
         <div className="mt-4 flex items-start gap-3">
-          <Checkbox checked={agreed} onCheckedChange={(v) => setAgreed(Boolean(v))} id="consent" />
+          <Checkbox
+            checked={agreed}
+            onCheckedChange={(v) => setAgreed(Boolean(v))}
+            id="consent"
+          />
           <label htmlFor="consent" className="text-sm">
-            I have read and agree to telehealth consent for today&apos;s session.
+            I have read and agree to telehealth consent for today&apos;s
+            session.
           </label>
         </div>
         <Button
@@ -157,7 +176,9 @@ export function PatientVideoSessionClient({
 
       <div className="flex flex-wrap items-center gap-3">
         <Button
-          disabled={!deviceReady || !status.patientConsentedAt || !canJoin || joining}
+          disabled={
+            !deviceReady || !status.patientConsentedAt || !canJoin || joining
+          }
           onClick={() =>
             void startWaitingRoom({
               actorClerkUserId: clerkUserId,

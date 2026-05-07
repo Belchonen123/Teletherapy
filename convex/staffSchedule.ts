@@ -1,7 +1,12 @@
 import { ConvexError, v } from "convex/values";
 import { DateTime } from "luxon";
 
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
@@ -17,7 +22,10 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
     .unique();
 }
 
-async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
+async function resolveTherapistIdForActor(
+  ctx: QueryCtx | MutationCtx,
+  clerkUserId: string,
+) {
   const user = await getAppUser(ctx, clerkUserId);
   if (!user || user.deletedAt) return null;
   if (!isStaff(user.role as AppRole)) return null;
@@ -34,7 +42,8 @@ async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUser
       .query("therapists")
       .withIndex("by_email", (q) => q.eq("email", user.email ?? ""))
       .unique();
-    if (byEmail) return { role: user.role as AppRole, therapistId: byEmail._id };
+    if (byEmail)
+      return { role: user.role as AppRole, therapistId: byEmail._id };
   }
   return { role: user.role as AppRole, therapistId: null };
 }
@@ -45,7 +54,10 @@ export const getDayForTherapist = query({
     dayIso: v.optional(v.string()), // YYYY-MM-DD in therapist timezone; defaults to today.
   },
   handler: async (ctx, args) => {
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     if (!resolved?.therapistId) return null;
 
     const therapist = await ctx.db.get(resolved.therapistId);
@@ -60,7 +72,9 @@ export const getDayForTherapist = query({
 
     const appts = await ctx.db
       .query("appointments")
-      .withIndex("by_therapist", (q) => q.eq("therapistId", resolved.therapistId))
+      .withIndex("by_therapist", (q) =>
+        q.eq("therapistId", resolved.therapistId),
+      )
       .filter((q) => q.eq(q.field("status"), "scheduled"))
       .filter((q) => q.gte(q.field("startsAt"), startUtc))
       .filter((q) => q.lt(q.field("startsAt"), endUtc))
@@ -68,20 +82,29 @@ export const getDayForTherapist = query({
       .collect();
 
     const patientIds = Array.from(new Set(appts.map((a) => a.patientId)));
-    const patients = await Promise.all(patientIds.map(async (id) => ({ id, row: await ctx.db.get(id) })));
-    const patientById = new Map(patients.filter((p) => p.row).map((p) => [p.id, p.row!]));
+    const patients = await Promise.all(
+      patientIds.map(async (id) => ({ id, row: await ctx.db.get(id) })),
+    );
+    const patientById = new Map(
+      patients.filter((p) => p.row).map((p) => [p.id, p.row!]),
+    );
 
     // Notes (pending) for today; used in totals + side panel.
     const pendingNotes = await ctx.db
       .query("clinicalNotes")
-      .withIndex("by_therapist_status", (q) => q.eq("therapistId", resolved.therapistId))
+      .withIndex("by_therapist_status", (q) =>
+        q.eq("therapistId", resolved.therapistId),
+      )
       .filter((q) => q.neq(q.field("status"), "signed"))
       .collect();
     const pendingByAppointmentId = new Map<string, number>();
     for (const note of pendingNotes) {
       if (!note.appointmentId) continue;
       const key = String(note.appointmentId);
-      pendingByAppointmentId.set(key, (pendingByAppointmentId.get(key) ?? 0) + 1);
+      pendingByAppointmentId.set(
+        key,
+        (pendingByAppointmentId.get(key) ?? 0) + 1,
+      );
     }
 
     type PredictionDoc = Doc<"appointmentNoShowPredictions">;
@@ -89,7 +112,9 @@ export const getDayForTherapist = query({
       appts.map(async (appointment) => {
         const rows = await ctx.db
           .query("appointmentNoShowPredictions")
-          .withIndex("by_appointment", (q) => q.eq("appointmentId", appointment._id))
+          .withIndex("by_appointment", (q) =>
+            q.eq("appointmentId", appointment._id),
+          )
           .order("desc")
           .take(1);
         const pred = rows[0];
@@ -99,34 +124,56 @@ export const getDayForTherapist = query({
       }),
     );
     const predByApptId = new Map<Id<"appointments">, PredictionDoc>(
-      predictions.filter((p): p is PredictionDoc => Boolean(p)).map((p) => [p.appointmentId, p]),
+      predictions
+        .filter((p): p is PredictionDoc => Boolean(p))
+        .map((p) => [p.appointmentId, p]),
     );
 
     const totalSessions = appts.length;
-    const billableMinutes = appts.reduce((sum, a) => sum + (a.durationMinutes ?? Math.round((a.endsAt - a.startsAt) / 60000)), 0);
+    const billableMinutes = appts.reduce(
+      (sum, a) =>
+        sum +
+        (a.durationMinutes ?? Math.round((a.endsAt - a.startsAt) / 60000)),
+      0,
+    );
     const pendingNotesCount = pendingNotes.length;
 
-    const authIds = Array.from(new Set(appts.map((a) => a.authorizationId).filter(Boolean))) as Array<Id<"authorizations">>;
-    const authRows = await Promise.all(authIds.map(async (id) => ({ id, row: await ctx.db.get(id) })));
-    const authById = new Map(authRows.filter((a) => a.row).map((a) => [a.id, a.row!]));
+    const authIds = Array.from(
+      new Set(appts.map((a) => a.authorizationId).filter(Boolean)),
+    ) as Array<Id<"authorizations">>;
+    const authRows = await Promise.all(
+      authIds.map(async (id) => ({ id, row: await ctx.db.get(id) })),
+    );
+    const authById = new Map(
+      authRows.filter((a) => a.row).map((a) => [a.id, a.row!]),
+    );
 
     async function getUnitsRemainingForAppointment(a: (typeof appts)[number]) {
       if (!a.authorizationId) return null;
       const auth = authById.get(a.authorizationId);
       if (!auth) return null;
 
-      const dateIso = DateTime.fromMillis(a.startsAt, { zone: "utc" }).toISODate();
+      const dateIso = DateTime.fromMillis(a.startsAt, {
+        zone: "utc",
+      }).toISODate();
       if (!dateIso) return null;
       if (dateIso < auth.startDateIso || dateIso > auth.endDateIso) return null;
-      if (auth.status !== "approved" && auth.status !== "partial_approved") return null;
+      if (auth.status !== "approved" && auth.status !== "partial_approved")
+        return null;
 
       const cap =
-        auth.status === "partial_approved" && typeof auth.partialApprovedUnits === "number"
+        auth.status === "partial_approved" &&
+        typeof auth.partialApprovedUnits === "number"
           ? auth.partialApprovedUnits
           : auth.authorizedUnits;
 
-      const startUtc = DateTime.fromISO(auth.startDateIso, { zone: "utc" }).startOf("day").toMillis();
-      const endUtcExclusive = DateTime.fromISO(auth.endDateIso, { zone: "utc" }).plus({ days: 1 }).startOf("day").toMillis();
+      const startUtc = DateTime.fromISO(auth.startDateIso, { zone: "utc" })
+        .startOf("day")
+        .toMillis();
+      const endUtcExclusive = DateTime.fromISO(auth.endDateIso, { zone: "utc" })
+        .plus({ days: 1 })
+        .startOf("day")
+        .toMillis();
 
       const used = await ctx.db
         .query("appointments")
@@ -135,11 +182,19 @@ export const getDayForTherapist = query({
         .filter((q) => q.lt(q.field("startsAt"), endUtcExclusive))
         .filter((q) => q.eq(q.field("visitType"), a.visitType))
         .filter((q) => q.eq(q.field("authorizationId"), a.authorizationId))
-        .filter((q) => q.or(q.eq(q.field("status"), "scheduled"), q.eq(q.field("status"), "completed")))
+        .filter((q) =>
+          q.or(
+            q.eq(q.field("status"), "scheduled"),
+            q.eq(q.field("status"), "completed"),
+          ),
+        )
         .collect();
 
       const remaining = Math.max(0, cap - used.length);
-      const daysToEnd = DateTime.fromISO(auth.endDateIso, { zone: "utc" }).diff(DateTime.fromISO(dateIso, { zone: "utc" }), "days").days;
+      const daysToEnd = DateTime.fromISO(auth.endDateIso, { zone: "utc" }).diff(
+        DateTime.fromISO(dateIso, { zone: "utc" }),
+        "days",
+      ).days;
       const expiringSoon = daysToEnd <= 14;
 
       return {
@@ -155,32 +210,38 @@ export const getDayForTherapist = query({
       therapistId: resolved.therapistId,
       therapistTimezone: tz,
       dayIso: dayLocal.toISODate(),
-      appointments: await Promise.all(appts.map(async (a) => {
-        const p = patientById.get(a.patientId);
-        const pred = predByApptId.get(a._id);
-        const noShowProbability = pred ? pred.probability : null;
-        const noShowRisk = typeof noShowProbability === "number" && noShowProbability >= 0.4 ? "high" : "normal";
-        const authUnits = await getUnitsRemainingForAppointment(a);
-        return {
-          appointmentId: a._id,
-          patientId: a.patientId,
-          patientDisplayName: p?.displayName ?? "Patient",
-          startsAt: a.startsAt,
-          endsAt: a.endsAt,
-          visitType: a.visitType,
-          modality: a.modality ?? "telehealth",
-          runningLateAt: a.runningLateAt ?? null,
-          noShowProbability,
-          noShowRisk,
-          noShowRationale: pred ? pred.rationale : null,
-          pendingNotesForAppointment: pendingByAppointmentId.get(String(a._id)) ?? 0,
-          authorizationId: a.authorizationId ?? null,
-          authorizationNumber: a.authorizationNumber ?? null,
-          authorizationUnitsRemaining: authUnits?.remaining ?? null,
-          authorizationExpiringSoon: authUnits?.expiringSoon ?? null,
-          authorizationEndsOn: authUnits?.endDateIso ?? null,
-        };
-      })),
+      appointments: await Promise.all(
+        appts.map(async (a) => {
+          const p = patientById.get(a.patientId);
+          const pred = predByApptId.get(a._id);
+          const noShowProbability = pred ? pred.probability : null;
+          const noShowRisk =
+            typeof noShowProbability === "number" && noShowProbability >= 0.4
+              ? "high"
+              : "normal";
+          const authUnits = await getUnitsRemainingForAppointment(a);
+          return {
+            appointmentId: a._id,
+            patientId: a.patientId,
+            patientDisplayName: p?.displayName ?? "Patient",
+            startsAt: a.startsAt,
+            endsAt: a.endsAt,
+            visitType: a.visitType,
+            modality: a.modality ?? "telehealth",
+            runningLateAt: a.runningLateAt ?? null,
+            noShowProbability,
+            noShowRisk,
+            noShowRationale: pred ? pred.rationale : null,
+            pendingNotesForAppointment:
+              pendingByAppointmentId.get(String(a._id)) ?? 0,
+            authorizationId: a.authorizationId ?? null,
+            authorizationNumber: a.authorizationNumber ?? null,
+            authorizationUnitsRemaining: authUnits?.remaining ?? null,
+            authorizationExpiringSoon: authUnits?.expiringSoon ?? null,
+            authorizationEndsOn: authUnits?.endDateIso ?? null,
+          };
+        }),
+      ),
       totals: {
         totalSessions,
         billableMinutes,
@@ -193,7 +254,10 @@ export const getDayForTherapist = query({
 export const getPrepForAppointment = query({
   args: { actorClerkUserId: v.string(), appointmentId: v.id("appointments") },
   handler: async (ctx, args) => {
-    const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     if (!resolved?.therapistId) return null;
 
     const appt = await ctx.db.get(args.appointmentId);
@@ -205,7 +269,9 @@ export const getPrepForAppointment = query({
 
     const notes = await ctx.db
       .query("clinicalNotes")
-      .withIndex("by_therapist_status", (q) => q.eq("therapistId", resolved.therapistId))
+      .withIndex("by_therapist_status", (q) =>
+        q.eq("therapistId", resolved.therapistId),
+      )
       .filter((q) => q.eq(q.field("patientId"), appt.patientId))
       .order("desc")
       .take(5);
@@ -242,7 +308,11 @@ export const getPrepForAppointment = query({
         dueAt: n.dueAt,
         sessionDate: n.sessionDate ?? null,
       })),
-      recentMessages: [] as Array<{ id: string; preview: string; createdAt: number }>, // placeholder; messaging surface TBD
+      recentMessages: [] as Array<{
+        id: string;
+        preview: string;
+        createdAt: number;
+      }>, // placeholder; messaging surface TBD
       treatmentGoals: [] as string[], // placeholder; goals surface TBD
     };
   },
@@ -257,11 +327,13 @@ export const rescheduleWithinDay = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (actor.role !== "admin" && actor.role !== "supervisor") throw new ConvexError("Not authorized.");
+    if (actor.role !== "admin" && actor.role !== "supervisor")
+      throw new ConvexError("Not authorized.");
 
     const appt = await ctx.db.get(args.appointmentId);
     if (!appt) throw new ConvexError("Appointment not found.");
-    if (appt.status !== "scheduled") throw new ConvexError("Only scheduled appointments can be moved.");
+    if (appt.status !== "scheduled")
+      throw new ConvexError("Only scheduled appointments can be moved.");
 
     const durationMs = appt.endsAt - appt.startsAt;
     const newStart = Math.floor(args.newStartUtcMs);

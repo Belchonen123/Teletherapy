@@ -1,6 +1,9 @@
 import { decryptField } from "@/lib/field-encryption";
 
-export type MandatoryReportType = "child_abuse" | "elder_abuse" | "duty_to_warn";
+export type MandatoryReportType =
+  | "child_abuse"
+  | "elder_abuse"
+  | "duty_to_warn";
 
 export type MandatoryReportForm = {
   // Required for all states (baseline template).
@@ -28,7 +31,9 @@ export function patientStateFromEncrypted(encryptedState: string | undefined) {
   return normalizeState(decryptField(encryptedState) ?? "");
 }
 
-export function defaultFormForType(type: MandatoryReportType): MandatoryReportForm {
+export function defaultFormForType(
+  type: MandatoryReportType,
+): MandatoryReportForm {
   if (type === "duty_to_warn") {
     return {
       basis: "",
@@ -48,7 +53,10 @@ export function defaultFormForType(type: MandatoryReportType): MandatoryReportFo
   };
 }
 
-export function stateReportingTemplate(state: string, type: MandatoryReportType) {
+export function stateReportingTemplate(
+  state: string,
+  type: MandatoryReportType,
+) {
   // NOTE: This is a placeholder mapping. Requirements differ per state and agency.
   // We store per-state template metadata here so the form can evolve without schema churn.
   const base = {
@@ -62,7 +70,8 @@ export function stateReportingTemplate(state: string, type: MandatoryReportType)
     return {
       ...base,
       requiredFields: ["basis", "incidentDateIso", "incidentLocation"],
-      recipientHint: "California: contact local child protective services or law enforcement per policy.",
+      recipientHint:
+        "California: contact local child protective services or law enforcement per policy.",
     };
   }
 
@@ -70,10 +79,10 @@ export function stateReportingTemplate(state: string, type: MandatoryReportType)
     return {
       ...base,
       requiredFields: ["basis", "incidentDateIso"],
-      recipientHint: "New York: confirm local APS reporting requirements per county.",
+      recipientHint:
+        "New York: confirm local APS reporting requirements per county.",
     };
   }
 
   return base;
 }
-

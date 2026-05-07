@@ -27,21 +27,29 @@ export default async function StaffPatientRecordingsPage({
 
   const { patientId } = await params;
   const convex = getConvexServerClient();
-  const recordings = await convex.query(api.recordings.listRecordingsForPatient, {
-    actorClerkUserId: userId,
-    patientId: patientId as Id<"patients">,
-  });
+  const recordings = await convex.query(
+    api.recordings.listRecordingsForPatient,
+    {
+      actorClerkUserId: userId,
+      patientId: patientId as Id<"patients">,
+    },
+  );
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
       <section className="mx-auto max-w-4xl space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <Badge variant="secondary" className="mb-3 inline-flex items-center gap-2">
+            <Badge
+              variant="secondary"
+              className="mb-3 inline-flex items-center gap-2"
+            >
               <Film className="size-4" aria-hidden="true" />
               Session recordings
             </Badge>
-            <h1 className="text-2xl font-semibold tracking-tight">Patient recording library</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Patient recording library
+            </h1>
           </div>
           <Button asChild variant="outline">
             <Link href="/staff">Back</Link>
@@ -54,18 +62,30 @@ export default async function StaffPatientRecordingsPage({
           </CardHeader>
           <CardContent className="space-y-3">
             {recordings.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No recordings yet.</p>
+              <p className="text-sm text-muted-foreground">
+                No recordings yet.
+              </p>
             ) : (
               recordings.map((r) => (
-                <div key={String(r.fileAssetId)} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+                <div
+                  key={String(r.fileAssetId)}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+                >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">Session recording</p>
+                    <p className="truncate text-sm font-semibold">
+                      Session recording
+                    </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {new Date(r.createdAt).toLocaleString()} {r.expiresAt ? `· Deletes ${new Date(r.expiresAt).toLocaleDateString()}` : ""}
+                      {new Date(r.createdAt).toLocaleString()}{" "}
+                      {r.expiresAt
+                        ? `· Deletes ${new Date(r.expiresAt).toLocaleDateString()}`
+                        : ""}
                     </p>
                   </div>
                   <Button asChild size="sm">
-                    <Link href={`/staff/recordings/${String(r.fileAssetId)}`}>Open</Link>
+                    <Link href={`/staff/recordings/${String(r.fileAssetId)}`}>
+                      Open
+                    </Link>
                   </Button>
                 </div>
               ))

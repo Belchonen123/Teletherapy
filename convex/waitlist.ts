@@ -1,7 +1,13 @@
 import { ConvexError, v } from "convex/values";
 import { DateTime } from "luxon";
 
-import { action, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  action,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { resolvePatientIdForActor } from "./patientAccess";
 
@@ -30,12 +36,16 @@ function toBasicAuth(user: string, pass: string) {
   const raw = `${user}:${pass}`;
   // Convex actions run on Node; Buffer should exist, but keep a browser fallback for safety.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const maybeBuffer = (globalThis as any).Buffer as undefined | { from: (s: string) => { toString: (e: string) => string } };
+  const maybeBuffer = (globalThis as any).Buffer as
+    | undefined
+    | { from: (s: string) => { toString: (e: string) => string } };
   if (maybeBuffer?.from) {
     return maybeBuffer.from(raw).toString("base64");
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const btoaFn = (globalThis as any).btoa as undefined | ((s: string) => string);
+  const btoaFn = (globalThis as any).btoa as
+    | undefined
+    | ((s: string) => string);
   if (btoaFn) return btoaFn(raw);
   throw new Error("Base64 encoding not available.");
 }
@@ -83,19 +93,25 @@ function matchesTherapistCriteria(args: {
   }
 
   if (args.criteria.specialties.length) {
-    const s = new Set((args.therapist.specialties ?? []).map((v) => v.toLowerCase()));
+    const s = new Set(
+      (args.therapist.specialties ?? []).map((v) => v.toLowerCase()),
+    );
     const wants = args.criteria.specialties.map((v) => v.toLowerCase());
     if (!wants.some((w) => s.has(w))) return false;
   }
 
   if (args.criteria.languages.length) {
-    const s = new Set((args.therapist.languages ?? []).map((v) => v.toLowerCase()));
+    const s = new Set(
+      (args.therapist.languages ?? []).map((v) => v.toLowerCase()),
+    );
     const wants = args.criteria.languages.map((v) => v.toLowerCase());
     if (!wants.some((w) => s.has(w))) return false;
   }
 
   if (args.criteria.insurance.length) {
-    const s = new Set((args.therapist.acceptedInsurance ?? []).map((v) => v.toLowerCase()));
+    const s = new Set(
+      (args.therapist.acceptedInsurance ?? []).map((v) => v.toLowerCase()),
+    );
     const wants = args.criteria.insurance.map((v) => v.toLowerCase());
     if (!wants.some((w) => s.has(w))) return false;
   }
@@ -108,14 +124,24 @@ async function resolvePatientContext(
   actorClerkUserId: string,
   targetPatientId?: Id<"patients">,
 ) {
-  const resolved = await resolvePatientIdForActor(ctx, actorClerkUserId, targetPatientId, { createIfMissing: true });
+  const resolved = await resolvePatientIdForActor(
+    ctx,
+    actorClerkUserId,
+    targetPatientId,
+    { createIfMissing: true },
+  );
   if (!resolved.patientId) {
     throw new ConvexError("No patient context found.");
   }
   return resolved.patientId;
 }
 
-async function ensureNoDoubleBook(ctx: MutationCtx, therapistId: Id<"therapists">, startsAt: number, endsAt: number) {
+async function ensureNoDoubleBook(
+  ctx: MutationCtx,
+  therapistId: Id<"therapists">,
+  startsAt: number,
+  endsAt: number,
+) {
   const conflicts = await ctx.db
     .query("appointments")
     .withIndex("by_therapist", (q) => q.eq("therapistId", therapistId))
@@ -125,7 +151,9 @@ async function ensureNoDoubleBook(ctx: MutationCtx, therapistId: Id<"therapists"
     .collect();
 
   if (conflicts.length > 0) {
-    throw new ConvexError("That time was just booked. Please pick another time.");
+    throw new ConvexError(
+      "That time was just booked. Please pick another time.",
+    );
   }
 }
 
@@ -147,12 +175,18 @@ export const join = mutation({
           v.literal("group"),
         ),
       ),
-      modality: v.optional(v.union(v.literal("telehealth"), v.literal("in_person"))),
+      modality: v.optional(
+        v.union(v.literal("telehealth"), v.literal("in_person")),
+      ),
     }),
     note: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const patientId = await resolvePatientContext(ctx, args.actorClerkUserId, args.targetPatientId);
+    const patientId = await resolvePatientContext(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+    );
 
     const now = Date.now();
     const entryId = await ctx.db.insert("waitlistEntries", {
@@ -164,7 +198,8 @@ export const join = mutation({
         specialties: normalizeList(args.criteria.specialties),
         languages: normalizeList(args.criteria.languages),
         insurance: normalizeList(args.criteria.insurance),
-        visitType: (args.criteria.visitType as VisitType | undefined) ?? undefined,
+        visitType:
+          (args.criteria.visitType as VisitType | undefined) ?? undefined,
         modality: (args.criteria.modality as Modality | undefined) ?? undefined,
       },
       priority: 1000,
@@ -175,12 +210,23 @@ export const join = mutation({
     });
 
     // Automated re-engagement after 30 days if still active.
-    await ctx.scheduler.runAfter(30 * 24 * 60 * 60 * 1000, api.waitlist.reengageIfStillWaiting, { entryId });
+    await ctx.scheduler.runAfter(
+      30 * 24 * 60 * 60 * 1000,
+      api.waitlist.reengageIfStillWaiting,
+      { entryId },
+    );
 
-    await audit(ctx, args.actorClerkUserId, "waitlist.joined", "waitlistEntry", entryId, {
-      therapistId: args.therapistId ?? null,
-      criteria: args.criteria,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "waitlist.joined",
+      "waitlistEntry",
+      entryId,
+      {
+        therapistId: args.therapistId ?? null,
+        criteria: args.criteria,
+      },
+    );
 
     return { entryId };
   },
@@ -194,12 +240,24 @@ export const cancelEntry = mutation({
   handler: async (ctx, args) => {
     const entry = await ctx.db.get(args.entryId);
     if (!entry) throw new ConvexError("Waitlist entry not found.");
-    if (entry.clerkUserId !== args.actorClerkUserId) throw new ConvexError("Not authorized.");
+    if (entry.clerkUserId !== args.actorClerkUserId)
+      throw new ConvexError("Not authorized.");
     if (entry.status !== "active" && entry.status !== "offered") return;
 
     const now = Date.now();
-    await ctx.db.patch(entry._id, { status: "cancelled", cancelledAt: now, updatedAt: now });
-    await audit(ctx, args.actorClerkUserId, "waitlist.cancelled", "waitlistEntry", entry._id, {});
+    await ctx.db.patch(entry._id, {
+      status: "cancelled",
+      cancelledAt: now,
+      updatedAt: now,
+    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "waitlist.cancelled",
+      "waitlistEntry",
+      entry._id,
+      {},
+    );
   },
 });
 
@@ -209,17 +267,23 @@ export const myEntries = query({
     // Most patients will have 0-2 entries; keep it simple.
     const patient = await ctx.db
       .query("patients")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.actorClerkUserId),
+      )
       .unique();
     if (!patient) return [];
 
     const active = await ctx.db
       .query("waitlistEntries")
-      .withIndex("by_patient_status", (q) => q.eq("patientId", patient._id).eq("status", "active"))
+      .withIndex("by_patient_status", (q) =>
+        q.eq("patientId", patient._id).eq("status", "active"),
+      )
       .collect();
     const offered = await ctx.db
       .query("waitlistEntries")
-      .withIndex("by_patient_status", (q) => q.eq("patientId", patient._id).eq("status", "offered"))
+      .withIndex("by_patient_status", (q) =>
+        q.eq("patientId", patient._id).eq("status", "offered"),
+      )
       .collect();
     return [...active, ...offered].sort((a, b) => b.updatedAt - a.updatedAt);
   },
@@ -230,14 +294,18 @@ export const myOffers = query({
   handler: async (ctx, args) => {
     const patient = await ctx.db
       .query("patients")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.actorClerkUserId),
+      )
       .unique();
     if (!patient) return [];
 
     const now = Date.now();
     const offers = await ctx.db
       .query("waitlistOffers")
-      .withIndex("by_patient_status", (q) => q.eq("patientId", patient._id).eq("status", "pending"))
+      .withIndex("by_patient_status", (q) =>
+        q.eq("patientId", patient._id).eq("status", "pending"),
+      )
       .collect();
 
     return offers
@@ -259,14 +327,18 @@ export const getMyPosition = query({
     const queue = therapistId
       ? await ctx.db
           .query("waitlistEntries")
-          .withIndex("by_therapist_status_priority", (q) => q.eq("therapistId", therapistId).eq("status", "active"))
+          .withIndex("by_therapist_status_priority", (q) =>
+            q.eq("therapistId", therapistId).eq("status", "active"),
+          )
           .collect()
       : await ctx.db
           .query("waitlistEntries")
           .withIndex("by_status_priority", (q) => q.eq("status", "active"))
           .collect();
 
-    const sorted = queue.sort((a, b) => (a.priority - b.priority) || (a.createdAt - b.createdAt));
+    const sorted = queue.sort(
+      (a, b) => a.priority - b.priority || a.createdAt - b.createdAt,
+    );
     const idx = sorted.findIndex((e) => e._id === entry._id);
     if (idx < 0) return null;
 
@@ -279,20 +351,28 @@ export const myLatestPosition = query({
   handler: async (ctx, args) => {
     const patient = await ctx.db
       .query("patients")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.actorClerkUserId),
+      )
       .unique();
     if (!patient) return null;
 
     const active = await ctx.db
       .query("waitlistEntries")
-      .withIndex("by_patient_status", (q) => q.eq("patientId", patient._id).eq("status", "active"))
+      .withIndex("by_patient_status", (q) =>
+        q.eq("patientId", patient._id).eq("status", "active"),
+      )
       .collect();
     const offered = await ctx.db
       .query("waitlistEntries")
-      .withIndex("by_patient_status", (q) => q.eq("patientId", patient._id).eq("status", "offered"))
+      .withIndex("by_patient_status", (q) =>
+        q.eq("patientId", patient._id).eq("status", "offered"),
+      )
       .collect();
 
-    const all = [...active, ...offered].sort((a, b) => b.updatedAt - a.updatedAt);
+    const all = [...active, ...offered].sort(
+      (a, b) => b.updatedAt - a.updatedAt,
+    );
     const entry = all[0];
     if (!entry) return null;
 
@@ -300,18 +380,27 @@ export const myLatestPosition = query({
     const queue = therapistId
       ? await ctx.db
           .query("waitlistEntries")
-          .withIndex("by_therapist_status_priority", (q) => q.eq("therapistId", therapistId).eq("status", "active"))
+          .withIndex("by_therapist_status_priority", (q) =>
+            q.eq("therapistId", therapistId).eq("status", "active"),
+          )
           .collect()
       : await ctx.db
           .query("waitlistEntries")
           .withIndex("by_status_priority", (q) => q.eq("status", "active"))
           .collect();
 
-    const sorted = queue.sort((a, b) => (a.priority - b.priority) || (a.createdAt - b.createdAt));
+    const sorted = queue.sort(
+      (a, b) => a.priority - b.priority || a.createdAt - b.createdAt,
+    );
     const idx = sorted.findIndex((e) => e._id === entry._id);
     if (idx < 0) return null;
 
-    return { entryId: entry._id, position: idx + 1, total: sorted.length, therapistId };
+    return {
+      entryId: entry._id,
+      position: idx + 1,
+      total: sorted.length,
+      therapistId,
+    };
   },
 });
 
@@ -320,34 +409,62 @@ export const acceptOffer = mutation({
     actorClerkUserId: v.string(),
     offerId: v.id("waitlistOffers"),
     // Optional overrides if the entry left these open.
-    visitType: v.optional(v.union(v.literal("initial"), v.literal("individual"), v.literal("family"), v.literal("group"))),
-    modality: v.optional(v.union(v.literal("telehealth"), v.literal("in_person"))),
+    visitType: v.optional(
+      v.union(
+        v.literal("initial"),
+        v.literal("individual"),
+        v.literal("family"),
+        v.literal("group"),
+      ),
+    ),
+    modality: v.optional(
+      v.union(v.literal("telehealth"), v.literal("in_person")),
+    ),
     durationMinutes: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const offer = await ctx.db.get(args.offerId);
     if (!offer) throw new ConvexError("Offer not found.");
-    if (offer.clerkUserId !== args.actorClerkUserId) throw new ConvexError("Not authorized.");
-    if (offer.status !== "pending") throw new ConvexError("Offer is no longer available.");
+    if (offer.clerkUserId !== args.actorClerkUserId)
+      throw new ConvexError("Not authorized.");
+    if (offer.status !== "pending")
+      throw new ConvexError("Offer is no longer available.");
     if (offer.expiresAt <= Date.now()) {
-      await ctx.db.patch(offer._id, { status: "expired", respondedAt: Date.now(), updatedAt: Date.now() });
+      await ctx.db.patch(offer._id, {
+        status: "expired",
+        respondedAt: Date.now(),
+        updatedAt: Date.now(),
+      });
       throw new ConvexError("Offer expired.");
     }
 
     const entry = await ctx.db.get(offer.entryId);
     if (!entry) throw new ConvexError("Waitlist entry not found.");
-    if (entry.status !== "active" && entry.status !== "offered") throw new ConvexError("Waitlist entry is no longer active.");
+    if (entry.status !== "active" && entry.status !== "offered")
+      throw new ConvexError("Waitlist entry is no longer active.");
 
-    const patientId = await resolvePatientContext(ctx, args.actorClerkUserId, entry.patientId);
+    const patientId = await resolvePatientContext(
+      ctx,
+      args.actorClerkUserId,
+      entry.patientId,
+    );
 
     // Final conflict check (race-safe).
-    await ensureNoDoubleBook(ctx, offer.therapistId, offer.slotStartsAt, offer.slotEndsAt);
+    await ensureNoDoubleBook(
+      ctx,
+      offer.therapistId,
+      offer.slotStartsAt,
+      offer.slotEndsAt,
+    );
 
     const minutes = Math.max(
       15,
       Math.min(
         180,
-        Math.floor(args.durationMinutes ?? (offer.slotEndsAt - offer.slotStartsAt) / (60 * 1000)),
+        Math.floor(
+          args.durationMinutes ??
+            (offer.slotEndsAt - offer.slotStartsAt) / (60 * 1000),
+        ),
       ),
     );
     const startsAt = offer.slotStartsAt;
@@ -359,9 +476,17 @@ export const acceptOffer = mutation({
       startsAt,
       endsAt,
       durationMinutes: minutes,
-      modality: (args.modality as Modality | undefined) ?? offer.modality ?? entry.criteria.modality ?? "telehealth",
+      modality:
+        (args.modality as Modality | undefined) ??
+        offer.modality ??
+        entry.criteria.modality ??
+        "telehealth",
       status: "scheduled",
-      visitType: (args.visitType as VisitType | undefined) ?? offer.visitType ?? entry.criteria.visitType ?? "individual",
+      visitType:
+        (args.visitType as VisitType | undefined) ??
+        offer.visitType ??
+        entry.criteria.visitType ??
+        "individual",
       bookedByClerkUserId: args.actorClerkUserId,
       confirmationEmailStatus: "pending",
       confirmationSmsStatus: "pending",
@@ -370,8 +495,14 @@ export const acceptOffer = mutation({
     });
 
     // Schedule reminders for the booked appointment.
-    await ctx.scheduler.runAfter(0, api.reminders.scheduleForAppointment, { appointmentId });
-    await ctx.scheduler.runAfter(0, api.noShowPredictions.computeForAppointment, { appointmentId });
+    await ctx.scheduler.runAfter(0, api.reminders.scheduleForAppointment, {
+      appointmentId,
+    });
+    await ctx.scheduler.runAfter(
+      0,
+      api.noShowPredictions.computeForAppointment,
+      { appointmentId },
+    );
 
     const now = Date.now();
     await ctx.db.patch(offer._id, {
@@ -386,10 +517,17 @@ export const acceptOffer = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "waitlist.offer.accepted", "waitlistOffer", offer._id, {
-      entryId: entry._id,
-      appointmentId,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "waitlist.offer.accepted",
+      "waitlistOffer",
+      offer._id,
+      {
+        entryId: entry._id,
+        appointmentId,
+      },
+    );
 
     return { appointmentId };
   },
@@ -403,12 +541,24 @@ export const declineOffer = mutation({
   handler: async (ctx, args) => {
     const offer = await ctx.db.get(args.offerId);
     if (!offer) throw new ConvexError("Offer not found.");
-    if (offer.clerkUserId !== args.actorClerkUserId) throw new ConvexError("Not authorized.");
+    if (offer.clerkUserId !== args.actorClerkUserId)
+      throw new ConvexError("Not authorized.");
     if (offer.status !== "pending") return;
 
     const now = Date.now();
-    await ctx.db.patch(offer._id, { status: "declined", respondedAt: now, updatedAt: now });
-    await audit(ctx, args.actorClerkUserId, "waitlist.offer.declined", "waitlistOffer", offer._id, {});
+    await ctx.db.patch(offer._id, {
+      status: "declined",
+      respondedAt: now,
+      updatedAt: now,
+    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "waitlist.offer.declined",
+      "waitlistOffer",
+      offer._id,
+      {},
+    );
 
     // Move to next patient for this slot.
     await ctx.scheduler.runAfter(0, api.waitlist.offerNextForSlot, {
@@ -447,7 +597,9 @@ export const offerNextForSlot = mutation({
 
     const alreadyOffered = await ctx.db
       .query("waitlistOffers")
-      .withIndex("by_slot", (q) => q.eq("therapistId", args.therapistId).eq("slotStartsAt", args.startsAt))
+      .withIndex("by_slot", (q) =>
+        q.eq("therapistId", args.therapistId).eq("slotStartsAt", args.startsAt),
+      )
       .collect();
 
     const offeredEntryIds = new Set(alreadyOffered.map((o) => o.entryId));
@@ -455,7 +607,9 @@ export const offerNextForSlot = mutation({
     // Consider therapist-specific entries first, then “any therapist” entries that match.
     const therapistSpecific = await ctx.db
       .query("waitlistEntries")
-      .withIndex("by_therapist_status_priority", (q) => q.eq("therapistId", args.therapistId).eq("status", "active"))
+      .withIndex("by_therapist_status_priority", (q) =>
+        q.eq("therapistId", args.therapistId).eq("status", "active"),
+      )
       .collect();
 
     const anyTherapist = args.therapistOnly
@@ -491,7 +645,7 @@ export const offerNextForSlot = mutation({
         }
         return true;
       })
-      .sort((a, b) => (a.priority - b.priority) || (a.createdAt - b.createdAt));
+      .sort((a, b) => a.priority - b.priority || a.createdAt - b.createdAt);
 
     const next = candidates[0];
     if (!next) return;
@@ -520,13 +674,23 @@ export const offerNextForSlot = mutation({
       },
     });
 
-    await ctx.db.patch(next._id, { status: "offered", offeredAt: now, updatedAt: now });
+    await ctx.db.patch(next._id, {
+      status: "offered",
+      offeredAt: now,
+      updatedAt: now,
+    });
 
     // Expire after 30 minutes and roll down the list automatically.
-    await ctx.scheduler.runAfter(30 * 60 * 1000, api.waitlist.expireOfferIfNeeded, { offerId });
+    await ctx.scheduler.runAfter(
+      30 * 60 * 1000,
+      api.waitlist.expireOfferIfNeeded,
+      { offerId },
+    );
 
     // Best-effort notifications.
-    await ctx.scheduler.runAfter(0, api.waitlist.sendOfferNotifications, { offerId });
+    await ctx.scheduler.runAfter(0, api.waitlist.sendOfferNotifications, {
+      offerId,
+    });
   },
 });
 
@@ -539,7 +703,11 @@ export const expireOfferIfNeeded = mutation({
     const now = Date.now();
     if (offer.expiresAt > now) return;
 
-    await ctx.db.patch(offer._id, { status: "expired", respondedAt: now, updatedAt: now });
+    await ctx.db.patch(offer._id, {
+      status: "expired",
+      respondedAt: now,
+      updatedAt: now,
+    });
 
     // Move to next patient for this slot.
     await ctx.scheduler.runAfter(0, api.waitlist.offerNextForSlot, {
@@ -558,7 +726,9 @@ export const reengageIfStillWaiting = mutation({
     if (!entry) return;
     if (entry.status !== "active" && entry.status !== "offered") return;
 
-    await ctx.scheduler.runAfter(0, api.waitlist.sendReengagement, { entryId: entry._id });
+    await ctx.scheduler.runAfter(0, api.waitlist.sendReengagement, {
+      entryId: entry._id,
+    });
   },
 });
 
@@ -572,10 +742,13 @@ export const reengagementPayload = query({
     const appUser = await getAppUser(ctx, entry.clerkUserId);
     const settings = await ctx.db
       .query("userSettings")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", entry.clerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", entry.clerkUserId),
+      )
       .unique();
 
-    const baseUrl = process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
+    const baseUrl =
+      process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
     const url = baseUrl ? `${baseUrl}/patient/waitlist` : undefined;
 
     return {
@@ -606,7 +779,11 @@ export const recordReengagementDelivery = mutation({
       resourceId: args.entryId,
       metadata: JSON.stringify({
         kind: "reengagement",
-        channels: { emailStatus: args.emailStatus, smsStatus: args.smsStatus, pushStatus: args.pushStatus },
+        channels: {
+          emailStatus: args.emailStatus,
+          smsStatus: args.smsStatus,
+          pushStatus: args.pushStatus,
+        },
         lastError: args.lastError ?? null,
       }),
       createdAt: Date.now(),
@@ -624,13 +801,16 @@ export const offerNotificationPayload = query({
     const appUser = await getAppUser(ctx, offer.clerkUserId);
     const settings = await ctx.db
       .query("userSettings")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", offer.clerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", offer.clerkUserId),
+      )
       .unique();
 
     const therapist = await ctx.db.get(offer.therapistId);
     const therapistName = therapist?.displayName ?? "your therapist";
 
-    const baseUrl = process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
+    const baseUrl =
+      process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
     const offerUrl = baseUrl ? `${baseUrl}/patient/waitlist` : undefined;
 
     return {
@@ -665,7 +845,11 @@ export const recordOfferDelivery = mutation({
       resourceId: args.offerId,
       metadata: JSON.stringify({
         kind: "offer",
-        channels: { emailStatus: args.emailStatus, smsStatus: args.smsStatus, pushStatus: args.pushStatus },
+        channels: {
+          emailStatus: args.emailStatus,
+          smsStatus: args.smsStatus,
+          pushStatus: args.pushStatus,
+        },
         lastError: args.lastError ?? null,
       }),
       createdAt: now,
@@ -674,7 +858,12 @@ export const recordOfferDelivery = mutation({
     const offer = await ctx.db.get(args.offerId);
     if (!offer) return;
     await ctx.db.patch(offer._id, {
-      delivery: { emailStatus: args.emailStatus, smsStatus: args.smsStatus, pushStatus: args.pushStatus, lastError: args.lastError },
+      delivery: {
+        emailStatus: args.emailStatus,
+        smsStatus: args.smsStatus,
+        pushStatus: args.pushStatus,
+        lastError: args.lastError,
+      },
       updatedAt: now,
     });
   },
@@ -683,7 +872,9 @@ export const recordOfferDelivery = mutation({
 export const sendReengagement = action({
   args: { entryId: v.id("waitlistEntries") },
   handler: async (ctx, args) => {
-    const payload = await ctx.runQuery(api.waitlist.reengagementPayload, { entryId: args.entryId });
+    const payload = await ctx.runQuery(api.waitlist.reengagementPayload, {
+      entryId: args.entryId,
+    });
     if (!payload) return;
 
     const subject = "Checking in on your waitlist request";
@@ -703,7 +894,9 @@ export const sendReengagement = action({
         const { Resend } = await import("resend");
         const resend = new Resend(resendKey);
         await resend.emails.send({
-          from: process.env.APPOINTMENT_FROM_EMAIL ?? "Teletherapy <onboarding@resend.dev>",
+          from:
+            process.env.APPOINTMENT_FROM_EMAIL ??
+            "Teletherapy <onboarding@resend.dev>",
           to: email,
           subject,
           text,
@@ -719,8 +912,14 @@ export const sendReengagement = action({
       const twilioSid = process.env.TWILIO_ACCOUNT_SID;
       const twilioToken = process.env.TWILIO_AUTH_TOKEN;
       const twilioFrom = process.env.TWILIO_PHONE_NUMBER;
-      const twilioMessagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID;
-      if (twilioSid && twilioToken && (twilioFrom || twilioMessagingServiceSid) && phone) {
+      const twilioMessagingServiceSid =
+        process.env.TWILIO_MESSAGING_SERVICE_SID;
+      if (
+        twilioSid &&
+        twilioToken &&
+        (twilioFrom || twilioMessagingServiceSid) &&
+        phone
+      ) {
         const basic = toBasicAuth(twilioSid, twilioToken);
         const params = new URLSearchParams();
         params.set("To", phone);
@@ -730,14 +929,17 @@ export const sendReengagement = action({
         } else if (twilioFrom) {
           params.set("From", twilioFrom);
         }
-        const resp = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`, {
-          method: "POST",
-          headers: {
-            Authorization: `Basic ${basic}`,
-            "Content-Type": "application/x-www-form-urlencoded",
+        const resp = await fetch(
+          `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Basic ${basic}`,
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: params.toString(),
           },
-          body: params.toString(),
-        });
+        );
         if (!resp.ok) throw new Error(`Twilio SMS failed with ${resp.status}`);
         smsStatus = "sent";
       }
@@ -760,12 +962,17 @@ export const sendReengagement = action({
 export const sendOfferNotifications = action({
   args: { offerId: v.id("waitlistOffers") },
   handler: async (ctx, args) => {
-    const payload = await ctx.runQuery(api.waitlist.offerNotificationPayload, { offerId: args.offerId });
+    const payload = await ctx.runQuery(api.waitlist.offerNotificationPayload, {
+      offerId: args.offerId,
+    });
     if (!payload) return;
 
-    const prettyTime = DateTime.fromMillis(payload.slotStartsAt, { zone: "utc" }).toLocaleString(DateTime.DATETIME_MED);
+    const prettyTime = DateTime.fromMillis(payload.slotStartsAt, {
+      zone: "utc",
+    }).toLocaleString(DateTime.DATETIME_MED);
     const subject = `A therapy appointment just opened up (${payload.therapistName})`;
-    const text = `Good news — a slot with ${payload.therapistName} opened up for ${prettyTime}. You have 30 minutes to accept it. ${payload.offerUrl ?? ""}`.trim();
+    const text =
+      `Good news — a slot with ${payload.therapistName} opened up for ${prettyTime}. You have 30 minutes to accept it. ${payload.offerUrl ?? ""}`.trim();
 
     const resendKey = process.env.RESEND_API_KEY;
     const email = payload.email ?? undefined;
@@ -781,7 +988,9 @@ export const sendOfferNotifications = action({
         const { Resend } = await import("resend");
         const resend = new Resend(resendKey);
         await resend.emails.send({
-          from: process.env.APPOINTMENT_FROM_EMAIL ?? "Teletherapy <onboarding@resend.dev>",
+          from:
+            process.env.APPOINTMENT_FROM_EMAIL ??
+            "Teletherapy <onboarding@resend.dev>",
           to: email,
           subject,
           text,
@@ -797,8 +1006,14 @@ export const sendOfferNotifications = action({
       const twilioSid = process.env.TWILIO_ACCOUNT_SID;
       const twilioToken = process.env.TWILIO_AUTH_TOKEN;
       const twilioFrom = process.env.TWILIO_PHONE_NUMBER;
-      const twilioMessagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID;
-      if (twilioSid && twilioToken && (twilioFrom || twilioMessagingServiceSid) && phone) {
+      const twilioMessagingServiceSid =
+        process.env.TWILIO_MESSAGING_SERVICE_SID;
+      if (
+        twilioSid &&
+        twilioToken &&
+        (twilioFrom || twilioMessagingServiceSid) &&
+        phone
+      ) {
         const basic = toBasicAuth(twilioSid, twilioToken);
         const params = new URLSearchParams();
         params.set("To", phone);
@@ -809,14 +1024,17 @@ export const sendOfferNotifications = action({
           params.set("From", twilioFrom);
         }
 
-        const resp = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`, {
-          method: "POST",
-          headers: {
-            Authorization: `Basic ${basic}`,
-            "Content-Type": "application/x-www-form-urlencoded",
+        const resp = await fetch(
+          `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Basic ${basic}`,
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: params.toString(),
           },
-          body: params.toString(),
-        });
+        );
 
         if (!resp.ok) {
           throw new Error(`Twilio SMS failed with ${resp.status}`);
@@ -846,13 +1064,18 @@ export const adminList = query({
     if (!actor || actor.deletedAt) return [];
     if (actor.role !== "admin" && actor.role !== "supervisor") return [];
 
-    const status = args.status === "active" || args.status === "offered" ? args.status : "active";
+    const status =
+      args.status === "active" || args.status === "offered"
+        ? args.status
+        : "active";
     const entries = await ctx.db
       .query("waitlistEntries")
       .withIndex("by_status_priority", (q) => q.eq("status", status))
       .collect();
 
-    return entries.sort((a, b) => (a.priority - b.priority) || (a.createdAt - b.createdAt));
+    return entries.sort(
+      (a, b) => a.priority - b.priority || a.createdAt - b.createdAt,
+    );
   },
 });
 
@@ -866,7 +1089,8 @@ export const adminSetPriority = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (actor.role !== "admin" && actor.role !== "supervisor") throw new ConvexError("Not authorized.");
+    if (actor.role !== "admin" && actor.role !== "supervisor")
+      throw new ConvexError("Not authorized.");
 
     const entry = await ctx.db.get(args.entryId);
     if (!entry) throw new ConvexError("Waitlist entry not found.");
@@ -878,16 +1102,28 @@ export const adminSetPriority = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "waitlist.priority.changed", "waitlistEntry", entry._id, {
-      priority: args.priority,
-      note: args.note ?? null,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "waitlist.priority.changed",
+      "waitlistEntry",
+      entry._id,
+      {
+        priority: args.priority,
+        note: args.note ?? null,
+      },
+    );
   },
 });
 
 // Manual helper to simulate “schedule expansion”: staff can call this after adding new availability.
 export const staffOfferNextForTherapist = mutation({
-  args: { actorClerkUserId: v.string(), therapistId: v.id("therapists"), startsAt: v.number(), endsAt: v.number() },
+  args: {
+    actorClerkUserId: v.string(),
+    therapistId: v.id("therapists"),
+    startsAt: v.number(),
+    endsAt: v.number(),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");

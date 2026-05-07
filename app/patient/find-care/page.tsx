@@ -1,15 +1,16 @@
-import {
-  Filter,
-  PlusCircle,
-  Search,
-  User,
-} from "lucide-react";
+import { Filter, PlusCircle, Search, User } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
 import { seedTherapistDirectoryData } from "@/app/actions/therapists";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
@@ -27,14 +28,23 @@ function toArray(value?: string | string[]) {
     .filter(Boolean);
 }
 
-function parseSearchParams(searchParams: Record<string, string | string[] | undefined>) {
+function parseSearchParams(
+  searchParams: Record<string, string | string[] | undefined>,
+) {
   return {
-    searchText: searchParams.q && !Array.isArray(searchParams.q) ? searchParams.q : "",
+    searchText:
+      searchParams.q && !Array.isArray(searchParams.q) ? searchParams.q : "",
     specialties: toArray(searchParams.specialty as string | string[]),
     languages: toArray(searchParams.language as string | string[]),
     acceptedInsurance: toArray(searchParams.insurance as string | string[]),
-    gender: searchParams.gender && !Array.isArray(searchParams.gender) ? searchParams.gender : "",
-    availability: searchParams.availability && !Array.isArray(searchParams.availability) ? searchParams.availability : "",
+    gender:
+      searchParams.gender && !Array.isArray(searchParams.gender)
+        ? searchParams.gender
+        : "",
+    availability:
+      searchParams.availability && !Array.isArray(searchParams.availability)
+        ? searchParams.availability
+        : "",
     seed: toArray(searchParams.seed as string | string[]).includes("true"),
   };
 }
@@ -44,7 +54,12 @@ export default async function FindCarePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { role } = await requireRole(["patient", "therapist", "supervisor", "admin"]);
+  const { role } = await requireRole([
+    "patient",
+    "therapist",
+    "supervisor",
+    "admin",
+  ]);
   const filters = parseSearchParams(await searchParams);
   const convex = getConvexServerClient();
 
@@ -76,8 +91,8 @@ export default async function FindCarePage({
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
             Search by specialty, language, insurance, gender preference, and
-            availability. Every profile includes professional fields for safer patient
-            matching.
+            availability. Every profile includes professional fields for safer
+            patient matching.
           </p>
         </div>
 
@@ -91,7 +106,9 @@ export default async function FindCarePage({
               <CardContent>
                 <form method="get" className="grid gap-4">
                   <label className="grid gap-1 text-sm">
-                    <span className="font-medium">Search name, specialty, bio</span>
+                    <span className="font-medium">
+                      Search name, specialty, bio
+                    </span>
                     <div className="relative">
                       <Search
                         className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground"
@@ -150,7 +167,9 @@ export default async function FindCarePage({
                             type="checkbox"
                             name="specialty"
                             value={specialty}
-                            defaultChecked={filters.specialties.includes(specialty)}
+                            defaultChecked={filters.specialties.includes(
+                              specialty,
+                            )}
                           />
                           {specialty}
                         </label>
@@ -170,7 +189,9 @@ export default async function FindCarePage({
                             type="checkbox"
                             name="language"
                             value={language}
-                            defaultChecked={filters.languages.includes(language)}
+                            defaultChecked={filters.languages.includes(
+                              language,
+                            )}
                           />
                           {language}
                         </label>
@@ -190,7 +211,9 @@ export default async function FindCarePage({
                             type="checkbox"
                             name="insurance"
                             value={insurance}
-                            defaultChecked={filters.acceptedInsurance.includes(insurance)}
+                            defaultChecked={filters.acceptedInsurance.includes(
+                              insurance,
+                            )}
                           />
                           {insurance}
                         </label>
@@ -245,11 +268,13 @@ export default async function FindCarePage({
                             {therapist.displayName}
                           </h2>
                           <div className="mt-2 flex flex-wrap gap-1">
-                            {therapist.specialties.slice(0, 3).map((specialty) => (
-                              <Badge key={specialty} variant="secondary">
-                                {specialty}
-                              </Badge>
-                            ))}
+                            {therapist.specialties
+                              .slice(0, 3)
+                              .map((specialty) => (
+                                <Badge key={specialty} variant="secondary">
+                                  {specialty}
+                                </Badge>
+                              ))}
                           </div>
                           <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">
                             {therapist.shortBio || therapist.bio}
@@ -264,12 +289,18 @@ export default async function FindCarePage({
                         <div>
                           <p className="text-muted-foreground">New intake</p>
                           <p>
-                            {therapist.acceptingNewPatients ? "Open" : "Not open"}
+                            {therapist.acceptingNewPatients
+                              ? "Open"
+                              : "Not open"}
                           </p>
                         </div>
                         <div>
-                          <p className="text-muted-foreground">Pending review</p>
-                          <p className="capitalize">{therapist.pendingBioStatus}</p>
+                          <p className="text-muted-foreground">
+                            Pending review
+                          </p>
+                          <p className="capitalize">
+                            {therapist.pendingBioStatus}
+                          </p>
                         </div>
                       </div>
                       <div className="flex gap-2">
@@ -298,7 +329,8 @@ export default async function FindCarePage({
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground">
-                    If you are testing this page first, ask an admin to seed sample therapists.
+                    If you are testing this page first, ask an admin to seed
+                    sample therapists.
                   </p>
                   {showSeedButton ? (
                     <form action={seedTherapistDirectoryData}>

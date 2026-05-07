@@ -46,7 +46,9 @@ export function TherapistPhotoCropper({
     zoom: 1.2,
   });
   const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
+  const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(
+    null,
+  );
 
   const containerSize = 360;
   const targetPx = 600;
@@ -164,8 +166,18 @@ export function TherapistPhotoCropper({
     const factor = 1 / cropState.zoom;
 
     setCropState((state) => {
-      const nextX = clampAxis(state.x - deltaX * factor, imageDimensions.width, containerSize, state.zoom);
-      const nextY = clampAxis(state.y - deltaY * factor, imageDimensions.height, containerSize, state.zoom);
+      const nextX = clampAxis(
+        state.x - deltaX * factor,
+        imageDimensions.width,
+        containerSize,
+        state.zoom,
+      );
+      const nextY = clampAxis(
+        state.y - deltaY * factor,
+        imageDimensions.height,
+        containerSize,
+        state.zoom,
+      );
       return { ...state, x: nextX, y: nextY };
     });
 
@@ -266,7 +278,9 @@ export function TherapistPhotoCropper({
 
       await uploadPhotoAction(formData);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not crop image.");
+      setError(
+        caught instanceof Error ? caught.message : "Could not crop image.",
+      );
     } finally {
       setUploading(false);
     }
@@ -276,8 +290,8 @@ export function TherapistPhotoCropper({
     <div className="space-y-4 rounded-lg border border-border bg-card p-4">
       <p className="text-sm font-medium">Profile photo</p>
       <p className="text-xs text-muted-foreground">
-        Drag inside the square to reposition and use zoom for a tighter crop. All
-        photos are uploaded at a consistent card size.
+        Drag inside the square to reposition and use zoom for a tighter crop.
+        All photos are uploaded at a consistent card size.
       </p>
 
       <div className="grid gap-3">
@@ -303,10 +317,7 @@ export function TherapistPhotoCropper({
           onPointerCancel={onPointerUp}
         >
           {sourceUrl ? (
-            <div
-              className="h-full w-full bg-center"
-              style={panStyle}
-            />
+            <div className="h-full w-full bg-center" style={panStyle} />
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-muted/40 text-xs text-muted-foreground">
               Choose a photo to start
@@ -327,7 +338,10 @@ export function TherapistPhotoCropper({
         </div>
 
         <div className="space-y-2">
-          <label htmlFor="therapist-photo-zoom" className="text-xs text-muted-foreground">
+          <label
+            htmlFor="therapist-photo-zoom"
+            className="text-xs text-muted-foreground"
+          >
             Zoom
           </label>
           <input

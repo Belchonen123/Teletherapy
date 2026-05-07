@@ -10,7 +10,9 @@ import { getConvexServerClient } from "@/lib/convex-server";
 import { requireRole } from "@/lib/auth/server";
 
 function toStringValue(raw: FormDataEntryValue | null) {
-  return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : undefined;
+  return typeof raw === "string" && raw.trim().length > 0
+    ? raw.trim()
+    : undefined;
 }
 
 export async function initiateMandatoryReport(formData: FormData) {

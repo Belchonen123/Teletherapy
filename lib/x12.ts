@@ -7,10 +7,16 @@ export type X12Options = {
   subElementSeparator?: string; // default ":"
 };
 
-export function x12Seg(tag: string, elements: Array<string | number | null | undefined>, opts?: X12Options) {
+export function x12Seg(
+  tag: string,
+  elements: Array<string | number | null | undefined>,
+  opts?: X12Options,
+) {
   const elSep = opts?.elementSeparator ?? "*";
   const segTerm = opts?.segmentTerminator ?? "~";
-  const cleaned = elements.map((e) => (e === null || e === undefined ? "" : String(e)));
+  const cleaned = elements.map((e) =>
+    e === null || e === undefined ? "" : String(e),
+  );
   return `${tag}${elSep}${cleaned.join(elSep)}${segTerm}`;
 }
 
@@ -28,4 +34,3 @@ export function x12NowHHMM() {
   const mm = String(d.getMinutes()).padStart(2, "0");
   return `${hh}${mm}`;
 }
-

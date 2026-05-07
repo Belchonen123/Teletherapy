@@ -11,14 +11,19 @@ export const cancellationReasonsSummary = query({
   handler: async (ctx, args) => {
     const actor = await ctx.db
       .query("appUsers")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.actorClerkUserId),
+      )
       .unique();
 
     if (!actor || actor.deletedAt || actor.role !== "admin") {
       throw new ConvexError("Only admins can view this report.");
     }
 
-    const days = Math.min(365, Math.max(1, Math.floor(args.lookbackDays ?? 90)));
+    const days = Math.min(
+      365,
+      Math.max(1, Math.floor(args.lookbackDays ?? 90)),
+    );
     const since = Date.now() - days * 24 * 60 * 60 * 1000;
 
     const events = await ctx.db
@@ -44,4 +49,3 @@ export const cancellationReasonsSummary = query({
     };
   },
 });
-

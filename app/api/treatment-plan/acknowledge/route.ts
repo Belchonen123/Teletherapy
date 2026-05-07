@@ -51,17 +51,24 @@ export async function POST(request: Request) {
 
   const client = getConvexServerClient();
   const patientId = await getActivePatientIdFromCookies();
-  if (!patientId) return Response.json({ error: "Missing patient context" }, { status: 400 });
+  if (!patientId)
+    return Response.json({ error: "Missing patient context" }, { status: 400 });
   const user = await currentUser();
   const planId = parsed.data.planId as Id<"treatmentPlans">;
 
-  const portal = await client.query(api.treatmentPlans.getActivePlanForPatientPortal, {
-    actorClerkUserId: userId,
-    patientId,
-  });
+  const portal = await client.query(
+    api.treatmentPlans.getActivePlanForPatientPortal,
+    {
+      actorClerkUserId: userId,
+      patientId,
+    },
+  );
 
   if (!portal?.plan || portal.plan._id !== planId) {
-    return Response.json({ error: "Treatment plan not found." }, { status: 404 });
+    return Response.json(
+      { error: "Treatment plan not found." },
+      { status: 404 },
+    );
   }
 
   const signedAt = new Date();
@@ -74,7 +81,9 @@ export async function POST(request: Request) {
     versionLabel: `v${portal.plan.version}`,
     patientLabel,
     therapistLabel,
-    effectiveAtIso: new Date(portal.plan.effectiveAt ?? portal.plan.createdAt).toISOString(),
+    effectiveAtIso: new Date(
+      portal.plan.effectiveAt ?? portal.plan.createdAt,
+    ).toISOString(),
     nextReviewDueIso: portal.plan.nextReviewDueAt
       ? new Date(portal.plan.nextReviewDueAt).toISOString()
       : undefined,
@@ -85,7 +94,9 @@ export async function POST(request: Request) {
       measure: g.measure ?? undefined,
       baseline: g.baseline ?? undefined,
       target: g.target ?? undefined,
-      targetDateIso: g.targetDate ? new Date(g.targetDate).toISOString() : undefined,
+      targetDateIso: g.targetDate
+        ? new Date(g.targetDate).toISOString()
+        : undefined,
       modalities: g.modalities ?? undefined,
       frequency: g.frequency ?? undefined,
     })),

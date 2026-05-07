@@ -21,7 +21,9 @@ export default async function PatientBillingPage() {
   }
 
   const convex = getConvexServerClient();
-  const balance = await convex.query(api.patientBilling.getBalanceForActor, { actorClerkUserId: userId });
+  const balance = await convex.query(api.patientBilling.getBalanceForActor, {
+    actorClerkUserId: userId,
+  });
 
   const cents = balance?.balanceCents ?? 0;
 
@@ -29,10 +31,15 @@ export default async function PatientBillingPage() {
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
       <section className="mx-auto max-w-3xl space-y-5">
         <div>
-          <Badge variant="secondary" className="mb-3">Billing</Badge>
-          <h1 className="text-3xl font-semibold tracking-tight">Payments and statements</h1>
+          <Badge variant="secondary" className="mb-3">
+            Billing
+          </Badge>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            Payments and statements
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Clear, plain-language billing. If something looks wrong, contact the clinic.
+            Clear, plain-language billing. If something looks wrong, contact the
+            clinic.
           </p>
         </div>
 
@@ -45,10 +52,11 @@ export default async function PatientBillingPage() {
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
             <p className="text-2xl font-semibold text-foreground">
-              ${ (cents / 100).toFixed(2) }
+              ${(cents / 100).toFixed(2)}
             </p>
             <p>
-              This includes any coinsurance or patient responsibility created after payer processing.
+              This includes any coinsurance or patient responsibility created
+              after payer processing.
             </p>
             <Button asChild disabled={cents <= 0}>
               <Link href="/account">
@@ -57,7 +65,8 @@ export default async function PatientBillingPage() {
               </Link>
             </Button>
             <p className="text-xs text-muted-foreground">
-              Payment plans and one-click statement links are coming next; Stripe must be fully configured first.
+              Payment plans and one-click statement links are coming next;
+              Stripe must be fully configured first.
             </p>
           </CardContent>
         </Card>
@@ -69,4 +78,3 @@ export default async function PatientBillingPage() {
     </main>
   );
 }
-

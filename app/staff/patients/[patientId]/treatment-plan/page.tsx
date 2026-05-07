@@ -2,7 +2,13 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,14 +27,21 @@ import {
 export default async function StaffPatientTreatmentPlanPage(props: {
   params: Promise<{ patientId: string }>;
 }) {
-  const { clerkUserId } = await requireRole(["therapist", "supervisor", "admin"]);
+  const { clerkUserId } = await requireRole([
+    "therapist",
+    "supervisor",
+    "admin",
+  ]);
   const { patientId } = await props.params;
 
   const convex = getConvexServerClient();
-  const latest = await convex.query(api.treatmentPlans.getLatestPlanForPatient, {
-    actorClerkUserId: clerkUserId,
-    patientId: patientId as Id<"patients">,
-  });
+  const latest = await convex.query(
+    api.treatmentPlans.getLatestPlanForPatient,
+    {
+      actorClerkUserId: clerkUserId,
+      patientId: patientId as Id<"patients">,
+    },
+  );
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
@@ -42,7 +55,8 @@ export default async function StaffPatientTreatmentPlanPage(props: {
               Treatment plan
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Build measurable goals with target dates and track plan currency for compliance.
+              Build measurable goals with target dates and track plan currency
+              for compliance.
             </p>
           </div>
           <div className="flex gap-2">
@@ -61,7 +75,10 @@ export default async function StaffPatientTreatmentPlanPage(props: {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form action={createDraftTreatmentPlan} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <form
+                action={createDraftTreatmentPlan}
+                className="flex flex-col gap-3 sm:flex-row sm:items-end"
+              >
                 <input type="hidden" name="patientId" value={patientId} />
                 <div className="grid gap-2 sm:flex-1">
                   <Label htmlFor="title">Title</Label>
@@ -82,17 +99,26 @@ export default async function StaffPatientTreatmentPlanPage(props: {
                   </span>
                 </CardTitle>
                 <CardDescription>
-                  Update plan details, add goals, then publish for patient acknowledgment.
+                  Update plan details, add goals, then publish for patient
+                  acknowledgment.
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <form action={updateTreatmentPlan} className="space-y-4">
                   <input type="hidden" name="patientId" value={patientId} />
-                  <input type="hidden" name="planId" value={String(latest.plan._id)} />
+                  <input
+                    type="hidden"
+                    name="planId"
+                    value={String(latest.plan._id)}
+                  />
 
                   <div className="grid gap-2">
                     <Label htmlFor="titlePlan">Title</Label>
-                    <Input id="titlePlan" name="title" defaultValue={latest.plan.title} />
+                    <Input
+                      id="titlePlan"
+                      name="title"
+                      defaultValue={latest.plan.title}
+                    />
                   </div>
 
                   <div className="grid gap-2">
@@ -107,7 +133,9 @@ export default async function StaffPatientTreatmentPlanPage(props: {
                   </div>
 
                   <div className="grid gap-2">
-                    <Label htmlFor="diagnoses">Diagnoses (ICD-10 codes, comma-separated)</Label>
+                    <Label htmlFor="diagnoses">
+                      Diagnoses (ICD-10 codes, comma-separated)
+                    </Label>
                     <Input
                       id="diagnoses"
                       name="diagnoses"
@@ -117,8 +145,18 @@ export default async function StaffPatientTreatmentPlanPage(props: {
                   </div>
 
                   <div className="grid gap-2 sm:max-w-xs">
-                    <Label htmlFor="reviewDays">Next review (days from now)</Label>
-                    <Input id="reviewDays" name="reviewDays" type="number" min={7} max={365} step={1} defaultValue={90} />
+                    <Label htmlFor="reviewDays">
+                      Next review (days from now)
+                    </Label>
+                    <Input
+                      id="reviewDays"
+                      name="reviewDays"
+                      type="number"
+                      min={7}
+                      max={365}
+                      step={1}
+                      defaultValue={90}
+                    />
                   </div>
 
                   <label className="flex items-center gap-2 text-sm">
@@ -149,25 +187,48 @@ export default async function StaffPatientTreatmentPlanPage(props: {
               <CardHeader>
                 <CardTitle>Goals</CardTitle>
                 <CardDescription>
-                  Goals should be measurable with targets and dates when possible.
+                  Goals should be measurable with targets and dates when
+                  possible.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <form action={addTreatmentGoal} className="grid gap-4 rounded-lg border border-border p-4">
+                <form
+                  action={addTreatmentGoal}
+                  className="grid gap-4 rounded-lg border border-border p-4"
+                >
                   <input type="hidden" name="patientId" value={patientId} />
-                  <input type="hidden" name="planId" value={String(latest.plan._id)} />
+                  <input
+                    type="hidden"
+                    name="planId"
+                    value={String(latest.plan._id)}
+                  />
                   <div className="grid gap-2">
                     <Label htmlFor="goalTitle">Goal</Label>
-                    <Input id="goalTitle" name="title" placeholder="Reduce PHQ-9 from 18 to under 10 within 12 weeks" required />
+                    <Input
+                      id="goalTitle"
+                      name="title"
+                      placeholder="Reduce PHQ-9 from 18 to under 10 within 12 weeks"
+                      required
+                    />
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="grid gap-2">
                       <Label htmlFor="measure">Measure</Label>
-                      <Input id="measure" name="measure" placeholder="PHQ-9 total score" />
+                      <Input
+                        id="measure"
+                        name="measure"
+                        placeholder="PHQ-9 total score"
+                      />
                     </div>
                     <div className="grid gap-2">
-                      <Label htmlFor="targetDate">Target date (YYYY-MM-DD)</Label>
-                      <Input id="targetDate" name="targetDate" placeholder="2026-08-07" />
+                      <Label htmlFor="targetDate">
+                        Target date (YYYY-MM-DD)
+                      </Label>
+                      <Input
+                        id="targetDate"
+                        name="targetDate"
+                        placeholder="2026-08-07"
+                      />
                     </div>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -182,12 +243,22 @@ export default async function StaffPatientTreatmentPlanPage(props: {
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="grid gap-2">
-                      <Label htmlFor="modalities">Modalities (comma-separated)</Label>
-                      <Input id="modalities" name="modalities" placeholder="CBT" />
+                      <Label htmlFor="modalities">
+                        Modalities (comma-separated)
+                      </Label>
+                      <Input
+                        id="modalities"
+                        name="modalities"
+                        placeholder="CBT"
+                      />
                     </div>
                     <div className="grid gap-2">
                       <Label htmlFor="frequency">Cadence</Label>
-                      <Input id="frequency" name="frequency" placeholder="Weekly sessions" />
+                      <Input
+                        id="frequency"
+                        name="frequency"
+                        placeholder="Weekly sessions"
+                      />
                     </div>
                   </div>
                   <Button type="submit" variant="outline">
@@ -197,12 +268,22 @@ export default async function StaffPatientTreatmentPlanPage(props: {
 
                 <div className="space-y-4">
                   {(latest.goals ?? []).length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No goals yet.</p>
+                    <p className="text-sm text-muted-foreground">
+                      No goals yet.
+                    </p>
                   ) : null}
                   {(latest.goals ?? []).map((goal) => (
-                    <form key={String(goal._id)} action={updateTreatmentGoal} className="grid gap-3 rounded-lg border border-border p-4">
+                    <form
+                      key={String(goal._id)}
+                      action={updateTreatmentGoal}
+                      className="grid gap-3 rounded-lg border border-border p-4"
+                    >
                       <input type="hidden" name="patientId" value={patientId} />
-                      <input type="hidden" name="goalId" value={String(goal._id)} />
+                      <input
+                        type="hidden"
+                        name="goalId"
+                        value={String(goal._id)}
+                      />
 
                       <div className="grid gap-2">
                         <Label>Goal</Label>
@@ -212,22 +293,34 @@ export default async function StaffPatientTreatmentPlanPage(props: {
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div className="grid gap-2">
                           <Label>Measure</Label>
-                          <Input name="measure" defaultValue={goal.measure ?? ""} />
+                          <Input
+                            name="measure"
+                            defaultValue={goal.measure ?? ""}
+                          />
                         </div>
                         <div className="grid gap-2">
                           <Label>Cadence</Label>
-                          <Input name="frequency" defaultValue={goal.frequency ?? ""} />
+                          <Input
+                            name="frequency"
+                            defaultValue={goal.frequency ?? ""}
+                          />
                         </div>
                       </div>
 
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div className="grid gap-2">
                           <Label>Baseline</Label>
-                          <Input name="baseline" defaultValue={goal.baseline ?? ""} />
+                          <Input
+                            name="baseline"
+                            defaultValue={goal.baseline ?? ""}
+                          />
                         </div>
                         <div className="grid gap-2">
                           <Label>Target</Label>
-                          <Input name="target" defaultValue={goal.target ?? ""} />
+                          <Input
+                            name="target"
+                            defaultValue={goal.target ?? ""}
+                          />
                         </div>
                       </div>
 
@@ -241,8 +334,13 @@ export default async function StaffPatientTreatmentPlanPage(props: {
                           />
                         </div>
                         <div className="grid gap-2">
-                          <Label>Status reason (if modified/discontinued)</Label>
-                          <Input name="statusReason" defaultValue={goal.statusReason ?? ""} />
+                          <Label>
+                            Status reason (if modified/discontinued)
+                          </Label>
+                          <Input
+                            name="statusReason"
+                            defaultValue={goal.statusReason ?? ""}
+                          />
                         </div>
                       </div>
 
@@ -257,7 +355,8 @@ export default async function StaffPatientTreatmentPlanPage(props: {
               <CardHeader>
                 <CardTitle>Publish</CardTitle>
                 <CardDescription>
-                  Publishing makes this the active plan and enables patient acknowledgment.
+                  Publishing makes this the active plan and enables patient
+                  acknowledgment.
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -268,8 +367,15 @@ export default async function StaffPatientTreatmentPlanPage(props: {
                 </div>
                 <form action={publishTreatmentPlan}>
                   <input type="hidden" name="patientId" value={patientId} />
-                  <input type="hidden" name="planId" value={String(latest.plan._id)} />
-                  <Button type="submit" disabled={latest.plan.status !== "draft"}>
+                  <input
+                    type="hidden"
+                    name="planId"
+                    value={String(latest.plan._id)}
+                  />
+                  <Button
+                    type="submit"
+                    disabled={latest.plan.status !== "draft"}
+                  >
                     Publish plan
                   </Button>
                 </form>
@@ -281,4 +387,3 @@ export default async function StaffPatientTreatmentPlanPage(props: {
     </main>
   );
 }
-

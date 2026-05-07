@@ -3,7 +3,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DailyIframe, { type DailyCall } from "@daily-co/daily-js";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { CircleDot, Mic, MicOff, MonitorUp, PhoneOff, Video, VideoOff, Wifi, Headphones, ShieldAlert } from "lucide-react";
+import {
+  CircleDot,
+  Mic,
+  MicOff,
+  MonitorUp,
+  PhoneOff,
+  Video,
+  VideoOff,
+  Wifi,
+  Headphones,
+  ShieldAlert,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,11 +24,19 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
-import { DSM5TR_SNIPPETS, INTERVENTIONS, CRISIS_CHECKLIST, WORKSHEETS } from "@/lib/clinical-tools";
+import {
+  DSM5TR_SNIPPETS,
+  INTERVENTIONS,
+  CRISIS_CHECKLIST,
+  WORKSHEETS,
+} from "@/lib/clinical-tools";
 
 type Quality = "good" | "fair" | "poor" | "unknown";
 
-function classifyQuality(stats?: { recvBitsPerSecond?: number; sendBitsPerSecond?: number; }) : Quality {
+function classifyQuality(stats?: {
+  recvBitsPerSecond?: number;
+  sendBitsPerSecond?: number;
+}): Quality {
   if (!stats) return "unknown";
   const down = stats.recvBitsPerSecond ?? 0;
   const up = stats.sendBitsPerSecond ?? 0;
@@ -54,20 +73,34 @@ export function DailyRoom({
   const [showAudioOffer, setShowAudioOffer] = useState(false);
   const [poorStreak, setPoorStreak] = useState(0);
 
-  const status = useQuery(api.video.getSessionStatusBySessionId, { actorClerkUserId: clerkUserId, sessionId });
+  const status = useQuery(api.video.getSessionStatusBySessionId, {
+    actorClerkUserId: clerkUserId,
+    sessionId,
+  });
   const markJoin = useMutation(api.video.markVideoJoin);
   const markLeave = useMutation(api.video.markVideoLeave);
   const extendSession = useMutation(api.video.extendSession);
   const setCallMode = useMutation(api.video.setCallMode);
-  const recordRecordingConsent = useMutation(api.recordings.recordRecordingConsent);
-  const revokeRecordingConsent = useMutation(api.recordings.revokeRecordingConsent);
+  const recordRecordingConsent = useMutation(
+    api.recordings.recordRecordingConsent,
+  );
+  const revokeRecordingConsent = useMutation(
+    api.recordings.revokeRecordingConsent,
+  );
   const startRecording = useAction(api.recordings.startRecording);
   const stopRecording = useAction(api.recordings.stopRecording);
 
-  const recordTranscriptConsent = useMutation(api.transcripts.recordTranscriptionConsent);
-  const setTranscriptionEnabled = useMutation(api.transcripts.setTranscriptionEnabled);
+  const recordTranscriptConsent = useMutation(
+    api.transcripts.recordTranscriptionConsent,
+  );
+  const setTranscriptionEnabled = useMutation(
+    api.transcripts.setTranscriptionEnabled,
+  );
   const upsertSegment = useMutation(api.transcripts.upsertSegment);
-  const rawSegments = useQuery(api.transcripts.listSegments, { actorClerkUserId: clerkUserId, sessionId });
+  const rawSegments = useQuery(api.transcripts.listSegments, {
+    actorClerkUserId: clerkUserId,
+    sessionId,
+  });
   const segments = useMemo(() => rawSegments ?? [], [rawSegments]);
 
   const [transcriptOpen, setTranscriptOpen] = useState(false);
@@ -80,16 +113,26 @@ export function DailyRoom({
   const addMarker = useMutation(api.transcripts.addMarker);
   const sendChat = useMutation(api.video.sendMessage);
 
-  const scratchpadRow = useQuery(api.sessionTools.getScratchpad, { actorClerkUserId: clerkUserId, sessionId });
+  const scratchpadRow = useQuery(api.sessionTools.getScratchpad, {
+    actorClerkUserId: clerkUserId,
+    sessionId,
+  });
   const saveScratchpad = useMutation(api.sessionTools.saveScratchpad);
-  const moments = useQuery(api.sessionTools.listMoments, { actorClerkUserId: clerkUserId, sessionId }) ?? [];
+  const moments =
+    useQuery(api.sessionTools.listMoments, {
+      actorClerkUserId: clerkUserId,
+      sessionId,
+    }) ?? [];
   const addMoment = useMutation(api.sessionTools.addMoment);
   const deleteMoment = useMutation(api.sessionTools.deleteMoment);
 
   const settings = useQuery(api.settings.getMine, { clerkUserId: clerkUserId });
   const updateSettings = useMutation(api.settings.updateMine);
 
-  const crisis = useQuery(api.crisis.activeForSession, { actorClerkUserId: clerkUserId, sessionId });
+  const crisis = useQuery(api.crisis.activeForSession, {
+    actorClerkUserId: clerkUserId,
+    sessionId,
+  });
   const dismissCrisis = useMutation(api.crisis.dismissEvent);
   const resolveCrisis = useMutation(api.crisis.resolveEvent);
   const addCrisisAction = useMutation(api.crisis.addAction);
@@ -97,7 +140,11 @@ export function DailyRoom({
   const crisisEvent = useMemo(() => {
     if (!crisis) return null;
     // Patient view only gets {status:"active"} with no identifiers.
-    if (typeof (crisis as { crisisEventId?: unknown }).crisisEventId === "undefined") return null;
+    if (
+      typeof (crisis as { crisisEventId?: unknown }).crisisEventId ===
+      "undefined"
+    )
+      return null;
     return crisis as unknown as {
       crisisEventId: Id<"crisisEvents">;
       category: "suicide" | "homicide" | "abuse";
@@ -110,10 +157,14 @@ export function DailyRoom({
   }, [crisis]);
 
   const [toolsCollapsed, setToolsCollapsed] = useState(false);
-  const [toolsTab, setToolsTab] = useState<"tools" | "jot" | "moments">("tools");
+  const [toolsTab, setToolsTab] = useState<"tools" | "jot" | "moments">(
+    "tools",
+  );
   const [toolsQuery, setToolsQuery] = useState("");
   const [jot, setJot] = useState("");
-  const [jotStatus, setJotStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [jotStatus, setJotStatus] = useState<"idle" | "saving" | "saved">(
+    "idle",
+  );
   const [timeHint, setTimeHint] = useState<string | null>(null);
   const [warnedFive, setWarnedFive] = useState(false);
   const [warnedTen, setWarnedTen] = useState(false);
@@ -136,9 +187,12 @@ export function DailyRoom({
   const [recordingBusy, setRecordingBusy] = useState(false);
 
   const qualityLabel = useMemo(() => {
-    if (quality === "good") return { label: "Good", variant: "secondary" as const };
-    if (quality === "fair") return { label: "Fair", variant: "outline" as const };
-    if (quality === "poor") return { label: "Poor", variant: "destructive" as const };
+    if (quality === "good")
+      return { label: "Good", variant: "secondary" as const };
+    if (quality === "fair")
+      return { label: "Fair", variant: "outline" as const };
+    if (quality === "poor")
+      return { label: "Poor", variant: "destructive" as const };
     return { label: "Checking", variant: "outline" as const };
   }, [quality]);
 
@@ -197,7 +251,10 @@ export function DailyRoom({
     const interval = window.setInterval(async () => {
       try {
         const s: unknown = await call.getNetworkStats();
-        const maybe = s as { recvBitsPerSecond?: number | null; sendBitsPerSecond?: number | null };
+        const maybe = s as {
+          recvBitsPerSecond?: number | null;
+          sendBitsPerSecond?: number | null;
+        };
         const q = classifyQuality(
           typeof maybe === "object" && maybe
             ? {
@@ -208,7 +265,8 @@ export function DailyRoom({
         );
         setQuality(q);
         setPoorStreak((prev) => {
-          const next = q === "poor" ? Math.min(10, prev + 1) : Math.max(0, prev - 1);
+          const next =
+            q === "poor" ? Math.min(10, prev + 1) : Math.max(0, prev - 1);
           return next;
         });
       } catch {
@@ -242,7 +300,11 @@ export function DailyRoom({
       if (remainingMs <= 5 * 60 * 1000 && remainingMs > 0 && !warnedFive) {
         setWarnedFive(true);
         setTimeHint("We have about 5 minutes left.");
-      } else if (remainingMs <= 10 * 60 * 1000 && remainingMs > 5 * 60 * 1000 && !warnedTen) {
+      } else if (
+        remainingMs <= 10 * 60 * 1000 &&
+        remainingMs > 5 * 60 * 1000 &&
+        !warnedTen
+      ) {
         setWarnedTen(true);
         setTimeHint("We have about 10 minutes left.");
       }
@@ -254,7 +316,14 @@ export function DailyRoom({
     }, 15000);
 
     return () => window.clearInterval(t);
-  }, [status?.scheduledEndsAt, status?.extendedUntil, leave, warnedFive, warnedTen, warnedEnd]);
+  }, [
+    status?.scheduledEndsAt,
+    status?.extendedUntil,
+    leave,
+    warnedFive,
+    warnedTen,
+    warnedEnd,
+  ]);
 
   // Initialize panel state from settings once.
   useEffect(() => {
@@ -278,7 +347,11 @@ export function DailyRoom({
     if (actorRole !== "therapist") return;
     setJotStatus("saving");
     const t = window.setTimeout(() => {
-      void saveScratchpad({ actorClerkUserId: clerkUserId, sessionId, body: jot }).then(() => setJotStatus("saved"));
+      void saveScratchpad({
+        actorClerkUserId: clerkUserId,
+        sessionId,
+        body: jot,
+      }).then(() => setJotStatus("saved"));
     }, 800);
     return () => window.clearTimeout(t);
   }, [jot, actorRole, clerkUserId, saveScratchpad, sessionId]);
@@ -286,18 +359,37 @@ export function DailyRoom({
   // Contextual nudge: if transcript contains suicide keywords, suggest C-SSRS.
   const crisisNudge = useMemo(() => {
     if (actorRole !== "therapist") return null;
-    const recent = segments.slice(-20).map((s) => (s.editedText ?? s.text).toLowerCase()).join(" ");
+    const recent = segments
+      .slice(-20)
+      .map((s) => (s.editedText ?? s.text).toLowerCase())
+      .join(" ");
     if (!recent) return null;
-    if (recent.includes("suicid") || recent.includes("kill myself") || recent.includes("end my life")) {
-      return { id: "cssrs", title: "Consider C-SSRS", body: "Recent language suggests suicide risk. Consider administering the C-SSRS and following crisis protocol." };
+    if (
+      recent.includes("suicid") ||
+      recent.includes("kill myself") ||
+      recent.includes("end my life")
+    ) {
+      return {
+        id: "cssrs",
+        title: "Consider C-SSRS",
+        body: "Recent language suggests suicide risk. Consider administering the C-SSRS and following crisis protocol.",
+      };
     }
     return null;
   }, [segments, actorRole]);
 
   const normalizedQuery = toolsQuery.trim().toLowerCase();
   const toolItems = useMemo(() => {
-    const all = [...DSM5TR_SNIPPETS, ...INTERVENTIONS, ...CRISIS_CHECKLIST].map((x) => ({ kind: "ref" as const, ...x }));
-    const ws = WORKSHEETS.map((w) => ({ kind: "worksheet" as const, id: w.id, title: w.title, tags: w.tags, body: w.shareText }));
+    const all = [...DSM5TR_SNIPPETS, ...INTERVENTIONS, ...CRISIS_CHECKLIST].map(
+      (x) => ({ kind: "ref" as const, ...x }),
+    );
+    const ws = WORKSHEETS.map((w) => ({
+      kind: "worksheet" as const,
+      id: w.id,
+      title: w.title,
+      tags: w.tags,
+      body: w.shareText,
+    }));
     const merged = [...all, ...ws];
     if (!normalizedQuery) return merged;
     return merged.filter((i) => {
@@ -313,11 +405,19 @@ export function DailyRoom({
   }, [poorStreak, audioOnly, camOn]);
 
   const recordingActive = Boolean(status?.recordingActive);
-  const dualConsentOk = Boolean(status?.patientRecordingConsentedAt && status?.therapistRecordingConsentedAt);
+  const dualConsentOk = Boolean(
+    status?.patientRecordingConsentedAt &&
+    status?.therapistRecordingConsentedAt,
+  );
   const iConsented =
-    actorRole === "patient" ? Boolean(status?.patientRecordingConsentedAt) : Boolean(status?.therapistRecordingConsentedAt);
+    actorRole === "patient"
+      ? Boolean(status?.patientRecordingConsentedAt)
+      : Boolean(status?.therapistRecordingConsentedAt);
 
-  const transcriptDualConsentOk = Boolean(status?.patientTranscriptionConsentedAt && status?.therapistTranscriptionConsentedAt);
+  const transcriptDualConsentOk = Boolean(
+    status?.patientTranscriptionConsentedAt &&
+    status?.therapistTranscriptionConsentedAt,
+  );
   const iTranscriptConsented =
     actorRole === "patient"
       ? Boolean(status?.patientTranscriptionConsentedAt)
@@ -325,7 +425,11 @@ export function DailyRoom({
 
   async function confirmRecordingConsent() {
     if (!recordAgreed) return;
-    await recordRecordingConsent({ actorClerkUserId: clerkUserId, sessionId, agreed: true });
+    await recordRecordingConsent({
+      actorClerkUserId: clerkUserId,
+      sessionId,
+      agreed: true,
+    });
   }
 
   async function revoke() {
@@ -347,22 +451,36 @@ export function DailyRoom({
 
   async function confirmTranscriptionConsent() {
     if (!transcriptionAgreed) return;
-    await recordTranscriptConsent({ actorClerkUserId: clerkUserId, sessionId, agreed: true });
+    await recordTranscriptConsent({
+      actorClerkUserId: clerkUserId,
+      sessionId,
+      agreed: true,
+    });
   }
 
   async function startLiveTranscription() {
     if (transcribing) return;
     setTranscribing(true);
     try {
-      await setTranscriptionEnabled({ actorClerkUserId: clerkUserId, sessionId, enabled: true });
+      await setTranscriptionEnabled({
+        actorClerkUserId: clerkUserId,
+        sessionId,
+        enabled: true,
+      });
 
       // Fetch a short-lived token and connect from the browser without exposing the API key.
       const resp = await fetch("/api/transcription/assemblyai-token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expiresInSeconds: 120, maxSessionDurationSeconds: 3600 }),
+        body: JSON.stringify({
+          expiresInSeconds: 120,
+          maxSessionDurationSeconds: 3600,
+        }),
       });
-      const json = (await resp.json().catch(() => null)) as { ok: true; token: string } | { ok: false; error: string } | null;
+      const json = (await resp.json().catch(() => null)) as
+        | { ok: true; token: string }
+        | { ok: false; error: string }
+        | null;
       if (!resp.ok || !json || !json.ok) throw new Error("token_failed");
 
       // Realtime WebSocket (16kHz PCM16 mono).
@@ -387,9 +505,16 @@ export function DailyRoom({
             typeof speakerRaw === "string"
               ? speakerRaw
               : `Speaker ${typeof speakerRaw === "number" ? speakerRaw : "?"}`;
-          const confidence = typeof obj["confidence"] === "number" ? (obj["confidence"] as number) : undefined;
-          const startMs = typeof obj["start"] === "number" ? (obj["start"] as number) : undefined;
-          const endMs = typeof obj["end"] === "number" ? (obj["end"] as number) : undefined;
+          const confidence =
+            typeof obj["confidence"] === "number"
+              ? (obj["confidence"] as number)
+              : undefined;
+          const startMs =
+            typeof obj["start"] === "number"
+              ? (obj["start"] as number)
+              : undefined;
+          const endMs =
+            typeof obj["end"] === "number" ? (obj["end"] as number) : undefined;
 
           void upsertSegment({
             actorClerkUserId: clerkUserId,
@@ -447,7 +572,11 @@ export function DailyRoom({
     } catch {}
     wsRef.current = null;
     setTranscribing(false);
-    await setTranscriptionEnabled({ actorClerkUserId: clerkUserId, sessionId, enabled: false });
+    await setTranscriptionEnabled({
+      actorClerkUserId: clerkUserId,
+      sessionId,
+      enabled: false,
+    });
   }
 
   async function toggleMic() {
@@ -489,8 +618,15 @@ export function DailyRoom({
     } catch {
       // ignore
     }
-    await setCallMode({ actorClerkUserId: clerkUserId, sessionId, mode: "audio_only" });
-    window.posthog?.capture?.("session_audio_only_enabled", { sessionId, actorRole });
+    await setCallMode({
+      actorClerkUserId: clerkUserId,
+      sessionId,
+      mode: "audio_only",
+    });
+    window.posthog?.capture?.("session_audio_only_enabled", {
+      sessionId,
+      actorRole,
+    });
   }
 
   async function switchToVideo() {
@@ -503,8 +639,15 @@ export function DailyRoom({
     } catch {
       // ignore
     }
-    await setCallMode({ actorClerkUserId: clerkUserId, sessionId, mode: "video" });
-    window.posthog?.capture?.("session_audio_only_disabled", { sessionId, actorRole });
+    await setCallMode({
+      actorClerkUserId: clerkUserId,
+      sessionId,
+      mode: "video",
+    });
+    window.posthog?.capture?.("session_audio_only_disabled", {
+      sessionId,
+      actorRole,
+    });
   }
 
   return (
@@ -515,26 +658,42 @@ export function DailyRoom({
           <Badge variant={qualityLabel.variant} className="whitespace-nowrap">
             {qualityLabel.label}
           </Badge>
-          <span className={cn("text-xs text-muted-foreground", joined ? "" : "text-destructive")}>
+          <span
+            className={cn(
+              "text-xs text-muted-foreground",
+              joined ? "" : "text-destructive",
+            )}
+          >
             {joined ? "Connected" : "Connecting"}
           </span>
           {timeHint ? (
-            <span className="ml-2 text-xs text-muted-foreground">{timeHint}</span>
+            <span className="ml-2 text-xs text-muted-foreground">
+              {timeHint}
+            </span>
           ) : null}
           {audioOnly ? (
-            <Badge variant="secondary" className="ml-2 inline-flex items-center gap-2">
+            <Badge
+              variant="secondary"
+              className="ml-2 inline-flex items-center gap-2"
+            >
               <Headphones className="size-3" aria-hidden="true" />
               Audio-only
             </Badge>
           ) : null}
           {recordingActive ? (
-            <Badge variant="destructive" className="ml-2 inline-flex items-center gap-2">
+            <Badge
+              variant="destructive"
+              className="ml-2 inline-flex items-center gap-2"
+            >
               <CircleDot className="size-3" aria-hidden="true" />
               Recording
             </Badge>
           ) : null}
           {actorRole === "therapist" && crisisEvent ? (
-            <Badge variant="destructive" className="ml-2 inline-flex items-center gap-2">
+            <Badge
+              variant="destructive"
+              className="ml-2 inline-flex items-center gap-2"
+            >
               <ShieldAlert className="size-3" aria-hidden="true" />
               Crisis
             </Badge>
@@ -542,25 +701,45 @@ export function DailyRoom({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" onClick={() => void toggleMic()}>
-            {micOn ? <Mic className="mr-2 size-4" aria-hidden="true" /> : <MicOff className="mr-2 size-4" aria-hidden="true" />}
+            {micOn ? (
+              <Mic className="mr-2 size-4" aria-hidden="true" />
+            ) : (
+              <MicOff className="mr-2 size-4" aria-hidden="true" />
+            )}
             {micOn ? "Mute" : "Unmute"}
           </Button>
           <Button size="sm" variant="outline" onClick={() => void toggleCam()}>
-            {camOn ? <Video className="mr-2 size-4" aria-hidden="true" /> : <VideoOff className="mr-2 size-4" aria-hidden="true" />}
+            {camOn ? (
+              <Video className="mr-2 size-4" aria-hidden="true" />
+            ) : (
+              <VideoOff className="mr-2 size-4" aria-hidden="true" />
+            )}
             {camOn ? "Camera" : "Camera off"}
           </Button>
           {audioOnly ? (
-            <Button size="sm" variant="outline" onClick={() => void switchToVideo()}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void switchToVideo()}
+            >
               <Video className="mr-2 size-4" aria-hidden="true" />
               Return to video
             </Button>
           ) : (
-            <Button size="sm" variant="outline" onClick={() => void switchToAudioOnly()}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void switchToAudioOnly()}
+            >
               <Headphones className="mr-2 size-4" aria-hidden="true" />
               Audio-only
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={() => void toggleScreen()}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void toggleScreen()}
+          >
             <MonitorUp className="mr-2 size-4" aria-hidden="true" />
             {screenOn ? "Stop share" : "Share"}
           </Button>
@@ -573,9 +752,17 @@ export function DailyRoom({
               size="sm"
               variant="outline"
               onClick={() => {
-                const reason = window.prompt("Reason for extension (required):", "Clinically necessary");
+                const reason = window.prompt(
+                  "Reason for extension (required):",
+                  "Clinically necessary",
+                );
                 if (!reason) return;
-                void extendSession({ actorClerkUserId: clerkUserId, sessionId, extendMinutes: 5, reason });
+                void extendSession({
+                  actorClerkUserId: clerkUserId,
+                  sessionId,
+                  extendMinutes: 5,
+                  reason,
+                });
                 setWarnedEnd(false);
                 setWarnedFive(false);
                 setWarnedTen(false);
@@ -600,14 +787,21 @@ export function DailyRoom({
                 <Button size="sm" onClick={() => void switchToAudioOnly()}>
                   Switch
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setShowAudioOffer(false)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowAudioOffer(false)}
+                >
                   Not now
                 </Button>
               </div>
             </div>
           ) : null}
 
-          <div ref={containerRef} className={cn("h-full w-full", audioOnly ? "hidden" : "")} />
+          <div
+            ref={containerRef}
+            className={cn("h-full w-full", audioOnly ? "hidden" : "")}
+          />
 
           {audioOnly ? (
             <div className="flex h-full items-center justify-center p-8">
@@ -622,8 +816,16 @@ export function DailyRoom({
                   Video is paused to improve stability. Chat stays available.
                 </p>
                 <div className="mt-4 flex items-center justify-center gap-2">
-                  <Button size="sm" variant="outline" onClick={() => void toggleMic()}>
-                    {micOn ? <Mic className="mr-2 size-4" aria-hidden="true" /> : <MicOff className="mr-2 size-4" aria-hidden="true" />}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void toggleMic()}
+                  >
+                    {micOn ? (
+                      <Mic className="mr-2 size-4" aria-hidden="true" />
+                    ) : (
+                      <MicOff className="mr-2 size-4" aria-hidden="true" />
+                    )}
                     {micOn ? "Mute" : "Unmute"}
                   </Button>
                 </div>
@@ -635,11 +837,16 @@ export function DailyRoom({
           <div className="rounded-md border bg-card p-3 text-sm">
             <p className="text-sm font-medium">Session recording</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Recording requires consent from both you and your clinician. You can revoke consent at any time.
+              Recording requires consent from both you and your clinician. You
+              can revoke consent at any time.
             </p>
 
             <div className="mt-3 flex items-start gap-3">
-              <Checkbox id="recording-consent" checked={recordAgreed} onCheckedChange={(v) => setRecordAgreed(Boolean(v))} />
+              <Checkbox
+                id="recording-consent"
+                checked={recordAgreed}
+                onCheckedChange={(v) => setRecordAgreed(Boolean(v))}
+              />
               <label htmlFor="recording-consent" className="text-sm">
                 I consent to recording this session.
               </label>
@@ -654,20 +861,35 @@ export function DailyRoom({
               >
                 I consent
               </Button>
-              <Button size="sm" variant="outline" disabled={!iConsented} onClick={() => void revoke()}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!iConsented}
+                onClick={() => void revoke()}
+              >
                 Revoke consent
               </Button>
               <span className="text-xs text-muted-foreground">
-                {dualConsentOk ? "Dual consent captured." : "Waiting for both consents."}
+                {dualConsentOk
+                  ? "Dual consent captured."
+                  : "Waiting for both consents."}
               </span>
             </div>
 
             {actorRole === "therapist" ? (
               <div className="mt-3 flex items-center gap-2">
-                <Button size="sm" disabled={!dualConsentOk || recordingBusy} onClick={() => void startStopRecording()}>
+                <Button
+                  size="sm"
+                  disabled={!dualConsentOk || recordingBusy}
+                  onClick={() => void startStopRecording()}
+                >
                   {recordingActive ? "Stop recording" : "Start recording"}
                 </Button>
-                {recordingActive ? <span className="text-xs text-muted-foreground">Visible indicator is shown during recording.</span> : null}
+                {recordingActive ? (
+                  <span className="text-xs text-muted-foreground">
+                    Visible indicator is shown during recording.
+                  </span>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -681,7 +903,11 @@ export function DailyRoom({
                 </p>
               </div>
               {actorRole === "therapist" ? (
-                <Button size="sm" variant="outline" onClick={() => setTranscriptOpen((v) => !v)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setTranscriptOpen((v) => !v)}
+                >
                   {transcriptOpen ? "Hide" : "Show"}
                 </Button>
               ) : null}
@@ -699,20 +925,36 @@ export function DailyRoom({
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="outline" disabled={!transcriptionAgreed || iTranscriptConsented} onClick={() => void confirmTranscriptionConsent()}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!transcriptionAgreed || iTranscriptConsented}
+                onClick={() => void confirmTranscriptionConsent()}
+              >
                 I consent
               </Button>
               <span className="text-xs text-muted-foreground">
-                {transcriptDualConsentOk ? "Dual consent captured." : "Waiting for both consents."}
+                {transcriptDualConsentOk
+                  ? "Dual consent captured."
+                  : "Waiting for both consents."}
               </span>
             </div>
 
             {actorRole === "therapist" ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <Button size="sm" disabled={!transcriptDualConsentOk || transcribing} onClick={() => void startLiveTranscription()}>
+                <Button
+                  size="sm"
+                  disabled={!transcriptDualConsentOk || transcribing}
+                  onClick={() => void startLiveTranscription()}
+                >
                   Start
                 </Button>
-                <Button size="sm" variant="outline" disabled={!transcribing} onClick={() => void stopLiveTranscription()}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!transcribing}
+                  onClick={() => void stopLiveTranscription()}
+                >
                   Stop
                 </Button>
               </div>
@@ -724,13 +966,21 @@ export function DailyRoom({
                   <p className="text-muted-foreground">No transcript yet.</p>
                 ) : (
                   segments.slice(-200).map((s) => {
-                    const confidence = typeof s.confidence === "number" ? s.confidence : null;
+                    const confidence =
+                      typeof s.confidence === "number" ? s.confidence : null;
                     const low = confidence !== null && confidence < 0.8;
                     return (
-                      <div key={String(s._id)} className="border-b py-2 last:border-b-0">
+                      <div
+                        key={String(s._id)}
+                        className="border-b py-2 last:border-b-0"
+                      >
                         <div className="flex items-center justify-between gap-2">
                           <p className="font-semibold">{s.speakerLabel}</p>
-                          {low ? <span className="text-[10px] text-destructive">Low confidence</span> : null}
+                          {low ? (
+                            <span className="text-[10px] text-destructive">
+                              Low confidence
+                            </span>
+                          ) : null}
                         </div>
                         {editingId === String(s._id) ? (
                           <div className="mt-2 space-y-2">
@@ -753,24 +1003,39 @@ export function DailyRoom({
                               >
                                 Save
                               </Button>
-                              <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setEditingId(null)}
+                              >
                                 Cancel
                               </Button>
                             </div>
                           </div>
                         ) : (
-                          <p className="mt-1 whitespace-pre-wrap text-sm">{s.editedText ?? s.text}</p>
+                          <p className="mt-1 whitespace-pre-wrap text-sm">
+                            {s.editedText ?? s.text}
+                          </p>
                         )}
 
-                        {actorRole === "therapist" && editingId !== String(s._id) ? (
+                        {actorRole === "therapist" &&
+                        editingId !== String(s._id) ? (
                           <div className="mt-2 flex items-center gap-2">
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => {
-                                const note = window.prompt("Marker note (shown to staff):", "Important moment");
+                                const note = window.prompt(
+                                  "Marker note (shown to staff):",
+                                  "Important moment",
+                                );
                                 if (!note) return;
-                                void addMarker({ actorClerkUserId: clerkUserId, sessionId, segmentId: s._id, note });
+                                void addMarker({
+                                  actorClerkUserId: clerkUserId,
+                                  sessionId,
+                                  segmentId: s._id,
+                                  note,
+                                });
                               }}
                             >
                               Mark
@@ -803,7 +1068,9 @@ export function DailyRoom({
             <div className="rounded-md border bg-card">
               <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-muted-foreground">Quick tools</span>
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    Quick tools
+                  </span>
                   {crisisNudge ? (
                     <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold text-destructive">
                       Suggested
@@ -817,7 +1084,10 @@ export function DailyRoom({
                     onClick={() => {
                       const next = !toolsCollapsed;
                       setToolsCollapsed(next);
-                      void updateSettings({ clerkUserId: clerkUserId, patch: { therapistToolsPanelCollapsed: next } });
+                      void updateSettings({
+                        clerkUserId: clerkUserId,
+                        patch: { therapistToolsPanelCollapsed: next },
+                      });
                     }}
                   >
                     {toolsCollapsed ? "Open" : "Collapse"}
@@ -828,13 +1098,25 @@ export function DailyRoom({
               {!toolsCollapsed ? (
                 <div className="space-y-3 p-3">
                   <div className="flex gap-2">
-                    <Button size="sm" variant={toolsTab === "tools" ? "default" : "outline"} onClick={() => setToolsTab("tools")}>
+                    <Button
+                      size="sm"
+                      variant={toolsTab === "tools" ? "default" : "outline"}
+                      onClick={() => setToolsTab("tools")}
+                    >
                       Library
                     </Button>
-                    <Button size="sm" variant={toolsTab === "jot" ? "default" : "outline"} onClick={() => setToolsTab("jot")}>
+                    <Button
+                      size="sm"
+                      variant={toolsTab === "jot" ? "default" : "outline"}
+                      onClick={() => setToolsTab("jot")}
+                    >
                       Quick jot
                     </Button>
-                    <Button size="sm" variant={toolsTab === "moments" ? "default" : "outline"} onClick={() => setToolsTab("moments")}>
+                    <Button
+                      size="sm"
+                      variant={toolsTab === "moments" ? "default" : "outline"}
+                      onClick={() => setToolsTab("moments")}
+                    >
                       Moments
                     </Button>
                   </div>
@@ -845,11 +1127,19 @@ export function DailyRoom({
                         <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="font-semibold text-destructive">Crisis escalation detected</p>
+                              <p className="font-semibold text-destructive">
+                                Crisis escalation detected
+                              </p>
                               <p className="mt-1 text-xs text-muted-foreground">
-                                Category: <span className="font-medium">{crisisEvent.category}</span>{" "}
+                                Category:{" "}
+                                <span className="font-medium">
+                                  {crisisEvent.category}
+                                </span>{" "}
                                 {typeof crisisEvent.confidence === "number" ? (
-                                  <span className="text-muted-foreground">({Math.round(crisisEvent.confidence * 100)}% signal)</span>
+                                  <span className="text-muted-foreground">
+                                    ({Math.round(crisisEvent.confidence * 100)}%
+                                    signal)
+                                  </span>
                                 ) : null}
                               </p>
                             </div>
@@ -857,7 +1147,10 @@ export function DailyRoom({
                               size="sm"
                               variant="outline"
                               onClick={() => {
-                                const reason = window.prompt("Mark as non-crisis. Why?", "Context / negation / false positive");
+                                const reason = window.prompt(
+                                  "Mark as non-crisis. Why?",
+                                  "Context / negation / false positive",
+                                );
                                 if (!reason) return;
                                 void dismissCrisis({
                                   actorClerkUserId: clerkUserId,
@@ -870,8 +1163,12 @@ export function DailyRoom({
                             </Button>
                           </div>
 
-                          <p className="mt-2 text-xs text-muted-foreground">Context snippet (PHI):</p>
-                          <p className="mt-1 line-clamp-4 text-xs">{crisisEvent.snippet}</p>
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            Context snippet (PHI):
+                          </p>
+                          <p className="mt-1 line-clamp-4 text-xs">
+                            {crisisEvent.snippet}
+                          </p>
 
                           <div className="mt-3 flex flex-wrap gap-2">
                             <Button
@@ -956,7 +1253,10 @@ export function DailyRoom({
                               size="sm"
                               variant="outline"
                               onClick={() => {
-                                const note = window.prompt("Other action (optional note):", "");
+                                const note = window.prompt(
+                                  "Other action (optional note):",
+                                  "",
+                                );
                                 void addCrisisAction({
                                   actorClerkUserId: clerkUserId,
                                   crisisEventId: crisisEvent.crisisEventId,
@@ -985,12 +1285,19 @@ export function DailyRoom({
                                   "unknown",
                                 ] as const;
                                 type Outcome = (typeof allowedOutcomes)[number];
-                                if (!allowedOutcomes.includes(outcomeRaw as Outcome)) {
+                                if (
+                                  !allowedOutcomes.includes(
+                                    outcomeRaw as Outcome,
+                                  )
+                                ) {
                                   window.alert("Invalid outcome.");
                                   return;
                                 }
                                 const outcome = outcomeRaw as Outcome;
-                                const note = window.prompt("Resolution note (optional):", "");
+                                const note = window.prompt(
+                                  "Resolution note (optional):",
+                                  "",
+                                );
                                 void resolveCrisis({
                                   actorClerkUserId: clerkUserId,
                                   crisisEventId: crisisEvent.crisisEventId,
@@ -1004,7 +1311,8 @@ export function DailyRoom({
                           </div>
 
                           <p className="mt-3 text-xs text-muted-foreground">
-                            Crisis checklist is shown below. Document actions as you go.
+                            Crisis checklist is shown below. Document actions as
+                            you go.
                           </p>
                         </div>
                       ) : null}
@@ -1015,7 +1323,10 @@ export function DailyRoom({
                         placeholder="Search tools (Ctrl/Cmd+K)…"
                         className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         onKeyDown={(e) => {
-                          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+                          if (
+                            (e.ctrlKey || e.metaKey) &&
+                            e.key.toLowerCase() === "k"
+                          ) {
                             e.preventDefault();
                           }
                         }}
@@ -1023,8 +1334,12 @@ export function DailyRoom({
 
                       {crisisNudge ? (
                         <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm">
-                          <p className="font-medium text-destructive">{crisisNudge.title}</p>
-                          <p className="mt-1 text-xs text-muted-foreground">{crisisNudge.body}</p>
+                          <p className="font-medium text-destructive">
+                            {crisisNudge.title}
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {crisisNudge.body}
+                          </p>
                         </div>
                       ) : null}
 
@@ -1032,7 +1347,9 @@ export function DailyRoom({
                         {toolItems.slice(0, 40).map((i) => (
                           <div key={i.id} className="rounded-md border p-3">
                             <p className="text-sm font-semibold">{i.title}</p>
-                            <p className="mt-1 text-xs text-muted-foreground">{i.body}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {i.body}
+                            </p>
                             {i.kind === "worksheet" ? (
                               <div className="mt-2">
                                 <Button
@@ -1051,16 +1368,29 @@ export function DailyRoom({
                             ) : null}
                           </div>
                         ))}
-                        {toolItems.length === 0 ? <p className="text-sm text-muted-foreground">No matches.</p> : null}
+                        {toolItems.length === 0 ? (
+                          <p className="text-sm text-muted-foreground">
+                            No matches.
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                   ) : null}
 
                   {toolsTab === "jot" ? (
                     <div className="space-y-2">
-                      <Textarea value={jot} onChange={(e) => setJot(e.target.value)} rows={8} placeholder="Quick jot notes (auto-saved)…" />
+                      <Textarea
+                        value={jot}
+                        onChange={(e) => setJot(e.target.value)}
+                        rows={8}
+                        placeholder="Quick jot notes (auto-saved)…"
+                      />
                       <p className="text-xs text-muted-foreground">
-                        {jotStatus === "saving" ? "Saving…" : jotStatus === "saved" ? "Saved" : ""}
+                        {jotStatus === "saving"
+                          ? "Saving…"
+                          : jotStatus === "saved"
+                            ? "Saved"
+                            : ""}
                       </p>
                     </div>
                   ) : null}
@@ -1070,9 +1400,16 @@ export function DailyRoom({
                       <Button
                         size="sm"
                         onClick={() => {
-                          const title = window.prompt("Moment title:", "Key moment");
+                          const title = window.prompt(
+                            "Moment title:",
+                            "Key moment",
+                          );
                           if (!title) return;
-                          void addMoment({ actorClerkUserId: clerkUserId, sessionId, title });
+                          void addMoment({
+                            actorClerkUserId: clerkUserId,
+                            sessionId,
+                            title,
+                          });
                         }}
                       >
                         Add moment
@@ -1080,17 +1417,39 @@ export function DailyRoom({
 
                       <div className="max-h-64 space-y-2 overflow-auto">
                         {moments.map((m) => (
-                          <div key={String(m._id)} className="flex items-start justify-between gap-2 rounded-md border p-3">
+                          <div
+                            key={String(m._id)}
+                            className="flex items-start justify-between gap-2 rounded-md border p-3"
+                          >
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold">{m.title}</p>
-                              {m.note ? <p className="mt-1 text-xs text-muted-foreground">{m.note}</p> : null}
+                              <p className="truncate text-sm font-semibold">
+                                {m.title}
+                              </p>
+                              {m.note ? (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  {m.note}
+                                </p>
+                              ) : null}
                             </div>
-                            <Button size="icon" variant="outline" onClick={() => void deleteMoment({ actorClerkUserId: clerkUserId, momentId: m._id })}>
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              onClick={() =>
+                                void deleteMoment({
+                                  actorClerkUserId: clerkUserId,
+                                  momentId: m._id,
+                                })
+                              }
+                            >
                               ×
                             </Button>
                           </div>
                         ))}
-                        {moments.length === 0 ? <p className="text-sm text-muted-foreground">No moments yet.</p> : null}
+                        {moments.length === 0 ? (
+                          <p className="text-sm text-muted-foreground">
+                            No moments yet.
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                   ) : null}

@@ -22,7 +22,8 @@ type AmbientHandle = { stop: () => void };
 function startAmbient(): AmbientHandle {
   const AudioCtx =
     window.AudioContext ||
-    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    (window as Window & { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
   if (!AudioCtx) {
     return { stop: () => {} };
   }
@@ -132,9 +133,12 @@ export function WaitingRoom({
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">Waiting room</p>
             <p className="mt-1 truncate text-lg font-semibold">
-              {therapistDisplayName} {therapistCredentials ? `(${therapistCredentials})` : ""}
+              {therapistDisplayName}{" "}
+              {therapistCredentials ? `(${therapistCredentials})` : ""}
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">{statusMessage}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {statusMessage}
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -142,9 +146,15 @@ export function WaitingRoom({
               variant="outline"
               size="icon"
               onClick={() => setAmbientOn((v) => !v)}
-              title={ambientOn ? "Turn off ambient sound" : "Turn on ambient sound"}
+              title={
+                ambientOn ? "Turn off ambient sound" : "Turn on ambient sound"
+              }
             >
-              {ambientOn ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+              {ambientOn ? (
+                <Volume2 className="size-4" aria-hidden="true" />
+              ) : (
+                <VolumeX className="size-4" aria-hidden="true" />
+              )}
             </Button>
             <Button type="button" variant="outline" onClick={onLeave}>
               Leave waiting room
@@ -155,14 +165,18 @@ export function WaitingRoom({
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
           <Card className="relative overflow-hidden p-4">
             <p className="text-sm font-medium">A quick breath while you wait</p>
-            <p className="mt-1 text-sm text-muted-foreground">Inhale 4 seconds, hold 2, exhale 6. Repeat.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Inhale 4 seconds, hold 2, exhale 6. Repeat.
+            </p>
             <div className="mt-4 flex items-center justify-center">
               <div className="relative flex size-36 items-center justify-center">
                 <div className="absolute inset-0 rounded-full bg-primary/10 blur-[1px]" />
                 <div className="breath-circle absolute inset-2 rounded-full bg-primary/15" />
                 <div className="relative text-center">
                   <p className="text-xs text-muted-foreground">Wait time</p>
-                  <p className="mt-1 text-lg font-semibold">{waitLabel || "Just now"}</p>
+                  <p className="mt-1 text-lg font-semibold">
+                    {waitLabel || "Just now"}
+                  </p>
                 </div>
               </div>
             </div>
@@ -180,11 +194,14 @@ export function WaitingRoom({
           <Card className="p-4">
             <p className="text-sm font-medium">What to expect</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Your therapist will admit you when they&apos;re ready. Most visits are about 50 minutes.
+              Your therapist will admit you when they&apos;re ready. Most visits
+              are about 50 minutes.
             </p>
 
             <div className="mt-4">
-              <p className="text-xs font-medium text-muted-foreground">Message your therapist</p>
+              <p className="text-xs font-medium text-muted-foreground">
+                Message your therapist
+              </p>
               <div className="mt-2 flex gap-2">
                 <Input
                   value={body}
@@ -193,17 +210,29 @@ export function WaitingRoom({
                   disabled={!canSendMessage}
                   aria-label="Message your therapist"
                 />
-                <Button type="button" onClick={() => void send()} disabled={!canSendMessage || sending || !body.trim()}>
+                <Button
+                  type="button"
+                  onClick={() => void send()}
+                  disabled={!canSendMessage || sending || !body.trim()}
+                >
                   Send
                 </Button>
               </div>
-              {!canSendMessage ? <p className="mt-2 text-xs text-muted-foreground">Messaging is unavailable.</p> : null}
+              {!canSendMessage ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Messaging is unavailable.
+                </p>
+              ) : null}
             </div>
 
             {admitted ? (
               <div className="mt-4 rounded-md border border-primary/25 bg-primary/5 p-3 text-sm">
-                <p className="font-medium text-foreground">You&apos;re admitted.</p>
-                <p className="mt-1 text-muted-foreground">You can join the session now.</p>
+                <p className="font-medium text-foreground">
+                  You&apos;re admitted.
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  You can join the session now.
+                </p>
               </div>
             ) : null}
           </Card>

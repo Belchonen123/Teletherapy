@@ -26,10 +26,12 @@ export async function staffOverridePolicy(formData: FormData) {
     throw new Error("bad_request");
   }
 
-  await getConvexServerClient().mutation(api.appointmentManagement.overridePolicyForAppointment, {
-    actorClerkUserId: userId,
-    appointmentId: parsed.data.appointmentId as Id<"appointments">,
-    reason: parsed.data.reason,
-  });
+  await getConvexServerClient().mutation(
+    api.appointmentManagement.overridePolicyForAppointment,
+    {
+      actorClerkUserId: userId,
+      appointmentId: parsed.data.appointmentId as Id<"appointments">,
+      reason: parsed.data.reason,
+    },
+  );
 }
-

@@ -13,7 +13,13 @@ const schema = z.object({
   appointmentId: z.string().min(1),
 });
 
-function buildIcs(args: { uid: string; startUtcMs: number; endUtcMs: number; summary: string; description: string }) {
+function buildIcs(args: {
+  uid: string;
+  startUtcMs: number;
+  endUtcMs: number;
+  summary: string;
+  description: string;
+}) {
   const toUtc = (ms: number) => {
     const d = new Date(ms);
     const pad = (n: number) => String(n).padStart(2, "0");
@@ -29,7 +35,11 @@ function buildIcs(args: { uid: string; startUtcMs: number; endUtcMs: number; sum
     );
   };
   const esc = (value: string) =>
-    value.replace(/\\\\/g, "\\\\\\\\").replace(/\\n/g, "\\\\n").replace(/,/g, "\\\\,").replace(/;/g, "\\\\;");
+    value
+      .replace(/\\\\/g, "\\\\\\\\")
+      .replace(/\\n/g, "\\\\n")
+      .replace(/,/g, "\\\\,")
+      .replace(/;/g, "\\\\;");
 
   const dtStamp = toUtc(Date.now());
   return [
@@ -61,12 +71,14 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
   const parsed = schema.safeParse(body);
-  if (!parsed.success) return Response.json({ error: "Invalid input" }, { status: 400 });
+  if (!parsed.success)
+    return Response.json({ error: "Invalid input" }, { status: 400 });
 
   const user = await currentUser();
   const patientEmail = user?.primaryEmailAddress?.emailAddress;
   const patientName = user?.firstName ?? patientEmail ?? "Patient";
-  if (!patientEmail) return Response.json({ error: "Missing email" }, { status: 400 });
+  if (!patientEmail)
+    return Response.json({ error: "Missing email" }, { status: 400 });
 
   const convex = getConvexServerClient();
   const appt = await convex.query(api.patientAppointments.getByIdForActor, {
@@ -75,9 +87,12 @@ export async function POST(request: Request) {
   });
   if (!appt) return Response.json({ error: "Not found" }, { status: 404 });
 
-  const therapistContact = await convex.query(api.therapists.getContactForBooking, {
-    therapistId: appt.therapistId,
-  });
+  const therapistContact = await convex.query(
+    api.therapists.getContactForBooking,
+    {
+      therapistId: appt.therapistId,
+    },
+  );
   const therapistEmail = therapistContact?.email ?? undefined;
   const therapistName = therapistContact?.displayName ?? "Therapist";
 
@@ -85,7 +100,9 @@ export async function POST(request: Request) {
   if (!resendKey) return Response.json({ ok: true, status: "skipped" });
 
   const resend = new Resend(resendKey);
-  const fromEmail = process.env.APPOINTMENT_FROM_EMAIL ?? "Teletherapy <appointments@resend.dev>";
+  const fromEmail =
+    process.env.APPOINTMENT_FROM_EMAIL ??
+    "Teletherapy <appointments@resend.dev>";
   const uid = `teletherapy-${randomUUID()}`;
   const ics = buildIcs({
     uid,
@@ -125,4 +142,3 @@ export async function POST(request: Request) {
 
   return Response.json({ ok: true, status: "sent" });
 }
-

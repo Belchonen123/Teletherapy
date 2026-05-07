@@ -1,7 +1,13 @@
 import { ConvexError, v } from "convex/values";
 import { DateTime } from "luxon";
 
-import { action, query, mutation, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  action,
+  query,
+  mutation,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { api } from "./_generated/api";
 
@@ -22,7 +28,10 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
     .unique();
 }
 
-async function resolveTherapistIdForActor(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
+async function resolveTherapistIdForActor(
+  ctx: QueryCtx | MutationCtx,
+  clerkUserId: string,
+) {
   const user = await getAppUser(ctx, clerkUserId);
   if (!user || user.deletedAt) return null;
   if (!user.email) return null;
@@ -68,7 +77,9 @@ export const timelineForPatient = query({
     if (!actor || actor.deletedAt) throw new ConvexError("Unauthorized");
     if (!isStaff(actor.role as AppRole)) throw new ConvexError("Forbidden");
 
-    const include = new Set((args.includeTypes ?? []).map((t) => t.toLowerCase()));
+    const include = new Set(
+      (args.includeTypes ?? []).map((t) => t.toLowerCase()),
+    );
     const wantsAll = include.size === 0;
     const allowNotes = canSeeClinicalNotes(actor.role as AppRole);
 
@@ -90,7 +101,12 @@ export const timelineForPatient = query({
           type: "screening",
           title: `${String(s.screeningType).toUpperCase()} · ${s.totalScore}`,
           detail: s.interpretation,
-          meta: { screeningType: s.screeningType, totalScore: s.totalScore, severity: s.severity, highRisk: s.highRisk },
+          meta: {
+            screeningType: s.screeningType,
+            totalScore: s.totalScore,
+            severity: s.severity,
+            highRisk: s.highRisk,
+          },
         });
       }
     }
@@ -111,7 +127,12 @@ export const timelineForPatient = query({
           type: "crisis",
           title: `Crisis flag · ${a.alertType}`,
           detail: a.message,
-          meta: { alertType: a.alertType, severity: a.severity, resolvedAt: a.resolvedAt ?? null, status: a.status },
+          meta: {
+            alertType: a.alertType,
+            severity: a.severity,
+            resolvedAt: a.resolvedAt ?? null,
+            status: a.status,
+          },
         });
       }
     }
@@ -132,7 +153,11 @@ export const timelineForPatient = query({
           type: "treatment_plan",
           title: `Treatment plan v${p.version} · ${p.status}`,
           detail: p.title,
-          meta: { status: p.status, version: p.version, acknowledgedAt: p.patientAcknowledgedAt ?? null },
+          meta: {
+            status: p.status,
+            version: p.version,
+            acknowledgedAt: p.patientAcknowledgedAt ?? null,
+          },
         });
       }
 
@@ -201,7 +226,11 @@ export const timelineForPatient = query({
           detail: allowNotes
             ? `Type: ${n.noteType} · Status: ${n.status}`
             : "Clinical note (redacted for admin staff).",
-          meta: { status: n.status, template: n.template ?? null, noteType: n.noteType },
+          meta: {
+            status: n.status,
+            template: n.template ?? null,
+            noteType: n.noteType,
+          },
         });
       }
     }
@@ -222,14 +251,21 @@ export const timelineForPatient = query({
           type: "appointment",
           title: `Appointment · ${a.status}`,
           detail: `${DateTime.fromMillis(a.startsAt, { zone: "utc" }).toISO()} · ${a.visitType}`,
-          meta: { status: a.status, visitType: a.visitType, startsAt: a.startsAt, endsAt: a.endsAt },
+          meta: {
+            status: a.status,
+            visitType: a.visitType,
+            startsAt: a.startsAt,
+            endsAt: a.endsAt,
+          },
         });
       }
     }
 
     const keyword = (args.keyword ?? "").trim().toLowerCase();
     const filtered = keyword
-      ? events.filter((e) => `${e.title} ${e.detail ?? ""}`.toLowerCase().includes(keyword))
+      ? events.filter((e) =>
+          `${e.title} ${e.detail ?? ""}`.toLowerCase().includes(keyword),
+        )
       : events;
 
     filtered.sort((a, b) => b.ts - a.ts);
@@ -237,14 +273,19 @@ export const timelineForPatient = query({
     // Risk trend (PHQ-9 scores last 12)
     const phq9 = await ctx.db
       .query("screenings")
-      .withIndex("by_patient_type", (q) => q.eq("patientId", args.patientId).eq("screeningType", "phq9"))
+      .withIndex("by_patient_type", (q) =>
+        q.eq("patientId", args.patientId).eq("screeningType", "phq9"),
+      )
       .order("desc")
       .take(12);
 
     const phq9Trend = phq9
       .slice()
       .reverse()
-      .map((s: Doc<"screenings">) => ({ ts: s.completedAt ?? s.createdAt, score: s.totalScore }));
+      .map((s: Doc<"screenings">) => ({
+        ts: s.completedAt ?? s.createdAt,
+        score: s.totalScore,
+      }));
 
     // Last seen (completed session or scheduled?) We treat "completed" appointment as seen.
     const lastCompleted = await ctx.db
@@ -265,13 +306,18 @@ export const timelineForPatient = query({
 });
 
 function mustConfirmBaa() {
-  return (process.env.ANTHROPIC_BAA_CONFIRMED ?? "false").toLowerCase() === "true";
+  return (
+    (process.env.ANTHROPIC_BAA_CONFIRMED ?? "false").toLowerCase() === "true"
+  );
 }
 
 async function callClaude(args: { model: string; prompt: string }) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error("ANTHROPIC_API_KEY is not set.");
-  if (!mustConfirmBaa()) throw new Error("Anthropic BAA not confirmed (set ANTHROPIC_BAA_CONFIRMED=true).");
+  if (!mustConfirmBaa())
+    throw new Error(
+      "Anthropic BAA not confirmed (set ANTHROPIC_BAA_CONFIRMED=true).",
+    );
 
   const resp = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -289,7 +335,8 @@ async function callClaude(args: { model: string; prompt: string }) {
   if (!resp.ok) throw new Error(`Anthropic request failed (${resp.status}).`);
   const body = (await resp.json()) as { content?: Array<{ text?: string }> };
   const content = body.content?.[0]?.text;
-  if (typeof content !== "string") throw new Error("Anthropic response missing text.");
+  if (typeof content !== "string")
+    throw new Error("Anthropic response missing text.");
   return content.trim();
 }
 
@@ -301,13 +348,18 @@ export const getRecentSessionSummary = query({
     if (!isStaff(actor.role as AppRole)) return null;
     if (!canSeeClinicalNotes(actor.role as AppRole)) return null;
 
-    const therapistId = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const therapistId = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     if (!therapistId) return null;
 
     const now = Date.now();
     const cached = await ctx.db
       .query("patientSessionAiSummaries")
-      .withIndex("by_patient_expires", (q) => q.eq("patientId", args.patientId).gte("expiresAt", now))
+      .withIndex("by_patient_expires", (q) =>
+        q.eq("patientId", args.patientId).gte("expiresAt", now),
+      )
       .order("desc")
       .first();
     if (!cached) return null;
@@ -325,7 +377,10 @@ export const getSummaryInput = query({
     if (!isStaff(actor.role as AppRole)) return null;
     if (!canSeeClinicalNotes(actor.role as AppRole)) return null;
 
-    const therapistId = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
+    const therapistId = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
     if (!therapistId) return null;
 
     const notes = await ctx.db
@@ -377,7 +432,8 @@ export const generateRecentSessionSummary = action({
     if (!input) throw new ConvexError("Forbidden");
     const { therapistId, picked, versions } = input;
 
-    const model = process.env.ANTHROPIC_NOTES_MODEL ?? "claude-3-5-sonnet-latest";
+    const model =
+      process.env.ANTHROPIC_NOTES_MODEL ?? "claude-3-5-sonnet-latest";
     const prompt = [
       "You are creating a pre-session clinical refresher for a licensed therapist.",
       "Summarize ONLY what is in the provided note JSON blobs. Do not add facts. Do not diagnose beyond what is stated.",
@@ -424,7 +480,8 @@ export const _writeRecentSummary = mutation({
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Unauthorized");
     if (!isStaff(actor.role as AppRole)) throw new ConvexError("Forbidden");
-    if (!canSeeClinicalNotes(actor.role as AppRole)) throw new ConvexError("Forbidden");
+    if (!canSeeClinicalNotes(actor.role as AppRole))
+      throw new ConvexError("Forbidden");
 
     const now = Date.now();
     await ctx.db.insert("patientSessionAiSummaries", {
@@ -443,7 +500,10 @@ export const _writeRecentSummary = mutation({
       action: "patient_recent_session_summary_generated",
       resourceType: "patient",
       resourceId: args.patientId,
-      metadata: JSON.stringify({ model: args.model, promptVersion: args.promptVersion }),
+      metadata: JSON.stringify({
+        model: args.model,
+        promptVersion: args.promptVersion,
+      }),
       createdAt: now,
     });
 

@@ -43,7 +43,9 @@ export async function GET(request: Request) {
     patientLabel: parsed.data.patientId,
     therapistLabel: user?.fullName ?? "Therapist",
     effectiveAtIso: new Date(plan.effectiveAt ?? plan.createdAt).toISOString(),
-    nextReviewDueIso: plan.nextReviewDueAt ? new Date(plan.nextReviewDueAt).toISOString() : undefined,
+    nextReviewDueIso: plan.nextReviewDueAt
+      ? new Date(plan.nextReviewDueAt).toISOString()
+      : undefined,
     summary: plan.summary ?? "",
     diagnoses: plan.diagnoses ?? [],
     goals: (data?.goals ?? []).map((g: Doc<"treatmentPlanGoals">) => ({
@@ -51,7 +53,9 @@ export async function GET(request: Request) {
       measure: g.measure ?? undefined,
       baseline: g.baseline ?? undefined,
       target: g.target ?? undefined,
-      targetDateIso: g.targetDate ? new Date(g.targetDate).toISOString() : undefined,
+      targetDateIso: g.targetDate
+        ? new Date(g.targetDate).toISOString()
+        : undefined,
       modalities: g.modalities ?? undefined,
       frequency: g.frequency ?? undefined,
     })),

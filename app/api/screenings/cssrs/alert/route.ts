@@ -20,7 +20,8 @@ async function sendEmailAlert(args: {
   reasons: string[];
 }) {
   const resendApiKey = process.env.RESEND_API_KEY;
-  const notifyEmail = process.env.CSSRS_ON_CALL_EMAIL ?? process.env.CLINICAL_ALERT_NOTIFY_EMAIL;
+  const notifyEmail =
+    process.env.CSSRS_ON_CALL_EMAIL ?? process.env.CLINICAL_ALERT_NOTIFY_EMAIL;
   const fromEmail =
     process.env.CSSRS_ALERT_FROM_EMAIL ??
     process.env.CLINICAL_ALERT_FROM_EMAIL ??

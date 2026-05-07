@@ -24,10 +24,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import { getCurrentRole, getDevRoleOverride } from "@/lib/auth/server";
 import { getConvexServerClient } from "@/lib/convex-server";
-import {
-  isStaffRole,
-  normalizeRole,
-} from "@/lib/auth/roles";
+import { isStaffRole, normalizeRole } from "@/lib/auth/roles";
 
 function formatTimeRange(startMs: number, endMs: number) {
   const formatter = new Intl.DateTimeFormat("en-US", {
@@ -76,30 +73,39 @@ export default async function StaffPage() {
   }
 
   const convex = getConvexServerClient();
-  const [openAlerts, todayAppointments, panelPatients, pendingNotes, reminderFailures, schedule] =
-    await Promise.all([
-      convex.query(api.screenings.openClinicalAlerts),
-      convex.query(api.appointments.getTodayForTherapist, {
-        actorClerkUserId: user.id,
-      }),
-      convex.query(api.therapistPatients.getPanelForTherapist, {
-        actorClerkUserId: user.id,
-        limit: 10,
-      }),
-      convex.query(api.notes.getPendingForTherapist, {
-        actorClerkUserId: user.id,
-      }),
-      convex.query(api.reminders.listFailuresForTherapist, {
-        actorClerkUserId: user.id,
-      }),
-      convex.query(api.staffSchedule.getDayForTherapist, {
-        actorClerkUserId: user.id,
-      }),
-    ]);
+  const [
+    openAlerts,
+    todayAppointments,
+    panelPatients,
+    pendingNotes,
+    reminderFailures,
+    schedule,
+  ] = await Promise.all([
+    convex.query(api.screenings.openClinicalAlerts),
+    convex.query(api.appointments.getTodayForTherapist, {
+      actorClerkUserId: user.id,
+    }),
+    convex.query(api.therapistPatients.getPanelForTherapist, {
+      actorClerkUserId: user.id,
+      limit: 10,
+    }),
+    convex.query(api.notes.getPendingForTherapist, {
+      actorClerkUserId: user.id,
+    }),
+    convex.query(api.reminders.listFailuresForTherapist, {
+      actorClerkUserId: user.id,
+    }),
+    convex.query(api.staffSchedule.getDayForTherapist, {
+      actorClerkUserId: user.id,
+    }),
+  ]);
 
   const crisisAlerts =
     role === "supervisor"
-      ? await convex.query(api.crisis.listOpenAlerts, { actorClerkUserId: user.id, limit: 5 })
+      ? await convex.query(api.crisis.listOpenAlerts, {
+          actorClerkUserId: user.id,
+          limit: 5,
+        })
       : [];
 
   if (schedule) {
@@ -115,30 +121,41 @@ export default async function StaffPage() {
             <div className="mb-3 rounded-md border border-destructive/30 bg-destructive/5 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-destructive">
-                  {crisisAlerts.length} active crisis alert{crisisAlerts.length === 1 ? "" : "s"}
+                  {crisisAlerts.length} active crisis alert
+                  {crisisAlerts.length === 1 ? "" : "s"}
                 </p>
                 <Button asChild size="sm" variant="outline">
                   <Link href="/staff/alerts">Review alerts</Link>
                 </Button>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">Alerts include PHI. Follow policy for documentation and follow-up.</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Alerts include PHI. Follow policy for documentation and
+                follow-up.
+              </p>
             </div>
           ) : null}
           <div className="rounded-md border bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-xs text-muted-foreground">Patient feedback (30 days)</p>
+                <p className="text-xs text-muted-foreground">
+                  Patient feedback (30 days)
+                </p>
                 <p className="mt-1 text-sm font-semibold">
-                  {feedback.avgRating ? feedback.avgRating.toFixed(1) : "—"} / 5 · Response rate{" "}
-                  {Math.round(feedback.responseRate * 100)}%
+                  {feedback.avgRating ? feedback.avgRating.toFixed(1) : "—"} / 5
+                  · Response rate {Math.round(feedback.responseRate * 100)}%
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Heard: {feedback.heardRate === null ? "—" : `${Math.round(feedback.heardRate * 100)}%`}
+                  Heard:{" "}
+                  {feedback.heardRate === null
+                    ? "—"
+                    : `${Math.round(feedback.heardRate * 100)}%`}
                 </p>
               </div>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Star className="size-4" aria-hidden="true" />
-                <span>{feedback.responded} responses / {feedback.sent} sent</span>
+                <span>
+                  {feedback.responded} responses / {feedback.sent} sent
+                </span>
               </div>
             </div>
           </div>
@@ -182,13 +199,16 @@ export default async function StaffPage() {
           <div className="mt-4 rounded-md border border-destructive/30 bg-destructive/5 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-destructive">
-                {crisisAlerts.length} active crisis alert{crisisAlerts.length === 1 ? "" : "s"}
+                {crisisAlerts.length} active crisis alert
+                {crisisAlerts.length === 1 ? "" : "s"}
               </p>
               <Button asChild size="sm" variant="outline">
                 <Link href="/staff/alerts">Review alerts</Link>
               </Button>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">Alerts include PHI. Follow policy for documentation and follow-up.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Alerts include PHI. Follow policy for documentation and follow-up.
+            </p>
           </div>
         ) : null}
 
@@ -208,43 +228,71 @@ export default async function StaffPage() {
                     Today
                   </Link>
                 </Button>
-                <Button className="w-full justify-start" variant="outline" asChild>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
                   <Link href="/staff/therapists">
                     <CalendarCheck className="size-4" aria-hidden="true" />
                     Therapist directory
                   </Link>
                 </Button>
-                <Button className="w-full justify-start" variant="outline" asChild>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
                   <Link href="/staff/availability">
                     <CalendarCheck className="size-4" aria-hidden="true" />
                     My availability
                   </Link>
                 </Button>
-                <Button className="w-full justify-start" variant="outline" asChild>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
                   <Link href="/staff/matching">
                     <Users className="size-4" aria-hidden="true" />
                     Matching overrides
                   </Link>
                 </Button>
-                <Button className="w-full justify-start" variant="outline" asChild>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
                   <Link href="/staff/capacity">
                     <ClipboardList className="size-4" aria-hidden="true" />
                     Capacity view
                   </Link>
                 </Button>
-                <Button className="w-full justify-start" variant="outline" asChild>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
                   <Link href="/staff/series-proposals">
                     <ClipboardList className="size-4" aria-hidden="true" />
                     Propose recurring
                   </Link>
                 </Button>
-                <Button className="w-full justify-start" variant="outline" asChild>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
                   <Link href="/staff/supervision">
                     <ClipboardList className="size-4" aria-hidden="true" />
                     Supervision queue
                   </Link>
                 </Button>
-                <Button className="w-full justify-start" variant="outline" asChild>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
                   <Link href="/account">Patient view</Link>
                 </Button>
               </CardContent>
@@ -362,22 +410,28 @@ export default async function StaffPage() {
                             {appointment.noShowRisk === "high" ? (
                               <p className="text-xs text-destructive">
                                 High no-show risk
-                                {typeof appointment.noShowProbability === "number"
+                                {typeof appointment.noShowProbability ===
+                                "number"
                                   ? ` (${Math.round(appointment.noShowProbability * 100)}%)`
                                   : ""}
-                                {appointment.noShowRationale ? ` - ${appointment.noShowRationale}` : ""}
+                                {appointment.noShowRationale
+                                  ? ` - ${appointment.noShowRationale}`
+                                  : ""}
                               </p>
                             ) : null}
                             <p className="text-sm text-muted-foreground">
                               {shortPatientName(appointment.patientDisplayName)}{" "}
-                              · {appointment.modality === "in_person"
+                              ·{" "}
+                              {appointment.modality === "in_person"
                                 ? "In-person"
                                 : "Telehealth"}{" "}
                               · {appointment.status.replaceAll("_", " ")}
                             </p>
                           </div>
                           <Button asChild size="sm" variant="outline">
-                            <Link href={`/staff/session/${appointment.appointmentId}`}>
+                            <Link
+                              href={`/staff/session/${appointment.appointmentId}`}
+                            >
                               Open session
                             </Link>
                           </Button>
@@ -417,11 +471,15 @@ export default async function StaffPage() {
                             <p className="text-xs text-muted-foreground">
                               Last session:{" "}
                               {patient.lastSessionAt
-                                ? new Date(patient.lastSessionAt).toLocaleDateString()
+                                ? new Date(
+                                    patient.lastSessionAt,
+                                  ).toLocaleDateString()
                                 : "—"}{" "}
                               · Next session:{" "}
                               {patient.nextSessionAt
-                                ? new Date(patient.nextSessionAt).toLocaleDateString()
+                                ? new Date(
+                                    patient.nextSessionAt,
+                                  ).toLocaleDateString()
                                 : "—"}
                             </p>
                           </div>
@@ -472,7 +530,9 @@ export default async function StaffPage() {
                                 }
                               >
                                 {note.sessionDate
-                                  ? new Date(note.sessionDate).toLocaleDateString()
+                                  ? new Date(
+                                      note.sessionDate,
+                                    ).toLocaleDateString()
                                   : "Session date TBD"}{" "}
                                 · {note.status.replaceAll("_", " ")}
                               </p>
@@ -513,7 +573,10 @@ export default async function StaffPage() {
                   </Button>
                   <Button asChild variant="outline" className="justify-start">
                     <Link href="/staff/actions/message">
-                      <MessageSquareText className="size-4" aria-hidden="true" />
+                      <MessageSquareText
+                        className="size-4"
+                        aria-hidden="true"
+                      />
                       Message a patient
                     </Link>
                   </Button>

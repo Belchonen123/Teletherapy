@@ -8,7 +8,9 @@ import { getConvexServerClient } from "@/lib/convex-server";
 import { requireRole } from "@/lib/auth/server";
 
 function toStringValue(raw: FormDataEntryValue | null) {
-  return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : undefined;
+  return typeof raw === "string" && raw.trim().length > 0
+    ? raw.trim()
+    : undefined;
 }
 
 function toNumberValue(raw: FormDataEntryValue | null) {
@@ -19,7 +21,12 @@ function toNumberValue(raw: FormDataEntryValue | null) {
 
 type VisitType = "initial" | "individual" | "family" | "group";
 function asVisitTypes(values: string[]) {
-  const allowed = new Set<VisitType>(["initial", "individual", "family", "group"]);
+  const allowed = new Set<VisitType>([
+    "initial",
+    "individual",
+    "family",
+    "group",
+  ]);
   return values.filter((v): v is VisitType => allowed.has(v as VisitType));
 }
 
@@ -35,7 +42,8 @@ export async function saveWeeklyAvailabilityRule(input: {
 
   await requireRole(["therapist", "supervisor", "admin"]);
 
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York";
+  const tz =
+    Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York";
 
   await getConvexServerClient().mutation(api.availability.upsertWeeklyRule, {
     actorClerkUserId: userId,
@@ -50,17 +58,22 @@ export async function saveWeeklyAvailabilityRule(input: {
   revalidatePath("/staff/availability");
 }
 
-export async function updateTherapistAvailabilityPreferences(formData: FormData) {
+export async function updateTherapistAvailabilityPreferences(
+  formData: FormData,
+) {
   const { userId } = await auth();
   if (!userId) throw new Error("You must be signed in.");
 
   await requireRole(["therapist", "supervisor", "admin"]);
 
-  await getConvexServerClient().mutation(api.availability.setTherapistPreferences, {
-    actorClerkUserId: userId,
-    timezone: toStringValue(formData.get("timezone")),
-    bufferMinutes: toNumberValue(formData.get("bufferMinutes")),
-  });
+  await getConvexServerClient().mutation(
+    api.availability.setTherapistPreferences,
+    {
+      actorClerkUserId: userId,
+      timezone: toStringValue(formData.get("timezone")),
+      bufferMinutes: toNumberValue(formData.get("bufferMinutes")),
+    },
+  );
 
   revalidatePath("/staff/availability");
 }
@@ -71,7 +84,10 @@ export async function createAvailabilityOneOffBlock(formData: FormData) {
 
   await requireRole(["therapist", "supervisor", "admin"]);
 
-  const timezone = toStringValue(formData.get("timezone")) ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "America/New_York";
+  const timezone =
+    toStringValue(formData.get("timezone")) ??
+    Intl.DateTimeFormat().resolvedOptions().timeZone ??
+    "America/New_York";
   const dateLocal = toStringValue(formData.get("dateLocal"));
   const startTimeLocal = toStringValue(formData.get("startTimeLocal"));
   const endTimeLocal = toStringValue(formData.get("endTimeLocal"));
@@ -98,7 +114,10 @@ export async function createAvailabilityVacationBlock(formData: FormData) {
 
   await requireRole(["therapist", "supervisor", "admin"]);
 
-  const timezone = toStringValue(formData.get("timezone")) ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "America/New_York";
+  const timezone =
+    toStringValue(formData.get("timezone")) ??
+    Intl.DateTimeFormat().resolvedOptions().timeZone ??
+    "America/New_York";
   const startDateLocal = toStringValue(formData.get("startDateLocal"));
   const endDateLocal = toStringValue(formData.get("endDateLocal"));
 

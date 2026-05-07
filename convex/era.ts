@@ -1,5 +1,11 @@
 import { ConvexError, v } from "convex/values";
-import { action, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  action,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { api } from "./_generated/api";
 
@@ -44,7 +50,9 @@ function toCents(value: string | undefined) {
 function splitSegments(raw: string) {
   const cleaned = raw.trim();
   // Most 835 files use ~, but some use newline. We accept either.
-  const segs = cleaned.includes("~") ? cleaned.split("~") : cleaned.split(/\r?\n/);
+  const segs = cleaned.includes("~")
+    ? cleaned.split("~")
+    : cleaned.split(/\r?\n/);
   return segs.map((s) => s.trim()).filter(Boolean);
 }
 
@@ -79,7 +87,10 @@ type ParsedClp = {
   services: ParsedSvc[];
 };
 
-function parse835(raw: string): { payerName: string | null; claims: ParsedClp[] } {
+function parse835(raw: string): {
+  payerName: string | null;
+  claims: ParsedClp[];
+} {
   const segments = splitSegments(raw);
   let payerName: string | null = null;
   const claims: ParsedClp[] = [];
@@ -154,7 +165,8 @@ function parse835(raw: string): { payerName: string | null; claims: ParsedClp[] 
       const comp = parts[1] ?? "";
       // HC:99213:25:95
       const [qual, cpt, ...mods] = comp.split(":");
-      const normalizedCpt = qual === "HC" ? (cpt ?? "").trim() : cpt?.trim() ?? null;
+      const normalizedCpt =
+        qual === "HC" ? (cpt ?? "").trim() : (cpt?.trim() ?? null);
       currentSvc = {
         cpt: normalizedCpt || null,
         modifiers: mods.filter(Boolean).map((m) => m.trim()),
@@ -175,16 +187,45 @@ function parse835(raw: string): { payerName: string | null; claims: ParsedClp[] 
   return { payerName, claims };
 }
 
-function categorizeDenial(args: { status: string; adjustmentsJson?: string | null; reasonText?: string | null }) {
+function categorizeDenial(args: {
+  status: string;
+  adjustmentsJson?: string | null;
+  reasonText?: string | null;
+}) {
   // Heuristic-only starter. We'll refine with payer rules later.
-  const text = `${args.reasonText ?? ""} ${(args.adjustmentsJson ?? "")}`.toLowerCase();
+  const text =
+    `${args.reasonText ?? ""} ${args.adjustmentsJson ?? ""}`.toLowerCase();
   if (args.status !== "denied") return null;
-  if (text.includes("auth") || text.includes("prior authorization") || text.includes("requires_prior_auth")) return "auth" as const;
-  if (text.includes("eligib") || text.includes("member") || text.includes("coverage") || text.includes("plan terminated")) return "eligibility" as const;
-  if (text.includes("timely") || text.includes("filing")) return "timely_filing" as const;
-  if (text.includes("medical necessity") || text.includes("necessity")) return "medical_necessity" as const;
-  if (text.includes("document") || text.includes("note") || text.includes("records")) return "documentation" as const;
-  if (text.includes("coding") || text.includes("cpt") || text.includes("modifier") || text.includes("pos")) return "coding" as const;
+  if (
+    text.includes("auth") ||
+    text.includes("prior authorization") ||
+    text.includes("requires_prior_auth")
+  )
+    return "auth" as const;
+  if (
+    text.includes("eligib") ||
+    text.includes("member") ||
+    text.includes("coverage") ||
+    text.includes("plan terminated")
+  )
+    return "eligibility" as const;
+  if (text.includes("timely") || text.includes("filing"))
+    return "timely_filing" as const;
+  if (text.includes("medical necessity") || text.includes("necessity"))
+    return "medical_necessity" as const;
+  if (
+    text.includes("document") ||
+    text.includes("note") ||
+    text.includes("records")
+  )
+    return "documentation" as const;
+  if (
+    text.includes("coding") ||
+    text.includes("cpt") ||
+    text.includes("modifier") ||
+    text.includes("pos")
+  )
+    return "coding" as const;
   return "other" as const;
 }
 
@@ -197,7 +238,10 @@ async function findClaimByExternalId(ctx: QueryCtx, externalId: string) {
 }
 
 async function getPolicy(ctx: QueryCtx) {
-  const existing = await ctx.db.query("practicePolicies").withIndex("by_key", (q) => q.eq("key", "default")).unique();
+  const existing = await ctx.db
+    .query("practicePolicies")
+    .withIndex("by_key", (q) => q.eq("key", "default"))
+    .unique();
   return existing ?? { autoWriteOffSmallBalanceCents: 0 };
 }
 
@@ -209,7 +253,8 @@ export const ingest835 = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const receivedAt = Date.now();
     const fileHash = fnv1aHex(args.raw835);
@@ -230,29 +275,51 @@ export const ingest835 = mutation({
       parsedOk: Boolean(parsed && !parseError),
       parseError,
       totalClaimPayments: parsed ? parsed.claims.length : 0,
-      totalPaidCents: parsed ? parsed.claims.reduce((s, c) => s + (c.totalPaidCents ?? 0), 0) : 0,
+      totalPaidCents: parsed
+        ? parsed.claims.reduce((s, c) => s + (c.totalPaidCents ?? 0), 0)
+        : 0,
       createdByClerkUserId: args.actorClerkUserId,
       createdAt: receivedAt,
     });
 
-    await audit(ctx, args.actorClerkUserId, "era.ingested", "eraFile", String(eraFileId), {
-      payerName: parsed?.payerName ?? null,
-      claimCount: parsed?.claims.length ?? 0,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "era.ingested",
+      "eraFile",
+      String(eraFileId),
+      {
+        payerName: parsed?.payerName ?? null,
+        claimCount: parsed?.claims.length ?? 0,
+      },
+    );
 
     if (!parsed || parseError) {
       return { eraFileId, parsedOk: false };
     }
 
     const policy = await getPolicy(ctx);
-    const writeOffThreshold = Math.max(0, Math.floor(policy.autoWriteOffSmallBalanceCents ?? 0));
+    const writeOffThreshold = Math.max(
+      0,
+      Math.floor(policy.autoWriteOffSmallBalanceCents ?? 0),
+    );
 
     for (const clp of parsed.claims) {
-      const externalId = clp.clearinghouseClaimId ? clp.clearinghouseClaimId.trim() : null;
-      const claim = externalId ? await findClaimByExternalId(ctx, externalId) : null;
+      const externalId = clp.clearinghouseClaimId
+        ? clp.clearinghouseClaimId.trim()
+        : null;
+      const claim = externalId
+        ? await findClaimByExternalId(ctx, externalId)
+        : null;
 
-      const submissionToPaymentDays =
-        claim?.submittedAt ? Math.max(0, Math.floor((receivedAt - claim.submittedAt) / (24 * 60 * 60 * 1000))) : undefined;
+      const submissionToPaymentDays = claim?.submittedAt
+        ? Math.max(
+            0,
+            Math.floor(
+              (receivedAt - claim.submittedAt) / (24 * 60 * 60 * 1000),
+            ),
+          )
+        : undefined;
 
       const eraClaimPaymentId = await ctx.db.insert("eraClaimPayments", {
         eraFileId,
@@ -266,7 +333,9 @@ export const ingest835 = mutation({
         totalChargeCents: clp.totalChargeCents ?? undefined,
         totalPaidCents: clp.totalPaidCents,
         patientResponsibilityCents: clp.patientRespCents ?? undefined,
-        adjustmentsJson: clp.adjustments.length ? JSON.stringify(clp.adjustments) : undefined,
+        adjustmentsJson: clp.adjustments.length
+          ? JSON.stringify(clp.adjustments)
+          : undefined,
         submissionToPaymentDays,
         createdAt: receivedAt,
       });
@@ -305,18 +374,29 @@ export const ingest835 = mutation({
           status: next,
           denialCodesJson: denialCodesJson ?? claim.denialCodesJson,
           denialCategory: denialCategory ?? claim.denialCategory,
-          denialReasonText: clp.status === "denied" ? "Denied (835 ERA)" : claim.denialReasonText,
-          denialReceivedAt: clp.status === "denied" ? receivedAt : claim.denialReceivedAt,
+          denialReasonText:
+            clp.status === "denied"
+              ? "Denied (835 ERA)"
+              : claim.denialReasonText,
+          denialReceivedAt:
+            clp.status === "denied" ? receivedAt : claim.denialReceivedAt,
           updatedAt: receivedAt,
         });
       }
 
       // Auto-post to charges by claim linkage (batch).
-      const claimChargeIds: Id<"charges">[] = claim ? (claim.chargeIds as Id<"charges">[]) : [];
+      const claimChargeIds: Id<"charges">[] = claim
+        ? (claim.chargeIds as Id<"charges">[])
+        : [];
 
       // Patient responsibility (coinsurance/deductible) can be billed to the patient after ERA.
       // We store it on charges (split evenly for now) so statements can be generated.
-      if (claim && typeof clp.patientRespCents === "number" && clp.patientRespCents > 0 && claimChargeIds.length) {
+      if (
+        claim &&
+        typeof clp.patientRespCents === "number" &&
+        clp.patientRespCents > 0 &&
+        claimChargeIds.length
+      ) {
         const each = Math.ceil(clp.patientRespCents / claimChargeIds.length);
         for (const chargeId of claimChargeIds) {
           const charge = await ctx.db.get(chargeId);
@@ -345,7 +425,12 @@ export const ingest835 = mutation({
           });
           void postingId;
           await ctx.db.patch(chargeId, {
-            status: clp.status === "paid" ? "paid" : clp.status === "denied" ? "denied" : charge.status,
+            status:
+              clp.status === "paid"
+                ? "paid"
+                : clp.status === "denied"
+                  ? "denied"
+                  : charge.status,
             paidAt: clp.status === "paid" ? receivedAt : charge.paidAt,
             deniedAt: clp.status === "denied" ? receivedAt : charge.deniedAt,
             updatedAt: receivedAt,
@@ -356,23 +441,25 @@ export const ingest835 = mutation({
       // SVC lines: try to match by CPT to a charge in the claim batch. (Placeholder matching.)
       for (const svc of services) {
         const matchChargeId =
-          claimChargeIds.length === 1
-            ? claimChargeIds[0]
-            : null;
+          claimChargeIds.length === 1 ? claimChargeIds[0] : null;
 
         const eraSvcId = await ctx.db.insert("eraServiceLines", {
           eraClaimPaymentId,
           claimId: claim?._id,
           chargeId: matchChargeId ?? undefined,
           matched: Boolean(matchChargeId),
-          matchNote: matchChargeId ? undefined : "No charge match (placeholder matching).",
+          matchNote: matchChargeId
+            ? undefined
+            : "No charge match (placeholder matching).",
           cpt: svc.cpt ?? undefined,
           modifiers: svc.modifiers.length ? svc.modifiers : undefined,
           revenueCode: undefined,
           lineChargeCents: svc.lineChargeCents ?? undefined,
           linePaidCents: svc.linePaidCents,
           allowedCents: svc.allowedCents ?? undefined,
-          adjustmentsJson: svc.adjustments.length ? JSON.stringify(svc.adjustments) : undefined,
+          adjustmentsJson: svc.adjustments.length
+            ? JSON.stringify(svc.adjustments)
+            : undefined,
           createdAt: receivedAt,
         });
 
@@ -389,8 +476,10 @@ export const ingest835 = mutation({
           const charge = await ctx.db.get(matchChargeId);
           if (charge) {
             const expected = charge.expectedReimbursementCents ?? null;
-            const delta = expected !== null ? expected - svc.linePaidCents : null;
-            const autoWriteOff = delta !== null && delta > 0 && delta <= writeOffThreshold;
+            const delta =
+              expected !== null ? expected - svc.linePaidCents : null;
+            const autoWriteOff =
+              delta !== null && delta > 0 && delta <= writeOffThreshold;
 
             await ctx.db.patch(matchChargeId, {
               status: svc.linePaidCents > 0 ? "paid" : charge.status,
@@ -412,12 +501,15 @@ export const listUnmatched = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 50)));
     const rows = await ctx.db
       .query("eraClaimPayments")
-      .withIndex("by_matched", (q) => q.eq("matched", false).gte("createdAt", 0))
+      .withIndex("by_matched", (q) =>
+        q.eq("matched", false).gte("createdAt", 0),
+      )
       .order("desc")
       .take(limit);
     return rows;
@@ -429,7 +521,8 @@ export const opsMetrics = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return null;
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const days = Math.max(1, Math.min(90, Math.floor(args.days ?? 30)));
     const since = Date.now() - days * 24 * 60 * 60 * 1000;
@@ -439,10 +532,23 @@ export const opsMetrics = query({
       .withIndex("by_created_at", (q) => q.gte("createdAt", since))
       .collect();
 
-    const byPayer: Record<string, { total: number; paid: number; denied: number; avgDaysToPay: number | null }> = {};
+    const byPayer: Record<
+      string,
+      {
+        total: number;
+        paid: number;
+        denied: number;
+        avgDaysToPay: number | null;
+      }
+    > = {};
     for (const p of payments) {
       const payer = p.payerName ?? "Unknown";
-      const bucket = (byPayer[payer] ??= { total: 0, paid: 0, denied: 0, avgDaysToPay: null });
+      const bucket = (byPayer[payer] ??= {
+        total: 0,
+        paid: 0,
+        denied: 0,
+        avgDaysToPay: null,
+      });
       bucket.total += 1;
       if (p.status === "paid") bucket.paid += 1;
       if (p.status === "denied") bucket.denied += 1;
@@ -450,11 +556,15 @@ export const opsMetrics = query({
 
     // Compute simple avg timeliness per payer.
     for (const payer of Object.keys(byPayer)) {
-      const rows = payments.filter((p) => (p.payerName ?? "Unknown") === payer).filter((p) => typeof p.submissionToPaymentDays === "number");
+      const rows = payments
+        .filter((p) => (p.payerName ?? "Unknown") === payer)
+        .filter((p) => typeof p.submissionToPaymentDays === "number");
       if (!rows.length) {
         byPayer[payer]!.avgDaysToPay = null;
       } else {
-        const avg = rows.reduce((s, r) => s + (r.submissionToPaymentDays ?? 0), 0) / rows.length;
+        const avg =
+          rows.reduce((s, r) => s + (r.submissionToPaymentDays ?? 0), 0) /
+          rows.length;
         byPayer[payer]!.avgDaysToPay = Math.round(avg * 10) / 10;
       }
     }
@@ -473,7 +583,8 @@ export const revenueSummary = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return null;
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const days = Math.max(1, Math.min(365, Math.floor(args.days ?? 30)));
     const since = Date.now() - days * 24 * 60 * 60 * 1000;
@@ -485,16 +596,32 @@ export const revenueSummary = query({
 
     // Preload referenced charges and ERA service lines.
     const chargeIds = Array.from(new Set(postings.map((p) => p.chargeId)));
-    const charges = await Promise.all(chargeIds.map(async (id) => ({ id, row: await ctx.db.get(id) })));
-    const chargeById = new Map(charges.filter((c) => c.row).map((c) => [c.id, c.row!]));
+    const charges = await Promise.all(
+      chargeIds.map(async (id) => ({ id, row: await ctx.db.get(id) })),
+    );
+    const chargeById = new Map(
+      charges.filter((c) => c.row).map((c) => [c.id, c.row!]),
+    );
 
-    const eraSvcIds = Array.from(new Set(postings.map((p) => p.eraServiceLineId).filter(Boolean))) as Array<Id<"eraServiceLines">>;
-    const eraSvcs = await Promise.all(eraSvcIds.map(async (id) => ({ id, row: await ctx.db.get(id) })));
-    const svcById = new Map(eraSvcs.filter((s) => s.row).map((s) => [s.id, s.row!]));
+    const eraSvcIds = Array.from(
+      new Set(postings.map((p) => p.eraServiceLineId).filter(Boolean)),
+    ) as Array<Id<"eraServiceLines">>;
+    const eraSvcs = await Promise.all(
+      eraSvcIds.map(async (id) => ({ id, row: await ctx.db.get(id) })),
+    );
+    const svcById = new Map(
+      eraSvcs.filter((s) => s.row).map((s) => [s.id, s.row!]),
+    );
 
-    const claimPaymentIds = Array.from(new Set(eraSvcs.map((s) => s.row?.eraClaimPaymentId).filter(Boolean))) as Array<Id<"eraClaimPayments">>;
-    const claimPayments = await Promise.all(claimPaymentIds.map(async (id) => ({ id, row: await ctx.db.get(id) })));
-    const payById = new Map(claimPayments.filter((p) => p.row).map((p) => [p.id, p.row!]));
+    const claimPaymentIds = Array.from(
+      new Set(eraSvcs.map((s) => s.row?.eraClaimPaymentId).filter(Boolean)),
+    ) as Array<Id<"eraClaimPayments">>;
+    const claimPayments = await Promise.all(
+      claimPaymentIds.map(async (id) => ({ id, row: await ctx.db.get(id) })),
+    );
+    const payById = new Map(
+      claimPayments.filter((p) => p.row).map((p) => [p.id, p.row!]),
+    );
 
     const byTherapist: Record<string, number> = {};
     const byPayer: Record<string, number> = {};
@@ -504,7 +631,8 @@ export const revenueSummary = query({
       const ch = chargeById.get(p.chargeId);
       if (!ch) continue;
       const therapistKey = String(ch.therapistId);
-      byTherapist[therapistKey] = (byTherapist[therapistKey] ?? 0) + p.paidCents;
+      byTherapist[therapistKey] =
+        (byTherapist[therapistKey] ?? 0) + p.paidCents;
 
       let payerName = "Unknown";
       if (p.eraServiceLineId) {
@@ -513,7 +641,8 @@ export const revenueSummary = query({
         payerName = cp?.payerName ?? "Unknown";
       }
       byPayer[payerName] = (byPayer[payerName] ?? 0) + p.paidCents;
-      byTherapistPayer[`${therapistKey}::${payerName}`] = (byTherapistPayer[`${therapistKey}::${payerName}`] ?? 0) + p.paidCents;
+      byTherapistPayer[`${therapistKey}::${payerName}`] =
+        (byTherapistPayer[`${therapistKey}::${payerName}`] ?? 0) + p.paidCents;
     }
 
     return {
@@ -534,9 +663,14 @@ export const sendDailyEraSummaryEmail = action({
     const toEmail = process.env.BILLING_DAILY_SUMMARY_TO_EMAIL;
     if (!apiKey || !toEmail) return { status: "skipped" as const };
 
-    const hours = Math.max(1, Math.min(72, Math.floor(args.lookbackHours ?? 24)));
+    const hours = Math.max(
+      1,
+      Math.min(72, Math.floor(args.lookbackHours ?? 24)),
+    );
     const since = Date.now() - hours * 60 * 60 * 1000;
-    const payments = await ctx.runQuery(api.era._listPaymentsSinceInternal, { since });
+    const payments = await ctx.runQuery(api.era._listPaymentsSinceInternal, {
+      since,
+    });
 
     const total = payments.length;
     const matched = payments.filter((p) => p.matched).length;
@@ -554,7 +688,10 @@ export const sendDailyEraSummaryEmail = action({
     const lines = Object.entries(byPayer)
       .sort((a, b) => b[1].paidCents - a[1].paidCents)
       .slice(0, 10)
-      .map(([payer, s]) => `- ${payer}: ${s.count} payments, $${(s.paidCents / 100).toFixed(2)}`)
+      .map(
+        ([payer, s]) =>
+          `- ${payer}: ${s.count} payments, $${(s.paidCents / 100).toFixed(2)}`,
+      )
       .join("\n");
 
     const text = [
@@ -575,14 +712,19 @@ export const sendDailyEraSummaryEmail = action({
       const { Resend } = await import("resend");
       const resend = new Resend(apiKey);
       await resend.emails.send({
-        from: process.env.BILLING_DAILY_SUMMARY_FROM_EMAIL ?? "Teletherapy <billing@resend.dev>",
+        from:
+          process.env.BILLING_DAILY_SUMMARY_FROM_EMAIL ??
+          "Teletherapy <billing@resend.dev>",
         to: toEmail,
         subject: `ERA summary - last ${hours}h`,
         text,
       });
       return { status: "sent" as const };
     } catch (e) {
-      return { status: "failed" as const, error: e instanceof Error ? e.message : "Email failed" };
+      return {
+        status: "failed" as const,
+        error: e instanceof Error ? e.message : "Email failed",
+      };
     }
   },
 });

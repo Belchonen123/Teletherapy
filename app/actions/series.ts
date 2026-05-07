@@ -57,4 +57,3 @@ export async function cancelOccurrenceAction(formData: FormData) {
 
   revalidatePath("/patient/appointments");
 }
-

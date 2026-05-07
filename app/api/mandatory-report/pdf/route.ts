@@ -4,7 +4,10 @@ import { z } from "zod";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { buildMandatoryReportPdf } from "@/lib/mandatory-report-pdf";
-import { patientStateFromEncrypted, type MandatoryReportForm } from "@/lib/mandatory-reporting";
+import {
+  patientStateFromEncrypted,
+  type MandatoryReportForm,
+} from "@/lib/mandatory-reporting";
 import { getConvexServerClient } from "@/lib/convex-server";
 
 export const runtime = "nodejs";
@@ -31,7 +34,9 @@ export async function GET(request: Request) {
   if (!userId) return new Response("Unauthorized", { status: 401 });
 
   const url = new URL(request.url);
-  const parsed = schema.safeParse({ reportId: url.searchParams.get("reportId") });
+  const parsed = schema.safeParse({
+    reportId: url.searchParams.get("reportId"),
+  });
   if (!parsed.success) return new Response("Bad request", { status: 400 });
 
   const client = getConvexServerClient();
@@ -41,17 +46,24 @@ export async function GET(request: Request) {
   });
   if (!report) return new Response("Not found", { status: 404 });
 
-  const patient = await client.query(api.patients.getByIdForStaff, {
-    actorClerkUserId: userId,
-    patientId: report.patientId as Id<"patients">,
-  }).catch(() => null);
+  const patient = await client
+    .query(api.patients.getByIdForStaff, {
+      actorClerkUserId: userId,
+      patientId: report.patientId as Id<"patients">,
+    })
+    .catch(() => null);
 
-  const state = patientStateFromEncrypted(patient?.patient?.encryptedStateOfResidence);
+  const state = patientStateFromEncrypted(
+    patient?.patient?.encryptedStateOfResidence,
+  );
   const user = await currentUser();
 
   const ctx = (() => {
     try {
-      return JSON.parse(report.contextJson ?? "{}") as { transcriptSnippets?: string[]; priorNoteRefs?: string[] };
+      return JSON.parse(report.contextJson ?? "{}") as {
+        transcriptSnippets?: string[];
+        priorNoteRefs?: string[];
+      };
     } catch {
       return {};
     }
@@ -67,8 +79,12 @@ export async function GET(request: Request) {
 
   const pdfBytes = await buildMandatoryReportPdf({
     state,
-    reportType: report.reportType as "child_abuse" | "elder_abuse" | "duty_to_warn",
-    patientLabel: (patient?.patient?.displayName as string) ?? String(report.patientId),
+    reportType: report.reportType as
+      | "child_abuse"
+      | "elder_abuse"
+      | "duty_to_warn",
+    patientLabel:
+      (patient?.patient?.displayName as string) ?? String(report.patientId),
     therapistLabel: user?.fullName ?? "Clinician",
     initiatedAtIso: new Date(report.createdAt).toISOString(),
     form,
@@ -97,7 +113,7 @@ export async function GET(request: Request) {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": "inline; filename=\"mandatory-report.pdf\"",
+      "Content-Disposition": 'inline; filename="mandatory-report.pdf"',
     },
   });
 }

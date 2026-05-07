@@ -2,7 +2,13 @@
 
 import { DateTime } from "luxon";
 import { useMemo, useState } from "react";
-import { CalendarPlus, Minus, Plus, ShieldBan, Stethoscope } from "lucide-react";
+import {
+  CalendarPlus,
+  Minus,
+  Plus,
+  ShieldBan,
+  Stethoscope,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -138,7 +144,9 @@ export function WeeklyAvailabilityGrid(props: Props) {
               >
                 <Minus className="size-4" aria-hidden="true" />
               </Button>
-              <span className="min-w-24 text-sm">{minutesToLabel(startMinute)}</span>
+              <span className="min-w-24 text-sm">
+                {minutesToLabel(startMinute)}
+              </span>
               <Button
                 type="button"
                 variant="outline"
@@ -163,7 +171,9 @@ export function WeeklyAvailabilityGrid(props: Props) {
               >
                 <Minus className="size-4" aria-hidden="true" />
               </Button>
-              <span className="min-w-24 text-sm">{minutesToLabel(endMinute)}</span>
+              <span className="min-w-24 text-sm">
+                {minutesToLabel(endMinute)}
+              </span>
               <Button
                 type="button"
                 variant="outline"
@@ -181,7 +191,9 @@ export function WeeklyAvailabilityGrid(props: Props) {
             <select
               className="h-10 rounded-md border border-input bg-background px-3 text-sm"
               value={status}
-              onChange={(e) => setStatus(e.target.value as WeeklyRule["status"])}
+              onChange={(e) =>
+                setStatus(e.target.value as WeeklyRule["status"])
+              }
             >
               <option value="available">Available</option>
               <option value="in_person_only">In-person only</option>
@@ -251,8 +263,12 @@ export function WeeklyAvailabilityGrid(props: Props) {
                       >
                         <div className="min-w-0">
                           <p className="inline-flex items-center gap-2 font-medium">
-                            <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
-                            {minutesToLabel(rule.startMinuteLocal)} - {minutesToLabel(rule.endMinuteLocal)}
+                            <Icon
+                              className="size-4 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                            {minutesToLabel(rule.startMinuteLocal)} -{" "}
+                            {minutesToLabel(rule.endMinuteLocal)}
                             <span className="ml-2 text-xs text-muted-foreground capitalize">
                               {rule.status.replaceAll("_", " ")}
                             </span>
@@ -279,4 +295,3 @@ export function WeeklyAvailabilityGrid(props: Props) {
     </div>
   );
 }
-

@@ -16,7 +16,10 @@ export default async function StaffNotesPage() {
   if (!userId) redirect("/staff/sign-in");
 
   const convex = getConvexServerClient();
-  const rows = await convex.query(api.structuredNotes.listUnsignedForTherapist, { actorClerkUserId: userId });
+  const rows = await convex.query(
+    api.structuredNotes.listUnsignedForTherapist,
+    { actorClerkUserId: userId },
+  );
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
@@ -37,22 +40,46 @@ export default async function StaffNotesPage() {
           </CardHeader>
           <CardContent className="space-y-2">
             {!rows.length ? (
-              <p className="text-sm text-muted-foreground">No unsigned notes right now.</p>
+              <p className="text-sm text-muted-foreground">
+                No unsigned notes right now.
+              </p>
             ) : (
               rows.map((r) => (
-                <div key={String(r.noteId)} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
+                <div
+                  key={String(r.noteId)}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3"
+                >
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold">Note {String(r.noteId).slice(0, 6)}…</p>
+                    <p className="text-sm font-semibold">
+                      Note {String(r.noteId).slice(0, 6)}…
+                    </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Status: {r.status.replaceAll("_", " ")} · Age: {Math.round(r.ageHours)}h
+                      Status: {r.status.replaceAll("_", " ")} · Age:{" "}
+                      {Math.round(r.ageHours)}h
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant={r.ageHours >= 72 ? "destructive" : r.ageHours >= 48 ? "secondary" : "outline"}>
-                      {r.ageHours >= 72 ? "72h+" : r.ageHours >= 48 ? "48h+" : r.ageHours >= 24 ? "24h+" : "<24h"}
+                    <Badge
+                      variant={
+                        r.ageHours >= 72
+                          ? "destructive"
+                          : r.ageHours >= 48
+                            ? "secondary"
+                            : "outline"
+                      }
+                    >
+                      {r.ageHours >= 72
+                        ? "72h+"
+                        : r.ageHours >= 48
+                          ? "48h+"
+                          : r.ageHours >= 24
+                            ? "24h+"
+                            : "<24h"}
                     </Badge>
                     <Button asChild size="sm" variant="outline">
-                      <Link href={`/staff/notes/${String(r.noteId)}`}>Open</Link>
+                      <Link href={`/staff/notes/${String(r.noteId)}`}>
+                        Open
+                      </Link>
                     </Button>
                   </div>
                 </div>
@@ -64,4 +91,3 @@ export default async function StaffNotesPage() {
     </main>
   );
 }
-

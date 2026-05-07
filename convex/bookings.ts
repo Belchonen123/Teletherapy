@@ -51,14 +51,20 @@ function isCoveredByWeeklyRule(args: {
   modality: "telehealth" | "in_person";
 }) {
   if (args.rule.kind !== "weekly_rule") return false;
-  if (args.rule.status !== "available" && args.rule.status !== "in_person_only") return false;
-  if (args.rule.status === "in_person_only" && args.modality === "telehealth") return false;
+  if (args.rule.status !== "available" && args.rule.status !== "in_person_only")
+    return false;
+  if (args.rule.status === "in_person_only" && args.modality === "telehealth")
+    return false;
 
   const zone = args.rule.timezone;
   assertZone(zone);
 
-  const startLocal = DateTime.fromMillis(args.startUtcMs, { zone: "utc" }).setZone(zone);
-  const endLocal = DateTime.fromMillis(args.endUtcMs, { zone: "utc" }).setZone(zone);
+  const startLocal = DateTime.fromMillis(args.startUtcMs, {
+    zone: "utc",
+  }).setZone(zone);
+  const endLocal = DateTime.fromMillis(args.endUtcMs, { zone: "utc" }).setZone(
+    zone,
+  );
   if (!startLocal.isValid || !endLocal.isValid) return false;
 
   // Weekly rules are within a single local day.
@@ -78,7 +84,10 @@ function isCoveredByWeeklyRule(args: {
   if (endMinuteLocal > ruleEnd) return false;
 
   const allowedVisitTypes = args.rule.visitTypes ?? [];
-  if (allowedVisitTypes.length > 0 && !allowedVisitTypes.includes(args.visitType)) {
+  if (
+    allowedVisitTypes.length > 0 &&
+    !allowedVisitTypes.includes(args.visitType)
+  ) {
     return false;
   }
 
@@ -98,7 +107,9 @@ function overlapsBlock(args: {
     const startDate = args.item.startDateLocal;
     const endDate = args.item.endDateLocal;
     if (!startDate || !endDate) return false;
-    const startLocalDay = DateTime.fromMillis(args.startUtcMs, { zone: "utc" }).setZone(zone).toISODate();
+    const startLocalDay = DateTime.fromMillis(args.startUtcMs, { zone: "utc" })
+      .setZone(zone)
+      .toISODate();
     if (!startLocalDay) return false;
     return startLocalDay >= startDate && startLocalDay <= endDate;
   }
@@ -110,10 +121,15 @@ function overlapsBlock(args: {
     if (!dateLocal || !st || !et) return false;
     const startMin = timeToMinutes(st);
     const endMin = timeToMinutes(et);
-    if (startMin === null || endMin === null || endMin <= startMin) return false;
+    if (startMin === null || endMin === null || endMin <= startMin)
+      return false;
 
-    const startLocal = DateTime.fromMillis(args.startUtcMs, { zone: "utc" }).setZone(zone);
-    const endLocal = DateTime.fromMillis(args.endUtcMs, { zone: "utc" }).setZone(zone);
+    const startLocal = DateTime.fromMillis(args.startUtcMs, {
+      zone: "utc",
+    }).setZone(zone);
+    const endLocal = DateTime.fromMillis(args.endUtcMs, {
+      zone: "utc",
+    }).setZone(zone);
     if (!startLocal.isValid || !endLocal.isValid) return false;
     if (startLocal.toISODate() !== dateLocal) return false;
 
@@ -122,7 +138,10 @@ function overlapsBlock(args: {
     const candidateStart = startLocal;
     const candidateEnd = endLocal;
 
-    return blockStart.toMillis() < candidateEnd.toMillis() && blockEnd.toMillis() > candidateStart.toMillis();
+    return (
+      blockStart.toMillis() < candidateEnd.toMillis() &&
+      blockEnd.toMillis() > candidateStart.toMillis()
+    );
   }
 
   return false;
@@ -133,14 +152,24 @@ export const book = mutation({
     actorClerkUserId: v.string(),
     targetPatientId: v.optional(v.id("patients")),
     therapistId: v.id("therapists"),
-    visitType: v.union(v.literal("initial"), v.literal("individual"), v.literal("family"), v.literal("group")),
+    visitType: v.union(
+      v.literal("initial"),
+      v.literal("individual"),
+      v.literal("family"),
+      v.literal("group"),
+    ),
     modality: v.union(v.literal("telehealth"), v.literal("in_person")),
     startUtcMs: v.number(),
     durationMinutes: v.number(),
     eligibilityCheckId: v.optional(v.id("eligibilityChecks")),
   },
   handler: async (ctx, args) => {
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, args.targetPatientId, { createIfMissing: true });
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+      { createIfMissing: true },
+    );
     if (!resolved.patientId) {
       throw new ConvexError("No patient context found.");
     }
@@ -150,7 +179,10 @@ export const book = mutation({
       throw new ConvexError("Therapist is not available.");
     }
 
-    const minutes = Math.max(15, Math.min(180, Math.floor(args.durationMinutes)));
+    const minutes = Math.max(
+      15,
+      Math.min(180, Math.floor(args.durationMinutes)),
+    );
     const startsAt = Math.floor(args.startUtcMs);
     const endsAt = startsAt + minutes * 60 * 1000;
     const now = Date.now();
@@ -163,7 +195,8 @@ export const book = mutation({
       .unique();
 
     const requiresEligibility =
-      primaryInsurance?.coverageStatus === "insured" && Boolean(primaryInsurance.confirmedAt);
+      primaryInsurance?.coverageStatus === "insured" &&
+      Boolean(primaryInsurance.confirmedAt);
 
     let copayCents: number | undefined = undefined;
     let selfPayFeeCents: number | undefined = undefined;
@@ -174,21 +207,29 @@ export const book = mutation({
     let authorizationNumber: string | undefined = undefined;
     if (requiresEligibility) {
       if (!args.eligibilityCheckId) {
-        throw new ConvexError("Eligibility check required. Please refresh and try again.");
+        throw new ConvexError(
+          "Eligibility check required. Please refresh and try again.",
+        );
       }
       const check = await ctx.db.get(args.eligibilityCheckId);
       if (!check || check.patientId !== resolved.patientId) {
-        throw new ConvexError("Eligibility check mismatch. Please refresh and try again.");
+        throw new ConvexError(
+          "Eligibility check mismatch. Please refresh and try again.",
+        );
       }
       if (Date.now() > check.expiresAt) {
-        throw new ConvexError("Eligibility check expired. Please refresh and try again.");
+        throw new ConvexError(
+          "Eligibility check expired. Please refresh and try again.",
+        );
       }
 
       if (check.status === "eligible") {
         copayCents = check.copayCents ?? undefined;
       } else if (check.status === "prior_auth_required") {
         // Allow booking only if an active authorization exists with units remaining.
-        const dateIso = DateTime.fromMillis(startsAt, { zone: "utc" }).toISODate();
+        const dateIso = DateTime.fromMillis(startsAt, {
+          zone: "utc",
+        }).toISODate();
         if (!dateIso) throw new ConvexError("Invalid appointment date.");
 
         const auths = await ctx.db
@@ -197,24 +238,42 @@ export const book = mutation({
           .collect();
 
         const active = auths
-          .filter((a) => (a.status === "approved" || a.status === "partial_approved"))
+          .filter(
+            (a) => a.status === "approved" || a.status === "partial_approved",
+          )
           .filter((a) => a.startDateIso <= dateIso && a.endDateIso >= dateIso)
           .filter((a) => (a.serviceTypes ?? []).includes(args.visitType));
 
         if (active.length === 0) {
-          throw new ConvexError(check.reasonText ?? "Prior authorization required before booking.");
+          throw new ConvexError(
+            check.reasonText ?? "Prior authorization required before booking.",
+          );
         }
 
         // Prefer the auth with the latest end date.
-        active.sort((a, b) => (a.endDateIso > b.endDateIso ? -1 : a.endDateIso < b.endDateIso ? 1 : 0));
+        active.sort((a, b) =>
+          a.endDateIso > b.endDateIso
+            ? -1
+            : a.endDateIso < b.endDateIso
+              ? 1
+              : 0,
+        );
         const chosen = active[0]!;
         const cap =
-          chosen.status === "partial_approved" && typeof chosen.partialApprovedUnits === "number"
+          chosen.status === "partial_approved" &&
+          typeof chosen.partialApprovedUnits === "number"
             ? chosen.partialApprovedUnits
             : chosen.authorizedUnits;
 
-        const startUtc = DateTime.fromISO(chosen.startDateIso, { zone: "utc" }).startOf("day").toMillis();
-        const endUtcExclusive = DateTime.fromISO(chosen.endDateIso, { zone: "utc" }).plus({ days: 1 }).startOf("day").toMillis();
+        const startUtc = DateTime.fromISO(chosen.startDateIso, { zone: "utc" })
+          .startOf("day")
+          .toMillis();
+        const endUtcExclusive = DateTime.fromISO(chosen.endDateIso, {
+          zone: "utc",
+        })
+          .plus({ days: 1 })
+          .startOf("day")
+          .toMillis();
         const used = await ctx.db
           .query("appointments")
           .withIndex("by_patient", (q) => q.eq("patientId", resolved.patientId))
@@ -222,11 +281,18 @@ export const book = mutation({
           .filter((q) => q.lt(q.field("startsAt"), endUtcExclusive))
           .filter((q) => q.eq(q.field("visitType"), args.visitType))
           .filter((q) => q.eq(q.field("authorizationId"), chosen._id))
-          .filter((q) => q.or(q.eq(q.field("status"), "scheduled"), q.eq(q.field("status"), "completed")))
+          .filter((q) =>
+            q.or(
+              q.eq(q.field("status"), "scheduled"),
+              q.eq(q.field("status"), "completed"),
+            ),
+          )
           .collect();
 
         if (used.length >= cap) {
-          throw new ConvexError("Prior authorization has no units remaining for this service type.");
+          throw new ConvexError(
+            "Prior authorization has no units remaining for this service type.",
+          );
         }
 
         authorizationId = chosen._id;
@@ -255,7 +321,9 @@ export const book = mutation({
         selfPayStandardFeeCents = 12_000;
         const profile = await ctx.db
           .query("slidingScaleProfiles")
-          .withIndex("by_patient", (q) => q.eq("patientId", resolved.patientId).gte("updatedAt", 0))
+          .withIndex("by_patient", (q) =>
+            q.eq("patientId", resolved.patientId).gte("updatedAt", 0),
+          )
           .order("desc")
           .take(1);
         const row = profile[0] ?? null;
@@ -286,7 +354,9 @@ export const book = mutation({
     );
 
     if (!hasCoveringRule) {
-      throw new ConvexError("That slot is no longer available. Please refresh and pick another time.");
+      throw new ConvexError(
+        "That slot is no longer available. Please refresh and pick another time.",
+      );
     }
 
     const isBlocked = availabilityItems.some((item) =>
@@ -306,7 +376,9 @@ export const book = mutation({
       .collect();
 
     if (conflicts.length > 0) {
-      throw new ConvexError("That time was just booked. Please pick another slot.");
+      throw new ConvexError(
+        "That time was just booked. Please pick another slot.",
+      );
     }
 
     const appointmentId = await ctx.db.insert("appointments", {
@@ -332,26 +404,43 @@ export const book = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "appointment.booked", "appointment", appointmentId, {
-      patientId: resolved.patientId,
-      therapistId: args.therapistId,
-      startsAt,
-      endsAt,
-      visitType: args.visitType,
-      modality: args.modality,
-      durationMinutes: minutes,
-      contextMode: resolved.mode,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "appointment.booked",
+      "appointment",
+      appointmentId,
+      {
+        patientId: resolved.patientId,
+        therapistId: args.therapistId,
+        startsAt,
+        endsAt,
+        visitType: args.visitType,
+        modality: args.modality,
+        durationMinutes: minutes,
+        contextMode: resolved.mode,
+      },
+    );
 
     // Schedule appointment reminders (24h/1h/10m/start and high-risk cadence).
-    await ctx.scheduler.runAfter(0, api.reminders.scheduleForAppointment, { appointmentId });
+    await ctx.scheduler.runAfter(0, api.reminders.scheduleForAppointment, {
+      appointmentId,
+    });
     // Compute no-show prediction (ops-only).
-    await ctx.scheduler.runAfter(0, api.noShowPredictions.computeForAppointment, { appointmentId });
+    await ctx.scheduler.runAfter(
+      0,
+      api.noShowPredictions.computeForAppointment,
+      { appointmentId },
+    );
 
     // Recheck eligibility 24 hours before the visit so day-of issues are caught early.
     if (requiresEligibility) {
       const delayMs = Math.max(0, startsAt - now - 24 * 60 * 60 * 1000);
-      await ctx.scheduler.runAfter(delayMs, api.eligibility.recheckForAppointment, { appointmentId });
+      await ctx.scheduler.runAfter(
+        delayMs,
+        api.eligibility.recheckForAppointment,
+        { appointmentId },
+      );
     }
 
     return { appointmentId };
@@ -370,7 +459,11 @@ export const cancelAppointment = mutation({
       throw new ConvexError("Appointment not found.");
     }
 
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, args.targetPatientId ?? appt.patientId);
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId ?? appt.patientId,
+    );
     if (!resolved.patientId || resolved.patientId !== appt.patientId) {
       throw new ConvexError("Not authorized.");
     }
@@ -381,9 +474,16 @@ export const cancelAppointment = mutation({
 
     const now = Date.now();
     await ctx.db.patch(appt._id, { status: "cancelled", updatedAt: now });
-    await audit(ctx, args.actorClerkUserId, "appointment.cancelled", "appointment", appt._id, {
-      seriesId: appt.seriesId ?? null,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "appointment.cancelled",
+      "appointment",
+      appt._id,
+      {
+        seriesId: appt.seriesId ?? null,
+      },
+    );
 
     // Slot opened: offer it to the waitlist (best-effort).
     await ctx.scheduler.runAfter(0, api.waitlist.offerNextForSlot, {

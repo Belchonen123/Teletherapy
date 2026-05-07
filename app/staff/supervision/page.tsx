@@ -16,9 +16,12 @@ export default async function SupervisionPage() {
             <Badge variant="secondary" className="mb-3">
               Staff
             </Badge>
-            <h1 className="text-3xl font-semibold tracking-tight">Supervision</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">
+              Supervision
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Review associate notes, leave comments for revisions, and co-sign for finalization.
+              Review associate notes, leave comments for revisions, and co-sign
+              for finalization.
             </p>
           </div>
           <Button asChild variant="outline">
@@ -31,4 +34,3 @@ export default async function SupervisionPage() {
     </main>
   );
 }
-

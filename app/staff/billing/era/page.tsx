@@ -28,7 +28,10 @@ export default async function StaffEraPage() {
 
   const convex = getConvexServerClient();
   const [unmatched, metrics] = await Promise.all([
-    convex.query(api.era.listUnmatched, { actorClerkUserId: user.id, limit: 50 }),
+    convex.query(api.era.listUnmatched, {
+      actorClerkUserId: user.id,
+      limit: 50,
+    }),
     convex.query(api.era.opsMetrics, { actorClerkUserId: user.id, days: 30 }),
   ]);
 
@@ -37,9 +40,12 @@ export default async function StaffEraPage() {
       <section className="mx-auto max-w-6xl space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight">ERA (835) processing</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              ERA (835) processing
+            </h1>
             <p className="text-sm text-muted-foreground">
-              Imported ERAs auto-post payments to charges when claims can be matched. Unmatched items need manual review.
+              Imported ERAs auto-post payments to charges when claims can be
+              matched. Unmatched items need manual review.
             </p>
           </div>
           <Button asChild variant="outline">
@@ -49,27 +55,39 @@ export default async function StaffEraPage() {
 
         <Card className="p-4">
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Badge variant="outline">30d volume: {metrics?.totalPayments ?? 0}</Badge>
-            <Badge variant="outline">Unmatched: {metrics?.unmatched ?? 0}</Badge>
+            <Badge variant="outline">
+              30d volume: {metrics?.totalPayments ?? 0}
+            </Badge>
+            <Badge variant="outline">
+              Unmatched: {metrics?.unmatched ?? 0}
+            </Badge>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Daily summary email is controlled by `BILLING_DAILY_SUMMARY_TO_EMAIL` + `RESEND_API_KEY`.
+            Daily summary email is controlled by
+            `BILLING_DAILY_SUMMARY_TO_EMAIL` + `RESEND_API_KEY`.
           </p>
         </Card>
 
         <Card className="p-4">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="size-4 text-amber-600" aria-hidden="true" />
+            <AlertTriangle
+              className="size-4 text-amber-600"
+              aria-hidden="true"
+            />
             <p className="text-sm font-semibold">Unmatched claim payments</p>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            These could not be linked to a known claim. Confirm the clearinghouse claim ID and re-run posting when linked.
+            These could not be linked to a known claim. Confirm the
+            clearinghouse claim ID and re-run posting when linked.
           </p>
 
           <div className="mt-4 space-y-2">
             {unmatched.length === 0 ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />
+                <CheckCircle2
+                  className="size-4 text-emerald-600"
+                  aria-hidden="true"
+                />
                 No unmatched ERAs.
               </div>
             ) : (
@@ -77,15 +95,23 @@ export default async function StaffEraPage() {
                 <div key={row._id} className="rounded-md border p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary">{row.status}</Badge>
-                    <Badge variant="outline">{row.payerName ?? "Unknown payer"}</Badge>
-                    <span className="text-xs text-muted-foreground">{formatWhen(row.createdAt)}</span>
+                    <Badge variant="outline">
+                      {row.payerName ?? "Unknown payer"}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground">
+                      {formatWhen(row.createdAt)}
+                    </span>
                   </div>
                   <p className="mt-2 text-sm text-muted-foreground">
                     Clearinghouse claim ID:{" "}
-                    <span className="font-medium text-foreground">{row.clearinghouseClaimId ?? "—"}</span>
+                    <span className="font-medium text-foreground">
+                      {row.clearinghouseClaimId ?? "—"}
+                    </span>
                   </p>
                   {row.matchNote ? (
-                    <p className="mt-1 text-xs text-muted-foreground">{row.matchNote}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {row.matchNote}
+                    </p>
                   ) : null}
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <FileText className="size-3" aria-hidden="true" />
@@ -100,4 +126,3 @@ export default async function StaffEraPage() {
     </main>
   );
 }
-

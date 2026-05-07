@@ -484,9 +484,12 @@ export function SettingsClient({
 
                 <div className="grid gap-4 rounded-lg border border-border p-4">
                   <div>
-                    <Label className="text-sm font-medium">Quiet hours (SMS)</Label>
+                    <Label className="text-sm font-medium">
+                      Quiet hours (SMS)
+                    </Label>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      We will not send SMS reminders before 8am or after 9pm in your selected timezone.
+                      We will not send SMS reminders before 8am or after 9pm in
+                      your selected timezone.
                     </p>
                   </div>
                   <div className="grid gap-4 md:grid-cols-2">

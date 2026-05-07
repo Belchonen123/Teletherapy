@@ -138,9 +138,7 @@ export function SiteChatbot() {
                 <Bot className="size-4" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <h2 className="truncate text-sm font-semibold">
-                  Ava
-                </h2>
+                <h2 className="truncate text-sm font-semibold">Ava</h2>
                 <p className="truncate text-xs text-muted-foreground">
                   Ask about fit, features, or demos
                 </p>

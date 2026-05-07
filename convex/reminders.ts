@@ -1,19 +1,29 @@
 import { ConvexError, v } from "convex/values";
 import { DateTime } from "luxon";
 
-import { action, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  action,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { api } from "./_generated/api";
 
 function toBasicAuth(user: string, pass: string) {
   const raw = `${user}:${pass}`;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const maybeBuffer = (globalThis as any).Buffer as undefined | { from: (s: string) => { toString: (e: string) => string } };
+  const maybeBuffer = (globalThis as any).Buffer as
+    | undefined
+    | { from: (s: string) => { toString: (e: string) => string } };
   if (maybeBuffer?.from) {
     return maybeBuffer.from(raw).toString("base64");
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const btoaFn = (globalThis as any).btoa as undefined | ((s: string) => string);
+  const btoaFn = (globalThis as any).btoa as
+    | undefined
+    | ((s: string) => string);
   if (btoaFn) return btoaFn(raw);
   throw new Error("Base64 encoding not available.");
 }
@@ -24,8 +34,15 @@ function normalizeTime(value: string | undefined, fallback: string) {
   return fallback;
 }
 
-function isQuietHours(args: { zone: string; quietStart: string; quietEnd: string; whenUtcMs: number }) {
-  const local = DateTime.fromMillis(args.whenUtcMs, { zone: "utc" }).setZone(args.zone);
+function isQuietHours(args: {
+  zone: string;
+  quietStart: string;
+  quietEnd: string;
+  whenUtcMs: number;
+}) {
+  const local = DateTime.fromMillis(args.whenUtcMs, { zone: "utc" }).setZone(
+    args.zone,
+  );
   const [sh, sm] = args.quietStart.split(":").map(Number);
   const [eh, em] = args.quietEnd.split(":").map(Number);
   const startMin = sh * 60 + sm;
@@ -46,36 +63,77 @@ function makeWarmReminder(args: {
   startUtcMs: number;
   zone: string;
   joinUrl?: string | null;
+  language?: string | null;
 }) {
-  const local = DateTime.fromMillis(args.startUtcMs, { zone: "utc" }).setZone(args.zone);
+  const local = DateTime.fromMillis(args.startUtcMs, { zone: "utc" }).setZone(
+    args.zone,
+  );
   const time = local.toLocaleString(DateTime.TIME_SIMPLE);
   const date = local.toLocaleString(DateTime.DATE_MED);
+  const lang = (args.language ?? "en").toLowerCase();
+  const isEs = lang === "es" || lang.startsWith("es-");
 
   if (args.kind === "join_10m") {
-    return `Hi ${args.patientName} — your session with ${args.therapistName} starts in about 10 minutes (${time}). Tap to join: ${args.joinUrl ?? ""}`.trim();
+    return (
+      isEs
+        ? `Hola ${args.patientName} - tu sesión con ${args.therapistName} empieza en unos 10 minutos (${time}). Entra aquí: ${args.joinUrl ?? ""}`
+        : `Hi ${args.patientName} - your session with ${args.therapistName} starts in about 10 minutes (${time}). Tap to join: ${args.joinUrl ?? ""}`
+    ).trim();
   }
 
   if (args.kind === "start") {
-    return `Hi ${args.patientName} — we’re ready for you now for your session with ${args.therapistName}. ${args.joinUrl ? `Join here: ${args.joinUrl}` : ""}`.trim();
+    return (
+      isEs
+        ? `Hola ${args.patientName} - ya estamos listos para tu sesión con ${args.therapistName}. ${args.joinUrl ? `Entra aquí: ${args.joinUrl}` : ""}`
+        : `Hi ${args.patientName} - we're ready for you now for your session with ${args.therapistName}. ${args.joinUrl ? `Join here: ${args.joinUrl}` : ""}`
+    ).trim();
   }
 
   if (args.kind === "1h") {
-    return `Hi ${args.patientName} — looking forward to seeing you at ${time} today with ${args.therapistName}. Reply YES to confirm, or RESCHEDULE if you need to move it.`;
+    return isEs
+      ? `Hola ${args.patientName} - te esperamos hoy a las ${time} con ${args.therapistName}. Responde SI para confirmar o CAMBIAR para reprogramar.`
+      : `Hi ${args.patientName} - looking forward to seeing you at ${time} today with ${args.therapistName}. Reply YES to confirm, or RESCHEDULE if you need to move it.`;
   }
 
   if (args.kind === "risk_extra") {
-    return `Hi ${args.patientName} — just checking in about your ${time} session with ${args.therapistName}. Reply YES to confirm, or RESCHEDULE if you need to move it.`;
+    return isEs
+      ? `Hola ${args.patientName} - solo confirmando tu sesión de las ${time} con ${args.therapistName}. Responde SI para confirmar o CAMBIAR para reprogramar.`
+      : `Hi ${args.patientName} - just checking in about your ${time} session with ${args.therapistName}. Reply YES to confirm, or RESCHEDULE if you need to move it.`;
+  }
+
+  if (args.kind === "risk_4h") {
+    return isEs
+      ? `Hola ${args.patientName} - tu sesión con ${args.therapistName} es hoy a las ${time}. ¿Todo bien para asistir? Responde SI o CAMBIAR.`
+      : `Hi ${args.patientName} - your session with ${args.therapistName} is today at ${time}. Still good for you? Reply YES or RESCHEDULE.`;
+  }
+
+  if (args.kind === "risk_2h") {
+    return isEs
+      ? `Hola ${args.patientName} - tu sesión es en ~2 horas (${time}). Si necesitas reprogramar, responde CAMBIAR.`
+      : `Hi ${args.patientName} - your session is in ~2 hours (${time}). If you need to reschedule, reply RESCHEDULE.`;
+  }
+
+  if (args.kind === "reschedule_offer") {
+    return isEs
+      ? `Hola ${args.patientName} - si hoy se complica, podemos reprogramar. Responde CAMBIAR y te ayudamos.`
+      : `Hi ${args.patientName} - if today is getting hard, we can reschedule. Reply RESCHEDULE and we'll help.`;
   }
 
   if (args.kind === "running_late") {
-    return `Hi ${args.patientName} — quick update: ${args.therapistName} is running a bit late for your ${time} session. Thanks for your patience.`;
+    return isEs
+      ? `Hola ${args.patientName} - aviso rápido: ${args.therapistName} va un poco tarde para tu sesión de las ${time}. Gracias por tu paciencia.`
+      : `Hi ${args.patientName} - quick update: ${args.therapistName} is running a bit late for your ${time} session. Thanks for your patience.`;
   }
 
   if (args.kind === "24h") {
-    return `Hi ${args.patientName} — just a quick reminder: you’re scheduled for ${date} at ${time} with ${args.therapistName}. Reply YES to confirm, or RESCHEDULE if needed.`;
+    return isEs
+      ? `Hola ${args.patientName} - recordatorio: tienes cita el ${date} a las ${time} con ${args.therapistName}. Responde SI para confirmar o CAMBIAR para reprogramar.`
+      : `Hi ${args.patientName} - just a quick reminder: you're scheduled for ${date} at ${time} with ${args.therapistName}. Reply YES to confirm, or RESCHEDULE if needed.`;
   }
 
-  return `Hi ${args.patientName} — reminder for your appointment at ${time} with ${args.therapistName}.`;
+  return isEs
+    ? `Hola ${args.patientName} - recordatorio de tu cita a las ${time} con ${args.therapistName}.`
+    : `Hi ${args.patientName} - reminder for your appointment at ${time} with ${args.therapistName}.`;
 }
 
 async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
@@ -100,7 +158,9 @@ export const scheduleForAppointment = mutation({
     const settings = patient.clerkUserId
       ? await ctx.db
           .query("userSettings")
-          .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", patient.clerkUserId ?? ""))
+          .withIndex("by_clerk_user_id", (q) =>
+            q.eq("clerkUserId", patient.clerkUserId ?? ""),
+          )
           .unique()
       : null;
 
@@ -111,6 +171,7 @@ export const scheduleForAppointment = mutation({
     const allowReminders = settings?.appointmentReminders ?? true;
     const allowEmail = settings?.notificationEmail ?? true;
     const allowSms = settings?.notificationSms ?? true;
+    const highTouchOptOut = settings?.highTouchRemindersOptOut ?? false;
 
     if (!allowReminders) {
       return;
@@ -121,11 +182,16 @@ export const scheduleForAppointment = mutation({
       .query("patientAppointmentStats")
       .withIndex("by_patient", (q) => q.eq("patientId", appt.patientId))
       .unique();
-    const missedRecent = (stats?.lastFiveOutcomes ?? []).filter((v) => v === "no_show" || v === "late_cancel").length;
+    const missedRecent = (stats?.lastFiveOutcomes ?? []).filter(
+      (v) => v === "no_show" || v === "late_cancel",
+    ).length;
     const highRisk = missedRecent >= 2 || (stats?.noShowCount ?? 0) >= 2;
 
-    const joinUrlBase = process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
-    const joinUrl = joinUrlBase ? `${joinUrlBase}/patient/appointments?join=${appt._id}` : undefined;
+    const joinUrlBase =
+      process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
+    const joinUrl = joinUrlBase
+      ? `${joinUrlBase}/patient/appointments?join=${appt._id}`
+      : undefined;
 
     const schedule = [
       { kind: "24h", at: appt.startsAt - 24 * 60 * 60 * 1000 },
@@ -143,16 +209,48 @@ export const scheduleForAppointment = mutation({
       prediction[0]?.expiresAt && prediction[0].expiresAt > now
         ? (prediction[0].probability ?? null)
         : null;
-    const predictedHighRisk = typeof predictedP === "number" && predictedP >= 0.4;
+    const predictedHighRisk =
+      typeof predictedP === "number" && predictedP >= 0.4;
+    const predictedMediumRisk =
+      typeof predictedP === "number" && predictedP >= 0.25 && predictedP < 0.4;
 
-    if (highRisk || predictedHighRisk) {
-      schedule.push({ kind: "risk_extra", at: appt.startsAt - 2 * 60 * 60 * 1000 });
+    if (
+      !highTouchOptOut &&
+      (highRisk || predictedHighRisk || predictedMediumRisk)
+    ) {
+      schedule.push({
+        kind: "risk_4h",
+        at: appt.startsAt - 4 * 60 * 60 * 1000,
+      });
+    }
+
+    if (!highTouchOptOut && (highRisk || predictedHighRisk)) {
+      schedule.push({
+        kind: "reschedule_offer",
+        at: appt.startsAt - 6 * 60 * 60 * 1000,
+      });
+      schedule.push({
+        kind: "risk_extra",
+        at: appt.startsAt - 2 * 60 * 60 * 1000,
+      });
+      schedule.push({
+        kind: "risk_2h",
+        at: appt.startsAt - 2 * 60 * 60 * 1000,
+      });
 
       // Optional: front-desk phone call for high-risk patients, handled via Retell.
-      if (process.env.RETELL_API_KEY && process.env.RETELL_PHONE_NUMBER && (settings?.notificationSms ?? false)) {
-        await ctx.scheduler.runAt(Math.max(Date.now() + 60_000, appt.startsAt - 3 * 60 * 60 * 1000), api.reminders.triggerHighRiskCall, {
-          appointmentId: appt._id,
-        });
+      if (
+        process.env.RETELL_API_KEY &&
+        process.env.RETELL_PHONE_NUMBER &&
+        (settings?.notificationSms ?? false)
+      ) {
+        await ctx.scheduler.runAt(
+          Math.max(Date.now() + 60_000, appt.startsAt - 4 * 60 * 60 * 1000),
+          api.reminders.triggerHighRiskCall,
+          {
+            appointmentId: appt._id,
+          },
+        );
       }
     }
 
@@ -205,14 +303,17 @@ export const triggerHighRiskCall = action({
     };
 
     try {
-      const resp = await fetch("https://api.retellai.com/v2/create-phone-call", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
+      const resp = await fetch(
+        "https://api.retellai.com/v2/create-phone-call",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
         },
-        body: JSON.stringify(payload),
-      });
+      );
 
       await ctx.runMutation(api.reminders.recordCallAttempt, {
         appointmentId: appt.appointmentId as Id<"appointments">,
@@ -291,9 +392,13 @@ export const markRunningLate = mutation({
     });
 
     if (args.runningLate) {
-      await ctx.scheduler.runAfter(0, api.reminders.sendRunningLateNotification, {
-        appointmentId: appt._id,
-      });
+      await ctx.scheduler.runAfter(
+        0,
+        api.reminders.sendRunningLateNotification,
+        {
+          appointmentId: appt._id,
+        },
+      );
     }
   },
 });
@@ -328,7 +433,11 @@ export const sendRunningLateNotification = action({
 });
 
 export const sendOneOffReminder = action({
-  args: { appointmentId: v.id("appointments"), kind: v.string(), message: v.string() },
+  args: {
+    appointmentId: v.id("appointments"),
+    kind: v.string(),
+    message: v.string(),
+  },
   handler: async (ctx, args) => {
     const payload = await ctx.runQuery(api.reminders.reminderPayload, {
       appointmentId: args.appointmentId,
@@ -368,11 +477,15 @@ export const reminderPayload = query({
     const therapist = await ctx.db.get(appt.therapistId);
     if (!patient || !therapist) return null;
 
-    const appUser = patient.clerkUserId ? await getAppUser(ctx, patient.clerkUserId) : null;
+    const appUser = patient.clerkUserId
+      ? await getAppUser(ctx, patient.clerkUserId)
+      : null;
     const settings = patient.clerkUserId
       ? await ctx.db
           .query("userSettings")
-          .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", patient.clerkUserId ?? ""))
+          .withIndex("by_clerk_user_id", (q) =>
+            q.eq("clerkUserId", patient.clerkUserId ?? ""),
+          )
           .unique()
       : null;
 
@@ -381,7 +494,10 @@ export const reminderPayload = query({
       patientId: appt.patientId,
       therapistId: appt.therapistId,
       patientClerkUserId: patient.clerkUserId ?? null,
-      patientName: (appUser?.firstName?.trim() || patient.displayName || "there").split(/\s+/)[0] ?? "there",
+      patientName:
+        (appUser?.firstName?.trim() || patient.displayName || "there").split(
+          /\s+/,
+        )[0] ?? "there",
       therapistName: therapist.displayName ?? "your therapist",
       startUtcMs: appt.startsAt,
       timezone: settings?.timezone ?? args.timezone,
@@ -406,7 +522,12 @@ export const recordDelivery = mutation({
     therapistId: v.id("therapists"),
     kind: v.string(),
     channel: v.union(v.literal("sms"), v.literal("email"), v.literal("push")),
-    status: v.union(v.literal("pending"), v.literal("sent"), v.literal("skipped"), v.literal("failed")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("sent"),
+      v.literal("skipped"),
+      v.literal("failed"),
+    ),
     scheduledFor: v.number(),
     sentAt: v.optional(v.number()),
     error: v.optional(v.string()),
@@ -416,7 +537,10 @@ export const recordDelivery = mutation({
     const existing = await ctx.db
       .query("notificationDeliveries")
       .withIndex("by_appointment_kind_channel", (q) =>
-        q.eq("appointmentId", args.appointmentId).eq("kind", args.kind).eq("channel", args.channel),
+        q
+          .eq("appointmentId", args.appointmentId)
+          .eq("kind", args.kind)
+          .eq("channel", args.channel),
       )
       .unique();
 
@@ -483,12 +607,19 @@ export const sendScheduledReminder = action({
     let lastError: string | undefined;
 
     // Email
-    if (args.allowEmail && payload.allowEmail && payload.email && process.env.RESEND_API_KEY) {
+    if (
+      args.allowEmail &&
+      payload.allowEmail &&
+      payload.email &&
+      process.env.RESEND_API_KEY
+    ) {
       try {
         const { Resend } = await import("resend");
         const resend = new Resend(process.env.RESEND_API_KEY);
         await resend.emails.send({
-          from: process.env.APPOINTMENT_FROM_EMAIL ?? "Teletherapy <appointments@resend.dev>",
+          from:
+            process.env.APPOINTMENT_FROM_EMAIL ??
+            "Teletherapy <appointments@resend.dev>",
           to: payload.email,
           subject: "Appointment reminder",
           text: message,
@@ -524,15 +655,19 @@ export const sendScheduledReminder = action({
           } else if (from) {
             params.set("From", from);
           }
-          const resp = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-            method: "POST",
-            headers: {
-              Authorization: `Basic ${basic}`,
-              "Content-Type": "application/x-www-form-urlencoded",
+          const resp = await fetch(
+            `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Basic ${basic}`,
+                "Content-Type": "application/x-www-form-urlencoded",
+              },
+              body: params.toString(),
             },
-            body: params.toString(),
-          });
-          if (!resp.ok) throw new Error(`Twilio SMS failed with ${resp.status}`);
+          );
+          if (!resp.ok)
+            throw new Error(`Twilio SMS failed with ${resp.status}`);
           smsStatus = "sent";
         } catch (err) {
           smsStatus = "failed";
@@ -554,7 +689,11 @@ export const sendScheduledReminder = action({
             to: payload.expoPushToken,
             title: "Appointment reminder",
             body: message,
-            data: { appointmentId: payload.appointmentId, kind: payload.kind, joinUrl: payload.joinUrl ?? null },
+            data: {
+              appointmentId: payload.appointmentId,
+              kind: payload.kind,
+              joinUrl: payload.joinUrl ?? null,
+            },
           }),
         });
         if (!resp.ok) throw new Error(`Expo push failed with ${resp.status}`);
@@ -571,7 +710,12 @@ export const sendScheduledReminder = action({
       therapistId: payload.therapistId,
       kind: payload.kind,
       channel: "email",
-      status: emailStatus === "sent" ? "sent" : emailStatus === "failed" ? "failed" : "skipped",
+      status:
+        emailStatus === "sent"
+          ? "sent"
+          : emailStatus === "failed"
+            ? "failed"
+            : "skipped",
       scheduledFor,
       sentAt: emailStatus === "sent" ? Date.now() : undefined,
       error: emailStatus === "failed" ? lastError : undefined,
@@ -583,7 +727,12 @@ export const sendScheduledReminder = action({
       therapistId: payload.therapistId,
       kind: payload.kind,
       channel: "sms",
-      status: smsStatus === "sent" ? "sent" : smsStatus === "failed" ? "failed" : "skipped",
+      status:
+        smsStatus === "sent"
+          ? "sent"
+          : smsStatus === "failed"
+            ? "failed"
+            : "skipped",
       scheduledFor,
       sentAt: smsStatus === "sent" ? Date.now() : undefined,
       error: smsStatus === "failed" ? lastError : undefined,
@@ -595,7 +744,12 @@ export const sendScheduledReminder = action({
       therapistId: payload.therapistId,
       kind: payload.kind,
       channel: "push",
-      status: pushDelivery === "sent" ? "sent" : pushDelivery === "failed" ? "failed" : "skipped",
+      status:
+        pushDelivery === "sent"
+          ? "sent"
+          : pushDelivery === "failed"
+            ? "failed"
+            : "skipped",
       scheduledFor,
       sentAt: pushDelivery === "sent" ? Date.now() : undefined,
       error: pushDelivery === "failed" ? lastError : undefined,
@@ -607,7 +761,10 @@ export const sendScheduledReminder = action({
       patientId: payload.patientId,
       therapistId: payload.therapistId,
       actorClerkUserId: payload.patientClerkUserId ?? "system",
-      metadata: { kind: payload.kind, channels: { emailStatus, smsStatus, pushDelivery } },
+      metadata: {
+        kind: payload.kind,
+        channels: { emailStatus, smsStatus, pushDelivery },
+      },
     });
   },
 });
@@ -634,7 +791,10 @@ export const recordReminderEvent = mutation({
 });
 
 export const listFailuresForTherapist = query({
-  args: { actorClerkUserId: v.string(), therapistId: v.optional(v.id("therapists")) },
+  args: {
+    actorClerkUserId: v.string(),
+    therapistId: v.optional(v.id("therapists")),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
@@ -643,23 +803,32 @@ export const listFailuresForTherapist = query({
     // Resolve therapistId: by explicit parameter or by actor's email mapping.
     let therapistId: Id<"therapists"> | null = args.therapistId ?? null;
     if (!therapistId && actor.email) {
-      const t = await ctx.db.query("therapists").withIndex("by_email", (q) => q.eq("email", actor.email ?? "")).unique();
+      const t = await ctx.db
+        .query("therapists")
+        .withIndex("by_email", (q) => q.eq("email", actor.email ?? ""))
+        .unique();
       therapistId = t?._id ?? null;
     }
     if (!therapistId) return [];
 
     const now = Date.now();
-    const dayStart = DateTime.fromMillis(now, { zone: "utc" }).startOf("day").toMillis();
+    const dayStart = DateTime.fromMillis(now, { zone: "utc" })
+      .startOf("day")
+      .toMillis();
     const dayEnd = dayStart + 24 * 60 * 60 * 1000;
 
     const deliveries = await ctx.db
       .query("notificationDeliveries")
-      .withIndex("by_therapist_status_scheduled", (q) => q.eq("therapistId", therapistId!).eq("status", "failed"))
+      .withIndex("by_therapist_status_scheduled", (q) =>
+        q.eq("therapistId", therapistId!).eq("status", "failed"),
+      )
       .filter((q) => q.gte(q.field("scheduledFor"), dayStart))
       .filter((q) => q.lt(q.field("scheduledFor"), dayEnd))
       .collect();
 
-    return deliveries.sort((a, b) => b.scheduledFor - a.scheduledFor).slice(0, 25);
+    return deliveries
+      .sort((a, b) => b.scheduledFor - a.scheduledFor)
+      .slice(0, 25);
   },
 });
 
@@ -669,8 +838,10 @@ function detectIntent(text: string) {
   const yes = ["yes", "y", "confirm", "confirmed", "ok", "okay"];
   const no = ["no", "n", "cancel"];
   const res = ["reschedule", "move", "change", "different time", "new time"];
-  if (yes.some((v) => t === v || t.startsWith(v + " "))) return { intent: "confirm" as const };
-  if (no.some((v) => t === v || t.startsWith(v + " "))) return { intent: "cancel" as const };
+  if (yes.some((v) => t === v || t.startsWith(v + " ")))
+    return { intent: "confirm" as const };
+  if (no.some((v) => t === v || t.startsWith(v + " ")))
+    return { intent: "cancel" as const };
   if (res.some((v) => t.includes(v))) return { intent: "reschedule" as const };
   return { intent: "unknown" as const };
 }
@@ -693,7 +864,9 @@ export const handleInboundSms = mutation({
 
     const patient = await ctx.db
       .query("patients")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", match.clerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", match.clerkUserId),
+      )
       .unique();
     if (!patient) return { ok: true, status: "unknown_patient" as const };
 
@@ -710,7 +883,15 @@ export const handleInboundSms = mutation({
       .collect();
 
     const appt = appts[0];
-    if (!appt) return { ok: true, status: "no_upcoming" as const };
+    if (!appt) {
+      // Could be a response to re-engagement outreach.
+      await ctx.runMutation(api.reengagement.recordInboundResponse, {
+        clerkUserId: match.clerkUserId,
+        fromPhone: normalizedFrom,
+        body: args.body,
+      });
+      return { ok: true, status: "no_upcoming" as const };
+    }
 
     if (intent.intent === "confirm") {
       await ctx.db.patch(appt._id, {

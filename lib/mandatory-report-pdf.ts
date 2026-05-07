@@ -1,6 +1,9 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
-import type { MandatoryReportForm, MandatoryReportType } from "@/lib/mandatory-reporting";
+import type {
+  MandatoryReportForm,
+  MandatoryReportType,
+} from "@/lib/mandatory-reporting";
 
 function wrapText(text: string, maxChars = 92) {
   const words = (text ?? "").split(/\s+/).filter(Boolean);
@@ -51,14 +54,32 @@ export async function buildMandatoryReportPdf(args: {
 
   function drawHeader(text: string) {
     ensureSpace(28);
-    page.drawText(text, { x: margin, y, size: 14, font: bold, color: rgb(0, 0, 0) });
+    page.drawText(text, {
+      x: margin,
+      y,
+      size: 14,
+      font: bold,
+      color: rgb(0, 0, 0),
+    });
     y -= 18;
   }
 
   function drawKV(label: string, value: string | undefined) {
     ensureSpace(22);
-    page.drawText(label, { x: margin, y, size: 10, font: bold, color: rgb(0, 0, 0) });
-    page.drawText(value?.trim() ? value.trim() : "—", { x: margin + 160, y, size: 10, font, color: rgb(0, 0, 0) });
+    page.drawText(label, {
+      x: margin,
+      y,
+      size: 10,
+      font: bold,
+      color: rgb(0, 0, 0),
+    });
+    page.drawText(value?.trim() ? value.trim() : "—", {
+      x: margin + 160,
+      y,
+      size: 10,
+      font,
+      color: rgb(0, 0, 0),
+    });
     y -= 14;
   }
 
@@ -67,7 +88,13 @@ export async function buildMandatoryReportPdf(args: {
     const lines = wrapText((value ?? "").trim() || "—", 96);
     ensureSpace(lines.length * 13 + 12);
     for (const line of lines) {
-      page.drawText(line, { x: margin, y, size: 10, font, color: rgb(0, 0, 0) });
+      page.drawText(line, {
+        x: margin,
+        y,
+        size: 10,
+        font,
+        color: rgb(0, 0, 0),
+      });
       y -= 13;
     }
     y -= 6;
@@ -81,9 +108,21 @@ export async function buildMandatoryReportPdf(args: {
     color: rgb(0, 0, 0),
   });
   y -= 20;
-  page.drawText(`State: ${args.state}`, { x: margin, y, size: 10, font, color: rgb(0, 0, 0) });
+  page.drawText(`State: ${args.state}`, {
+    x: margin,
+    y,
+    size: 10,
+    font,
+    color: rgb(0, 0, 0),
+  });
   y -= 14;
-  page.drawText(`Initiated: ${args.initiatedAtIso}`, { x: margin, y, size: 10, font, color: rgb(0, 0, 0) });
+  page.drawText(`Initiated: ${args.initiatedAtIso}`, {
+    x: margin,
+    y,
+    size: 10,
+    font,
+    color: rgb(0, 0, 0),
+  });
   y -= 18;
 
   drawKV("Patient", args.patientLabel);
@@ -104,8 +143,14 @@ export async function buildMandatoryReportPdf(args: {
     drawParagraph("Threat details", args.form.threatDetails);
   }
 
-  drawParagraph("Context: transcript snippets", args.transcriptSnippets.join("\n• "));
-  drawParagraph("Context: prior note references", args.priorNoteRefs.join("\n• "));
+  drawParagraph(
+    "Context: transcript snippets",
+    args.transcriptSnippets.join("\n• "),
+  );
+  drawParagraph(
+    "Context: prior note references",
+    args.priorNoteRefs.join("\n• "),
+  );
 
   drawHeader("Reporter details");
   drawKV("Reporter name", args.form.reporterName);
@@ -114,4 +159,3 @@ export async function buildMandatoryReportPdf(args: {
 
   return await pdf.save({ useObjectStreams: false });
 }
-

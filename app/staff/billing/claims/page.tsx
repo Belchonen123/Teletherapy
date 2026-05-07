@@ -28,7 +28,9 @@ export default async function StaffClaimsPage() {
   if (!role || !isStaffRole(role)) redirect("/account");
 
   const convex = getConvexServerClient();
-  const claims = await convex.query(api.claims.listClaimsForStaff, { actorClerkUserId: user.id });
+  const claims = await convex.query(api.claims.listClaimsForStaff, {
+    actorClerkUserId: user.id,
+  });
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
@@ -37,7 +39,8 @@ export default async function StaffClaimsPage() {
           <div className="space-y-1">
             <h1 className="text-2xl font-semibold tracking-tight">Claims</h1>
             <p className="text-sm text-muted-foreground">
-              837P generation + 277CA acknowledgments are currently mocked (Office Ally placeholder).
+              837P generation + 277CA acknowledgments are currently mocked
+              (Office Ally placeholder).
             </p>
           </div>
           <Button asChild variant="outline">
@@ -48,7 +51,10 @@ export default async function StaffClaimsPage() {
         <Card className="p-4">
           {claims.length === 0 ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />
+              <CheckCircle2
+                className="size-4 text-emerald-600"
+                aria-hidden="true"
+              />
               No claims submitted yet.
             </div>
           ) : (
@@ -65,7 +71,10 @@ export default async function StaffClaimsPage() {
                   <div key={c._id} className="rounded-md border p-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={statusIcon.variant}>
-                        <Icon className="mr-1 inline-block size-3" aria-hidden="true" />
+                        <Icon
+                          className="mr-1 inline-block size-3"
+                          aria-hidden="true"
+                        />
                         {c.status.replaceAll("_", " ")}
                       </Badge>
                       <Badge variant="outline">{c.clearinghouse}</Badge>
@@ -77,10 +86,13 @@ export default async function StaffClaimsPage() {
                       </span>
                     </div>
                     {c.rejectionReason ? (
-                      <p className="mt-2 text-sm text-destructive">{c.rejectionReason}</p>
+                      <p className="mt-2 text-sm text-destructive">
+                        {c.rejectionReason}
+                      </p>
                     ) : null}
                     <p className="mt-2 text-xs text-muted-foreground">
-                      Charges: {c.chargeIds.length} | External: {c.externalClaimId ?? "—"}
+                      Charges: {c.chargeIds.length} | External:{" "}
+                      {c.externalClaimId ?? "—"}
                     </p>
                   </div>
                 );

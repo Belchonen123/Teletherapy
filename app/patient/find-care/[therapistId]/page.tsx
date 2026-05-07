@@ -57,7 +57,10 @@ export default async function TherapistProfilePage({
               </p>
             </div>
             <Button asChild>
-              <Link href={`/patient/book/${therapist._id}`} className="shrink-0">
+              <Link
+                href={`/patient/book/${therapist._id}`}
+                className="shrink-0"
+              >
                 <CalendarCheck className="mr-2 size-4" aria-hidden="true" />
                 Book with this therapist
                 <MoveRight className="ml-2 size-4" aria-hidden="true" />
@@ -83,7 +86,9 @@ export default async function TherapistProfilePage({
               <CardTitle>{sectionCopy[1]}</CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
-              <p>{therapist.credentials || "Clinical credentials not listed."}</p>
+              <p>
+                {therapist.credentials || "Clinical credentials not listed."}
+              </p>
               <p className="mt-2">
                 Availability: {therapist.availabilityMode || "Not specified"}
               </p>
@@ -99,7 +104,9 @@ export default async function TherapistProfilePage({
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
               <p>Specialties: {listToText(therapist.specialties)}</p>
-              <p className="mt-2">Modalities: {listToText(therapist.modalities)}</p>
+              <p className="mt-2">
+                Modalities: {listToText(therapist.modalities)}
+              </p>
             </CardContent>
           </Card>
           <Card>
@@ -108,7 +115,9 @@ export default async function TherapistProfilePage({
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
               <p>Languages: {listToText(therapist.languages)}</p>
-              <p className="mt-2">Insurance accepted: {listToText(therapist.acceptedInsurance)}</p>
+              <p className="mt-2">
+                Insurance accepted: {listToText(therapist.acceptedInsurance)}
+              </p>
             </CardContent>
           </Card>
         </div>

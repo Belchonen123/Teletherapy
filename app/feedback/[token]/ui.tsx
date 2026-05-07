@@ -37,7 +37,10 @@ export function FeedbackForm({ token }: { token: string }) {
         freeText: values.freeText?.trim() ? values.freeText.trim() : undefined,
       }),
     });
-    const json = (await resp.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    const json = (await resp.json().catch(() => null)) as {
+      ok?: boolean;
+      error?: string;
+    } | null;
     if (!resp.ok || !json?.ok) {
       setError(json?.error ?? "Could not submit feedback.");
       return;
@@ -66,7 +69,10 @@ export function FeedbackForm({ token }: { token: string }) {
       <CardContent className="space-y-4">
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
-        <form onSubmit={form.handleSubmit((v) => void submit(v))} className="space-y-4">
+        <form
+          onSubmit={form.handleSubmit((v) => void submit(v))}
+          className="space-y-4"
+        >
           <div className="space-y-2">
             <Label>Rating</Label>
             <div className="flex flex-wrap gap-2">
@@ -88,14 +94,18 @@ export function FeedbackForm({ token }: { token: string }) {
             <div className="flex gap-2">
               <Button
                 type="button"
-                variant={form.watch("feltHeard") === "yes" ? "default" : "outline"}
+                variant={
+                  form.watch("feltHeard") === "yes" ? "default" : "outline"
+                }
                 onClick={() => form.setValue("feltHeard", "yes")}
               >
                 Yes
               </Button>
               <Button
                 type="button"
-                variant={form.watch("feltHeard") === "no" ? "default" : "outline"}
+                variant={
+                  form.watch("feltHeard") === "no" ? "default" : "outline"
+                }
                 onClick={() => form.setValue("feltHeard", "no")}
               >
                 No
@@ -108,7 +118,11 @@ export function FeedbackForm({ token }: { token: string }) {
             <Textarea id="freeText" rows={4} {...form.register("freeText")} />
           </div>
 
-          <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={form.formState.isSubmitting}
+          >
             Submit
           </Button>
         </form>
@@ -116,4 +130,3 @@ export function FeedbackForm({ token }: { token: string }) {
     </Card>
   );
 }
-

@@ -69,9 +69,12 @@ export async function GET() {
     : null;
   const fallbackPatient =
     contextPatient?.patient ??
-    (await getConvexServerClient().query(api.patients.getRegistrationByClerkId, {
-      clerkUserId: userId,
-    }));
+    (await getConvexServerClient().query(
+      api.patients.getRegistrationByClerkId,
+      {
+        clerkUserId: userId,
+      },
+    ));
 
   return NextResponse.json({
     data: draftFromPatient(fallbackPatient),

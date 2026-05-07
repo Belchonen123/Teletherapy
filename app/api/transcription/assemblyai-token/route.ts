@@ -16,7 +16,10 @@ export async function POST(request: Request) {
 
   const apiKey = process.env.ASSEMBLYAI_API_KEY;
   if (!apiKey) {
-    return Response.json({ ok: false, error: "missing_assemblyai_key" }, { status: 500 });
+    return Response.json(
+      { ok: false, error: "missing_assemblyai_key" },
+      { status: 500 },
+    );
   }
 
   const body = await request.json().catch(() => ({}));
@@ -35,11 +38,17 @@ export async function POST(request: Request) {
     method: "GET",
     headers: { Authorization: apiKey },
   });
-  const json = (await resp.json().catch(() => null)) as { token?: unknown; expires_in_seconds?: unknown } | null;
+  const json = (await resp.json().catch(() => null)) as {
+    token?: unknown;
+    expires_in_seconds?: unknown;
+  } | null;
   if (!resp.ok || !json || typeof json.token !== "string") {
     return Response.json({ ok: false, error: "token_failed" }, { status: 500 });
   }
 
-  return Response.json({ ok: true, token: json.token, expiresInSeconds: json.expires_in_seconds ?? expires });
+  return Response.json({
+    ok: true,
+    token: json.token,
+    expiresInSeconds: json.expires_in_seconds ?? expires,
+  });
 }
-

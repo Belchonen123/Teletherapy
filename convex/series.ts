@@ -15,7 +15,11 @@ export const getSeriesSummaryForActor = query({
       .unique();
     if (!series) return null;
 
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, series.patientId);
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      series.patientId,
+    );
     if (!resolved.patientId) {
       throw new ConvexError("Not authorized.");
     }
@@ -58,11 +62,18 @@ export const listUpcomingForActor = query({
     horizonDays: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, args.targetPatientId);
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+    );
     if (!resolved.patientId) return { appointments: [], series: [] };
 
     const now = Date.now();
-    const horizonDays = Math.min(180, Math.max(7, Math.floor(args.horizonDays ?? 60)));
+    const horizonDays = Math.min(
+      180,
+      Math.max(7, Math.floor(args.horizonDays ?? 60)),
+    );
     const end = now + horizonDays * 24 * 60 * 60 * 1000;
 
     const appointments = await ctx.db
@@ -73,18 +84,33 @@ export const listUpcomingForActor = query({
       .order("asc")
       .collect();
 
-    const seriesIds = Array.from(new Set(appointments.map((a) => a.seriesId).filter((v): v is string => Boolean(v))));
-    const seriesRows = await Promise.all(
-      seriesIds.map(async (seriesId) =>
-        ctx.db.query("appointmentSeries").withIndex("by_series_id", (q) => q.eq("seriesId", seriesId)).unique(),
+    const seriesIds = Array.from(
+      new Set(
+        appointments
+          .map((a) => a.seriesId)
+          .filter((v): v is string => Boolean(v)),
       ),
     );
-    const series = seriesRows.filter((row): row is NonNullable<typeof row> => Boolean(row));
+    const seriesRows = await Promise.all(
+      seriesIds.map(async (seriesId) =>
+        ctx.db
+          .query("appointmentSeries")
+          .withIndex("by_series_id", (q) => q.eq("seriesId", seriesId))
+          .unique(),
+      ),
+    );
+    const series = seriesRows.filter((row): row is NonNullable<typeof row> =>
+      Boolean(row),
+    );
 
     const therapists = await Promise.all(
-      Array.from(new Set(appointments.map((a) => a.therapistId))).map(async (id) => ({ id, doc: await ctx.db.get(id) })),
+      Array.from(new Set(appointments.map((a) => a.therapistId))).map(
+        async (id) => ({ id, doc: await ctx.db.get(id) }),
+      ),
     );
-    const therapistById = new Map(therapists.filter((t) => t.doc).map((t) => [String(t.id), t.doc!]));
+    const therapistById = new Map(
+      therapists.filter((t) => t.doc).map((t) => [String(t.id), t.doc!]),
+    );
 
     return {
       appointments: appointments.map((a) => ({
@@ -97,7 +123,8 @@ export const listUpcomingForActor = query({
         seriesId: a.seriesId ?? null,
         seriesIndex: a.seriesIndex ?? null,
         therapistId: a.therapistId,
-        therapistDisplayName: therapistById.get(String(a.therapistId))?.displayName ?? "Therapist",
+        therapistDisplayName:
+          therapistById.get(String(a.therapistId))?.displayName ?? "Therapist",
       })),
       series: series.map((s) => ({
         seriesId: s.seriesId,

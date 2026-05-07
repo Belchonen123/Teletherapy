@@ -5,14 +5,22 @@ import { FileText } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { requireRole } from "@/lib/auth/server";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { MandatoryReportEditor } from "@/components/mandatory-reporting/mandatory-report-editor";
 
-export default async function MandatoryReportPage(props: { params: Promise<{ reportId: string }> }) {
+export default async function MandatoryReportPage(props: {
+  params: Promise<{ reportId: string }>;
+}) {
   await requireRole(["therapist", "supervisor", "admin"]);
   const { userId } = await auth();
   if (!userId) redirect("/staff/sign-in");
@@ -37,17 +45,23 @@ export default async function MandatoryReportPage(props: { params: Promise<{ rep
       <section className="mx-auto max-w-4xl space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <Badge variant="secondary" className="mb-3 inline-flex items-center gap-2">
+            <Badge
+              variant="secondary"
+              className="mb-3 inline-flex items-center gap-2"
+            >
               <FileText className="size-4" aria-hidden="true" />
               Mandatory report
             </Badge>
             <h1 className="text-3xl font-semibold tracking-tight">Report</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Type: {report.reportType.replaceAll("_", " ")} · Status: {report.status}
+              Type: {report.reportType.replaceAll("_", " ")} · Status:{" "}
+              {report.status}
             </p>
           </div>
           <Button asChild variant="outline">
-            <Link href={`/staff/patients/${String(report.patientId)}/reports`}>Back</Link>
+            <Link href={`/staff/patients/${String(report.patientId)}/reports`}>
+              Back
+            </Link>
           </Button>
         </div>
 
@@ -55,15 +69,19 @@ export default async function MandatoryReportPage(props: { params: Promise<{ rep
           <CardHeader>
             <CardTitle>Documentation</CardTitle>
             <CardDescription>
-              Access is restricted to the reporting therapist, supervisors, and legal admins.
+              Access is restricted to the reporting therapist, supervisors, and
+              legal admins.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <MandatoryReportEditor clerkUserId={userId} reportId={reportId} initial={report} />
+            <MandatoryReportEditor
+              clerkUserId={userId}
+              reportId={reportId}
+              initial={report}
+            />
           </CardContent>
         </Card>
       </section>
     </main>
   );
 }
-

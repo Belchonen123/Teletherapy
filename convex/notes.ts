@@ -51,7 +51,9 @@ export const getPendingForTherapist = query({
       .order("asc")
       .collect();
 
-    const patientIds = Array.from(new Set(pending.map((note) => note.patientId)));
+    const patientIds = Array.from(
+      new Set(pending.map((note) => note.patientId)),
+    );
     const patients = await Promise.all(
       patientIds.map(async (patientId) => ({
         patientId,

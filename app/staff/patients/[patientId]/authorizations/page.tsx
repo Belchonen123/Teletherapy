@@ -9,7 +9,11 @@ import { Badge } from "@/components/ui/badge";
 export default async function StaffPatientAuthorizationsPage(props: {
   params: Promise<{ patientId: string }>;
 }) {
-  const { clerkUserId } = await requireRole(["therapist", "supervisor", "admin"]);
+  const { clerkUserId } = await requireRole([
+    "therapist",
+    "supervisor",
+    "admin",
+  ]);
   const { patientId } = await props.params;
 
   return (
@@ -20,9 +24,12 @@ export default async function StaffPatientAuthorizationsPage(props: {
             <Badge variant="secondary" className="mb-3">
               Staff
             </Badge>
-            <h1 className="text-2xl font-semibold tracking-tight">Prior authorizations</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Prior authorizations
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Track authorized units, date ranges, and payer requirements. Booking will block when units are exhausted.
+              Track authorized units, date ranges, and payer requirements.
+              Booking will block when units are exhausted.
             </p>
           </div>
           <div className="flex gap-2">
@@ -40,4 +47,3 @@ export default async function StaffPatientAuthorizationsPage(props: {
     </main>
   );
 }
-

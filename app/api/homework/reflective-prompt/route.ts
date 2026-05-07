@@ -5,11 +5,15 @@ export const runtime = "nodejs";
 
 const schema = z.object({
   title: z.string().min(1).max(200),
-  responses: z.array(z.object({ fieldId: z.string(), value: z.string() })).default([]),
+  responses: z
+    .array(z.object({ fieldId: z.string(), value: z.string() }))
+    .default([]),
 });
 
 function baaConfirmed() {
-  return (process.env.ANTHROPIC_BAA_CONFIRMED ?? "false").toLowerCase() === "true";
+  return (
+    (process.env.ANTHROPIC_BAA_CONFIRMED ?? "false").toLowerCase() === "true"
+  );
 }
 
 async function callClaude(prompt: string) {
@@ -34,7 +38,8 @@ async function callClaude(prompt: string) {
   if (!resp.ok) throw new Error(`Anthropic request failed (${resp.status}).`);
   const body = (await resp.json()) as { content?: Array<{ text?: string }> };
   const content = body.content?.[0]?.text;
-  if (typeof content !== "string") throw new Error("Anthropic response missing text.");
+  if (typeof content !== "string")
+    throw new Error("Anthropic response missing text.");
   return content.trim();
 }
 
@@ -69,7 +74,8 @@ export async function POST(request: Request) {
     // Fallback: deterministic prompt.
     return Response.json({
       ok: true,
-      prompt: "What did you notice about yourself while doing this homework, and what felt most important?",
+      prompt:
+        "What did you notice about yourself while doing this homework, and what felt most important?",
     });
   }
 }

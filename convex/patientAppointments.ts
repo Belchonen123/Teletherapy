@@ -12,7 +12,11 @@ export const getByIdForActor = query({
     const appt = await ctx.db.get(args.appointmentId);
     if (!appt) return null;
 
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, appt.patientId);
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      appt.patientId,
+    );
     if (!resolved.patientId) {
       throw new ConvexError("Not authorized.");
     }
@@ -24,7 +28,9 @@ export const getByIdForActor = query({
     const therapist = await ctx.db.get(appt.therapistId);
     const patientSettings = await ctx.db
       .query("userSettings")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.actorClerkUserId),
+      )
       .unique();
 
     return {

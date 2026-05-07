@@ -52,6 +52,7 @@ import type * as patients from "../patients.js";
 import type * as policies from "../policies.js";
 import type * as recordings from "../recordings.js";
 import type * as recurring from "../recurring.js";
+import type * as reengagement from "../reengagement.js";
 import type * as reminders from "../reminders.js";
 import type * as reports from "../reports.js";
 import type * as screenings from "../screenings.js";
@@ -123,6 +124,7 @@ declare const fullApi: ApiFromModules<{
   policies: typeof policies;
   recordings: typeof recordings;
   recurring: typeof recurring;
+  reengagement: typeof reengagement;
   reminders: typeof reminders;
   reports: typeof reports;
   screenings: typeof screenings;

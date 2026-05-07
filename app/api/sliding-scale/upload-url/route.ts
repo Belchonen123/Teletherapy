@@ -13,4 +13,3 @@ export async function POST() {
   const uploadUrl = await convex.mutation(api.files.generateUploadUrl, {});
   return Response.json({ uploadUrl });
 }
-

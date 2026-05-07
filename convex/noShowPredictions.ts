@@ -1,7 +1,13 @@
 import { v } from "convex/values";
 import { DateTime } from "luxon";
 
-import { action, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  action,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { api } from "./_generated/api";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
@@ -28,7 +34,9 @@ export const getLatestForAppointment = query({
 
     const rows = await ctx.db
       .query("appointmentNoShowPredictions")
-      .withIndex("by_appointment", (q) => q.eq("appointmentId", args.appointmentId))
+      .withIndex("by_appointment", (q) =>
+        q.eq("appointmentId", args.appointmentId),
+      )
       .order("desc")
       .take(1);
     const row = rows[0];
@@ -43,7 +51,9 @@ export const getLatestForAppointmentInternal = query({
   handler: async (ctx, args) => {
     const rows = await ctx.db
       .query("appointmentNoShowPredictions")
-      .withIndex("by_appointment", (q) => q.eq("appointmentId", args.appointmentId))
+      .withIndex("by_appointment", (q) =>
+        q.eq("appointmentId", args.appointmentId),
+      )
       .order("desc")
       .take(1);
     const row = rows[0];
@@ -96,7 +106,10 @@ function simpleTrend(values: number[]) {
 export const computeForAppointment = action({
   args: { appointmentId: v.id("appointments") },
   handler: async (ctx, args) => {
-    const appt = await ctx.runQuery(api.noShowPredictions.loadAppointmentContext, { appointmentId: args.appointmentId });
+    const appt = await ctx.runQuery(
+      api.noShowPredictions.loadAppointmentContext,
+      { appointmentId: args.appointmentId },
+    );
     if (!appt) return;
 
     const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -117,7 +130,8 @@ export const computeForAppointment = action({
       return;
     }
 
-    const model = process.env.ANTHROPIC_NOSHOW_MODEL ?? "claude-3-5-sonnet-latest";
+    const model =
+      process.env.ANTHROPIC_NOSHOW_MODEL ?? "claude-3-5-sonnet-latest";
     const payload = {
       model,
       max_tokens: 500,
@@ -133,7 +147,8 @@ export const computeForAppointment = action({
               text: JSON.stringify({
                 instructions: {
                   output: {
-                    shape: "{ probability: number (0..1), rationale: string (<= 250 chars, no PHI) }",
+                    shape:
+                      "{ probability: number (0..1), rationale: string (<= 250 chars, no PHI) }",
                     rules: [
                       "Probability is the chance the patient will not attend (no-show) without cancelling.",
                       "Rationale must reference only aggregate features (counts, days, trends).",
@@ -184,9 +199,16 @@ export const computeForAppointment = action({
     if (!text) return;
 
     try {
-      const parsed = JSON.parse(text) as { probability: number; rationale: string };
-      const probability = Math.max(0, Math.min(1, Number(parsed.probability) || 0));
-      const rationale = String(parsed.rationale || "").slice(0, 250) || appt.heuristicRationale;
+      const parsed = JSON.parse(text) as {
+        probability: number;
+        rationale: string;
+      };
+      const probability = Math.max(
+        0,
+        Math.min(1, Number(parsed.probability) || 0),
+      );
+      const rationale =
+        String(parsed.rationale || "").slice(0, 250) || appt.heuristicRationale;
       await ctx.runMutation(api.noShowPredictions.savePrediction, {
         appointmentId: appt.appointmentId,
         patientId: appt.patientId,
@@ -218,7 +240,9 @@ export const loadAppointmentContext = query({
     const appUser = patient.clerkUserId
       ? await ctx.db
           .query("appUsers")
-          .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", patient.clerkUserId ?? ""))
+          .withIndex("by_clerk_user_id", (q) =>
+            q.eq("clerkUserId", patient.clerkUserId ?? ""),
+          )
           .unique()
       : null;
 
@@ -228,11 +252,21 @@ export const loadAppointmentContext = query({
       .unique();
 
     const lastFive = stats?.lastFiveOutcomes ?? [];
-    const recentMissed = lastFive.filter((v) => v === "no_show" || v === "late_cancel").length;
+    const recentMissed = lastFive.filter(
+      (v) => v === "no_show" || v === "late_cancel",
+    ).length;
 
-    const daysSincePatientCreated = Math.max(0, Math.floor((Date.now() - patient.createdAt) / (24 * 60 * 60 * 1000)));
+    const daysSincePatientCreated = Math.max(
+      0,
+      Math.floor((Date.now() - patient.createdAt) / (24 * 60 * 60 * 1000)),
+    );
     const daysSinceSignIn = appUser?.lastSignInAt
-      ? Math.max(0, Math.floor((Date.now() - appUser.lastSignInAt) / (24 * 60 * 60 * 1000)))
+      ? Math.max(
+          0,
+          Math.floor(
+            (Date.now() - appUser.lastSignInAt) / (24 * 60 * 60 * 1000),
+          ),
+        )
       : null;
 
     const recentScreenings = await ctx.db
@@ -241,11 +275,18 @@ export const loadAppointmentContext = query({
       .order("desc")
       .take(8);
 
-    const phq = recentScreenings.filter((s) => s.screeningType === "phq9").slice(0, 3).map((s) => s.totalScore);
-    const gad = recentScreenings.filter((s) => s.screeningType === "gad7").slice(0, 3).map((s) => s.totalScore);
+    const phq = recentScreenings
+      .filter((s) => s.screeningType === "phq9")
+      .slice(0, 3)
+      .map((s) => s.totalScore);
+    const gad = recentScreenings
+      .filter((s) => s.screeningType === "gad7")
+      .slice(0, 3)
+      .map((s) => s.totalScore);
 
     const now = Date.now();
-    const hoursUntil = Math.round(((appt.startsAt - now) / (60 * 60 * 1000)) * 10) / 10;
+    const hoursUntil =
+      Math.round(((appt.startsAt - now) / (60 * 60 * 1000)) * 10) / 10;
 
     const features = {
       daysSincePatientCreated,
@@ -257,7 +298,9 @@ export const loadAppointmentContext = query({
       hoursUntilAppointment: hoursUntil,
       phq9Trend: simpleTrend([...phq].reverse()),
       gad7Trend: simpleTrend([...gad].reverse()),
-      lastConfirmedAtHoursAgo: appt.patientConfirmedAt ? Math.round(((now - appt.patientConfirmedAt) / 3600000) * 10) / 10 : null,
+      lastConfirmedAtHoursAgo: appt.patientConfirmedAt
+        ? Math.round(((now - appt.patientConfirmedAt) / 3600000) * 10) / 10
+        : null,
     };
 
     // Heuristic baseline probability.
@@ -293,7 +336,11 @@ export const loadAppointmentContext = query({
 export const recordOutcome = mutation({
   args: {
     appointmentId: v.id("appointments"),
-    outcome: v.union(v.literal("kept"), v.literal("no_show"), v.literal("cancelled")),
+    outcome: v.union(
+      v.literal("kept"),
+      v.literal("no_show"),
+      v.literal("cancelled"),
+    ),
     occurredAt: v.number(),
   },
   handler: async (ctx, args) => {
@@ -302,7 +349,9 @@ export const recordOutcome = mutation({
 
     const latest = await ctx.db
       .query("appointmentNoShowPredictions")
-      .withIndex("by_appointment", (q) => q.eq("appointmentId", args.appointmentId))
+      .withIndex("by_appointment", (q) =>
+        q.eq("appointmentId", args.appointmentId),
+      )
       .order("desc")
       .take(1);
     const pred = latest[0];
@@ -334,7 +383,9 @@ export const performanceSummary = query({
       .withIndex("by_occurred_at", (q) => q.gte("occurredAt", start))
       .collect();
 
-    const scored = outcomes.filter((o) => typeof o.predictedProbability === "number");
+    const scored = outcomes.filter(
+      (o) => typeof o.predictedProbability === "number",
+    );
     const total = scored.length;
     const noShows = scored.filter((o) => o.outcome === "no_show").length;
 
@@ -347,12 +398,20 @@ export const performanceSummary = query({
       : null;
 
     const threshold = 0.4;
-    const flagged = scored.filter((o) => (o.predictedProbability ?? 0) >= threshold);
+    const flagged = scored.filter(
+      (o) => (o.predictedProbability ?? 0) >= threshold,
+    );
     const flaggedCount = flagged.length;
-    const flaggedNoShows = flagged.filter((o) => o.outcome === "no_show").length;
+    const flaggedNoShows = flagged.filter(
+      (o) => o.outcome === "no_show",
+    ).length;
 
-    const notFlagged = scored.filter((o) => (o.predictedProbability ?? 0) < threshold);
-    const notFlaggedNoShows = notFlagged.filter((o) => o.outcome === "no_show").length;
+    const notFlagged = scored.filter(
+      (o) => (o.predictedProbability ?? 0) < threshold,
+    );
+    const notFlaggedNoShows = notFlagged.filter(
+      (o) => o.outcome === "no_show",
+    ).length;
 
     const precision = flaggedCount ? flaggedNoShows / flaggedCount : null;
     const recall = noShows ? flaggedNoShows / noShows : null;
@@ -382,7 +441,10 @@ export const computeSoonForTherapist = mutation({
 
     // Compute for the next 14 days of this therapist's scheduled appointments (best effort).
     const therapist = actor.email
-      ? await ctx.db.query("therapists").withIndex("by_email", (q) => q.eq("email", actor.email ?? "")).unique()
+      ? await ctx.db
+          .query("therapists")
+          .withIndex("by_email", (q) => q.eq("email", actor.email ?? ""))
+          .unique()
       : null;
     if (!therapist) return;
 
@@ -398,7 +460,11 @@ export const computeSoonForTherapist = mutation({
       .take(50);
 
     for (const appt of appts) {
-      await ctx.scheduler.runAfter(0, api.noShowPredictions.computeForAppointment, { appointmentId: appt._id });
+      await ctx.scheduler.runAfter(
+        0,
+        api.noShowPredictions.computeForAppointment,
+        { appointmentId: appt._id },
+      );
     }
   },
 });

@@ -1,5 +1,11 @@
 import { ConvexError, v } from "convex/values";
-import { action, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  action,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { api } from "./_generated/api";
 
@@ -15,7 +21,13 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
     .unique();
 }
 
-async function audit(ctx: MutationCtx, actorId: string, appealId: Id<"appeals">, eventType: string, metadata: Record<string, unknown>) {
+async function audit(
+  ctx: MutationCtx,
+  actorId: string,
+  appealId: Id<"appeals">,
+  eventType: string,
+  metadata: Record<string, unknown>,
+) {
   await ctx.db.insert("appealEvents", {
     appealId,
     actorClerkUserId: actorId,
@@ -48,7 +60,8 @@ export const upsertForDeniedClaim = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const claim = await ctx.db.get(args.claimId);
     if (!claim) throw new ConvexError("Claim not found.");
@@ -64,7 +77,10 @@ export const upsertForDeniedClaim = mutation({
     const now = Date.now();
     if (existing) {
       if (args.batchId) {
-        await ctx.db.patch(existing._id, { batchId: args.batchId, updatedAt: now });
+        await ctx.db.patch(existing._id, {
+          batchId: args.batchId,
+          updatedAt: now,
+        });
       }
       return { appealId: existing._id };
     }
@@ -78,7 +94,9 @@ export const upsertForDeniedClaim = mutation({
       denialReasonText: claim.denialReasonText,
       dateOfServiceUtcMs: claim.earliestDosUtcMs,
       deniedAmountCents: undefined,
-      timelyFilingDeadlineIso: defaultDeadlineIso(claim.denialReceivedAt ?? claim.updatedAt),
+      timelyFilingDeadlineIso: defaultDeadlineIso(
+        claim.denialReceivedAt ?? claim.updatedAt,
+      ),
       filedAt: undefined,
       decidedAt: undefined,
       draftLetterText: undefined,
@@ -93,7 +111,9 @@ export const upsertForDeniedClaim = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, appealId, "created", { claimId: claim._id });
+    await audit(ctx, args.actorClerkUserId, appealId, "created", {
+      claimId: claim._id,
+    });
     return { appealId };
   },
 });
@@ -118,7 +138,8 @@ export const updateAppeal = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const appeal = await ctx.db.get(args.appealId);
     if (!appeal) throw new ConvexError("Appeal not found.");
@@ -133,13 +154,19 @@ export const updateAppeal = mutation({
     if (args.status) {
       patch.status = args.status;
       if (args.status === "filed") patch.filedAt = appeal.filedAt ?? now;
-      if (args.status === "won" || args.status === "lost" || args.status === "partial") {
+      if (
+        args.status === "won" ||
+        args.status === "lost" ||
+        args.status === "partial"
+      ) {
         patch.decidedAt = appeal.decidedAt ?? now;
       }
     }
 
     await ctx.db.patch(appeal._id, patch);
-    await audit(ctx, args.actorClerkUserId, appeal._id, "updated", { status: args.status ?? null });
+    await audit(ctx, args.actorClerkUserId, appeal._id, "updated", {
+      status: args.status ?? null,
+    });
   },
 });
 
@@ -162,18 +189,23 @@ export const listForStaff = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 50)));
     const rows = args.status
       ? await ctx.db
           .query("appeals")
-          .withIndex("by_status", (q) => q.eq("status", args.status!).gte("updatedAt", 0))
+          .withIndex("by_status", (q) =>
+            q.eq("status", args.status!).gte("updatedAt", 0),
+          )
           .order("desc")
           .take(limit)
       : await ctx.db
           .query("appeals")
-          .withIndex("by_status", (q) => q.eq("status", "draft").gte("updatedAt", 0))
+          .withIndex("by_status", (q) =>
+            q.eq("status", "draft").gte("updatedAt", 0),
+          )
           .order("desc")
           .take(limit);
 
@@ -187,12 +219,18 @@ export const generateAppealDraft = action({
     // This is AI-assisted and may include PHI in a future iteration.
     // For now, we keep it gated behind BAA confirmation and generate a conservative non-PHI draft when disabled.
     const aiEnabled = process.env.AI_APPEALS_ENABLED === "true";
-    const allowPhi = aiEnabled && process.env.ANTHROPIC_BAA_CONFIRMED === "true";
-    const model = process.env.ANTHROPIC_NOTES_MODEL ?? "claude-3-5-sonnet-latest";
+    const allowPhi =
+      aiEnabled && process.env.ANTHROPIC_BAA_CONFIRMED === "true";
+    const model =
+      process.env.ANTHROPIC_NOTES_MODEL ?? "claude-3-5-sonnet-latest";
 
-    const appeal = await ctx.runQuery(api.appeals._getInternal, { appealId: args.appealId });
+    const appeal = await ctx.runQuery(api.appeals._getInternal, {
+      appealId: args.appealId,
+    });
     if (!appeal) throw new Error("Appeal not found.");
-    const claim = await ctx.runQuery(api.appeals._getClaimInternal, { claimId: appeal.claimId });
+    const claim = await ctx.runQuery(api.appeals._getClaimInternal, {
+      claimId: appeal.claimId,
+    });
     if (!claim) throw new Error("Claim not found.");
 
     const baseLetter = [
@@ -253,8 +291,10 @@ export const generateAppealDraft = action({
         if (res.ok) {
           const json = (await res.json()) as unknown;
           const text =
-            typeof (json as { content?: Array<{ text?: unknown }> }).content?.[0]?.text === "string"
-              ? ((json as { content: Array<{ text: string }> }).content[0].text as string)
+            typeof (json as { content?: Array<{ text?: unknown }> })
+              .content?.[0]?.text === "string"
+              ? ((json as { content: Array<{ text: string }> }).content[0]
+                  .text as string)
               : undefined;
           if (typeof text === "string" && text.trim().length > 0) {
             draft = text.trim();
@@ -289,7 +329,8 @@ export const _getByClaimForStaff = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return null;
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const row = await ctx.db
       .query("appeals")
@@ -323,6 +364,9 @@ export const _saveDraftInternal = mutation({
       draftGeneratedAt: now,
       updatedAt: now,
     });
-    await audit(ctx, args.actorClerkUserId, args.appealId, "draft_generated", { model: args.model, promptVersion: args.promptVersion });
+    await audit(ctx, args.actorClerkUserId, args.appealId, "draft_generated", {
+      model: args.model,
+      promptVersion: args.promptVersion,
+    });
   },
 });

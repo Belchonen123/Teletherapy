@@ -22,9 +22,7 @@ function patientConsentContext(patient: Record<string, unknown> | null) {
   return {
     stateOfResidence,
     isMinor: Boolean(patient?.isMinor),
-    minorCanClaimFromAge: patient?.minorCanClaimFromAge as
-      | number
-      | undefined,
+    minorCanClaimFromAge: patient?.minorCanClaimFromAge as number | undefined,
   };
 }
 
@@ -52,12 +50,15 @@ export async function GET() {
     forms: getConsentForms(
       patientState(patient as Record<string, unknown> | null),
       {
-        isMinor: patientConsentContext(patient as Record<string, unknown> | null)
-          .isMinor,
-        stateCode: patientConsentContext(patient as Record<string, unknown> | null).stateOfResidence,
-        minorCanClaimFromAge:
-          patientConsentContext(patient as Record<string, unknown> | null)
-            .minorCanClaimFromAge,
+        isMinor: patientConsentContext(
+          patient as Record<string, unknown> | null,
+        ).isMinor,
+        stateCode: patientConsentContext(
+          patient as Record<string, unknown> | null,
+        ).stateOfResidence,
+        minorCanClaimFromAge: patientConsentContext(
+          patient as Record<string, unknown> | null,
+        ).minorCanClaimFromAge,
       },
     ),
     signedName:

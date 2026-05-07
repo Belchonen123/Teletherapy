@@ -1,7 +1,12 @@
 import { v } from "convex/values";
 import { ConvexError } from "convex/values";
 
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { resolvePatientIdForActor } from "./patientAccess";
 import { type Id } from "./_generated/dataModel";
 
@@ -123,13 +128,20 @@ export const saveCacheForActor = mutation({
       });
     }
 
-    await audit(ctx, args.actorClerkUserId, "matching.cache_saved", "therapistMatchCache", cacheId, {
-      patientId: resolved.patientId,
-      matchCount: args.matches.length,
-      expiresAt: args.expiresAt,
-      contextMode: resolved.mode,
-      model: args.model ?? null,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "matching.cache_saved",
+      "therapistMatchCache",
+      cacheId,
+      {
+        patientId: resolved.patientId,
+        matchCount: args.matches.length,
+        expiresAt: args.expiresAt,
+        contextMode: resolved.mode,
+        model: args.model ?? null,
+      },
+    );
 
     return cacheId;
   },
@@ -153,7 +165,9 @@ export const listOverridesForActor = query({
 
     return await ctx.db
       .query("therapistMatchOverrides")
-      .withIndex("by_patient_active", (q) => q.eq("patientId", resolved.patientId).eq("active", true))
+      .withIndex("by_patient_active", (q) =>
+        q.eq("patientId", resolved.patientId).eq("active", true),
+      )
       .collect();
   },
 });
@@ -195,11 +209,18 @@ export const setOverride = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "matching.override_set", "therapistMatchOverride", overrideId, {
-      patientId: args.patientId,
-      therapistId: args.therapistId,
-      active: args.active,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "matching.override_set",
+      "therapistMatchOverride",
+      overrideId,
+      {
+        patientId: args.patientId,
+        therapistId: args.therapistId,
+        active: args.active,
+      },
+    );
 
     return overrideId;
   },
@@ -232,12 +253,19 @@ export const recordSelection = mutation({
       createdAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "matching.selection_recorded", "therapistMatchSelection", selectionId, {
-      patientId: resolved.patientId,
-      therapistId: args.therapistId,
-      source: args.source ?? null,
-      contextMode: resolved.mode,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "matching.selection_recorded",
+      "therapistMatchSelection",
+      selectionId,
+      {
+        patientId: resolved.patientId,
+        therapistId: args.therapistId,
+        source: args.source ?? null,
+        contextMode: resolved.mode,
+      },
+    );
 
     return selectionId;
   },

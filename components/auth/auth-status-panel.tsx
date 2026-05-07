@@ -24,9 +24,7 @@ export function AuthStatusPanel({
         <CardTitle className="text-lg">{title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-sm leading-6 text-muted-foreground">
-          {description}
-        </p>
+        <p className="text-sm leading-6 text-muted-foreground">{description}</p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button asChild className="flex-1">
             <Link href={isStaff ? "/staff/sign-in" : "/sign-in"}>Refresh</Link>

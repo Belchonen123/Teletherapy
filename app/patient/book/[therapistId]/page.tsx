@@ -4,7 +4,13 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
@@ -37,7 +43,9 @@ export default async function TherapistBookingPage({
   const { therapistId } = await params;
   const resolvedSearchParams = searchParams ? await searchParams : {};
   const source =
-    typeof resolvedSearchParams.source === "string" ? resolvedSearchParams.source : undefined;
+    typeof resolvedSearchParams.source === "string"
+      ? resolvedSearchParams.source
+      : undefined;
 
   const convex = getConvexServerClient();
   const [therapist, settings] = await Promise.all([
@@ -124,7 +132,8 @@ export default async function TherapistBookingPage({
             <CardHeader>
               <CardTitle className="text-lg">Available slots</CardTitle>
               <CardDescription>
-                Times shown in {patientTimezone}. Select a visit type and slot to confirm.
+                Times shown in {patientTimezone}. Select a visit type and slot
+                to confirm.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
@@ -143,12 +152,15 @@ export default async function TherapistBookingPage({
             <CardHeader>
               <CardTitle className="text-lg">Request help now</CardTitle>
               <CardDescription>
-                Placeholder booking action now; wired to create real appointments in
-                the next block.
+                Placeholder booking action now; wired to create real
+                appointments in the next block.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              <form action={recordTherapistBookingSelection} className="grid gap-2">
+              <form
+                action={recordTherapistBookingSelection}
+                className="grid gap-2"
+              >
                 <input type="hidden" name="therapistId" value={therapist._id} />
                 <input
                   type="hidden"

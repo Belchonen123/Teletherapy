@@ -82,13 +82,20 @@ export async function resolveContextForActor(
   actorClerkUserId: string,
   activePatientId?: Id<"patients">,
 ) {
-  const actorPatient = await findOwnedPatientByClerkUserId(ctx, actorClerkUserId);
+  const actorPatient = await findOwnedPatientByClerkUserId(
+    ctx,
+    actorClerkUserId,
+  );
 
   if (activePatientId) {
     const target = await ctx.db.get(activePatientId);
 
     if (!target) {
-      return { allowed: false as const, mode: "self" as const, reason: "not_found" };
+      return {
+        allowed: false as const,
+        mode: "self" as const,
+        reason: "not_found",
+      };
     }
 
     if (target.clerkUserId && target.clerkUserId === actorClerkUserId) {
@@ -103,7 +110,9 @@ export async function resolveContextForActor(
     const relation = await ctx.db
       .query("patientGuardianships")
       .withIndex("by_patient_guardian", (q) =>
-        q.eq("patientId", target._id).eq("guardianClerkUserId", actorClerkUserId),
+        q
+          .eq("patientId", target._id)
+          .eq("guardianClerkUserId", actorClerkUserId),
       )
       .unique();
 
@@ -149,20 +158,25 @@ export async function resolvePatientIdForActor(
   activePatientId?: Id<"patients">,
   options?: { createIfMissing?: boolean },
 ) {
-  const context = await resolveContextForActor(ctx, actorClerkUserId, activePatientId);
+  const context = await resolveContextForActor(
+    ctx,
+    actorClerkUserId,
+    activePatientId,
+  );
 
   if (context.allowed && context.patientId) {
     return {
       patientId: context.patientId,
       mode: context.mode,
-      guardian: context.mode === "dependent"
-        ? {
-            canMakeMedicalDecisions: context.canMakeMedicalDecisions,
-            canMakeFinancialDecisions: context.canMakeFinancialDecisions,
-            canReceiveClinicalCopy: context.canReceiveClinicalCopy,
-            guardianRole: context.guardianRelationship,
-          }
-        : null,
+      guardian:
+        context.mode === "dependent"
+          ? {
+              canMakeMedicalDecisions: context.canMakeMedicalDecisions,
+              canMakeFinancialDecisions: context.canMakeFinancialDecisions,
+              canReceiveClinicalCopy: context.canReceiveClinicalCopy,
+              guardianRole: context.guardianRelationship,
+            }
+          : null,
     };
   }
 

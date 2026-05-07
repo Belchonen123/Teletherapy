@@ -89,14 +89,18 @@ export const getTodayForTherapist = query({
           .unique(),
       })),
     );
-    const statsByPatientId = new Map(patientStats.map((row) => [row.patientId, row.stats]));
+    const statsByPatientId = new Map(
+      patientStats.map((row) => [row.patientId, row.stats]),
+    );
 
     type PredictionDoc = Doc<"appointmentNoShowPredictions">;
     const predictions: Array<PredictionDoc | null> = await Promise.all(
       appointments.map(async (appointment) => {
         const rows = await ctx.db
           .query("appointmentNoShowPredictions")
-          .withIndex("by_appointment", (q) => q.eq("appointmentId", appointment._id))
+          .withIndex("by_appointment", (q) =>
+            q.eq("appointmentId", appointment._id),
+          )
           .order("desc")
           .take(1);
         const pred = rows[0];
@@ -106,17 +110,24 @@ export const getTodayForTherapist = query({
       }),
     );
     const predByApptId = new Map<Id<"appointments">, PredictionDoc>(
-      predictions.filter((pred): pred is PredictionDoc => Boolean(pred)).map((pred) => [pred.appointmentId, pred]),
+      predictions
+        .filter((pred): pred is PredictionDoc => Boolean(pred))
+        .map((pred) => [pred.appointmentId, pred]),
     );
 
     return appointments.map((appointment) => {
       const patient = patientById.get(appointment.patientId);
       const stats = statsByPatientId.get(appointment.patientId);
       const lastFive = stats?.lastFiveOutcomes ?? [];
-      const missed = lastFive.filter((v) => v === "no_show" || v === "late_cancel").length;
+      const missed = lastFive.filter(
+        (v) => v === "no_show" || v === "late_cancel",
+      ).length;
       const pred = predByApptId.get(appointment._id);
       const noShowProbability: number | null = pred ? pred.probability : null;
-      const noShowRisk = typeof noShowProbability === "number" && noShowProbability >= 0.4 ? "high" : "normal";
+      const noShowRisk =
+        typeof noShowProbability === "number" && noShowProbability >= 0.4
+          ? "high"
+          : "normal";
       return {
         appointmentId: appointment._id,
         patientId: appointment.patientId,

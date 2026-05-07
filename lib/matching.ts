@@ -49,7 +49,8 @@ export function normalizeInsurance(value?: string) {
   if (!text) return undefined;
   if (text.includes("medicaid")) return "Medicaid";
   if (text.includes("molina")) return "Molina";
-  if (text.includes("uhc") || text.includes("unitedhealth")) return "UnitedHealthcare";
+  if (text.includes("uhc") || text.includes("unitedhealth"))
+    return "UnitedHealthcare";
   if (text.includes("aetna")) return "Aetna";
   if (text.includes("cigna")) return "Cigna";
   if (text.includes("blue") || text.includes("bcbs")) return "Blue Cross";
@@ -71,9 +72,12 @@ export function hardFilterTherapists(args: {
 
   return args.therapists.filter((t) => {
     if (acceptingOnly && !t.acceptingNewPatients) return false;
-    if (state && !t.licenseStates.map((s) => s.toUpperCase()).includes(state)) return false;
+    if (state && !t.licenseStates.map((s) => s.toUpperCase()).includes(state))
+      return false;
     if (insurance) {
-      const accepted = t.acceptedInsurance.map((v) => normalizeInsurance(v)).filter(Boolean) as string[];
+      const accepted = t.acceptedInsurance
+        .map((v) => normalizeInsurance(v))
+        .filter(Boolean) as string[];
       if (!accepted.includes(insurance)) return false;
     }
     return true;
@@ -108,8 +112,12 @@ export function heuristicRank(args: {
   therapists: TherapistCandidate[];
 }) {
   const symptoms = new Set(args.patient.symptoms.map((s) => s.toLowerCase()));
-  const interests = new Set(args.patient.specialtyInterests.map((s) => s.toLowerCase()));
-  const preferredLanguages = new Set(args.patient.preferredLanguages.map((s) => s.toLowerCase()));
+  const interests = new Set(
+    args.patient.specialtyInterests.map((s) => s.toLowerCase()),
+  );
+  const preferredLanguages = new Set(
+    args.patient.preferredLanguages.map((s) => s.toLowerCase()),
+  );
 
   const scored = args.therapists.map((t) => {
     const specialties = t.specialties.map((s) => s.toLowerCase());
@@ -128,15 +136,18 @@ export function heuristicRank(args: {
     }
 
     if (t.availabilityMode && args.patient.availabilityPreference) {
-      if (t.availabilityMode.toLowerCase().includes(args.patient.availabilityPreference.toLowerCase())) {
+      if (
+        t.availabilityMode
+          .toLowerCase()
+          .includes(args.patient.availabilityPreference.toLowerCase())
+      ) {
         score += 6;
       }
     }
 
     score = Math.max(0, Math.min(100, score));
     const topSpecialty = t.specialties[0] ?? "therapy";
-    const explanation =
-      `${t.displayName} has experience in ${topSpecialty} and matches key preferences like language and availability when possible.`;
+    const explanation = `${t.displayName} has experience in ${topSpecialty} and matches key preferences like language and availability when possible.`;
 
     return { therapistId: t.therapistId, score, explanation };
   });

@@ -31,10 +31,14 @@ export function BookingFlow(props: {
 }) {
   const [visitType, setVisitType] = useState<VisitType>("initial");
   const [modality, setModality] = useState<Modality>("telehealth");
-  const [selectedStartUtcMs, setSelectedStartUtcMs] = useState<number | null>(null);
+  const [selectedStartUtcMs, setSelectedStartUtcMs] = useState<number | null>(
+    null,
+  );
   const [recurring, setRecurring] = useState(false);
   const [weeks, setWeeks] = useState(12);
-  const [holidayPolicy, setHolidayPolicy] = useState<"skip" | "offer_alternative">("skip");
+  const [holidayPolicy, setHolidayPolicy] = useState<
+    "skip" | "offer_alternative"
+  >("skip");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -50,7 +54,8 @@ export function BookingFlow(props: {
     };
   }, []);
 
-  const durationMinutes = visitTypes.find((v) => v.id === visitType)?.minutes ?? 60;
+  const durationMinutes =
+    visitTypes.find((v) => v.id === visitType)?.minutes ?? 60;
 
   const slots = useQuery(api.availability.getSlotsForBooking, {
     therapistId: props.therapistId,
@@ -64,7 +69,9 @@ export function BookingFlow(props: {
 
   const recurringPattern = useMemo(() => {
     if (!selectedStartUtcMs) return null;
-    const dt = DateTime.fromMillis(selectedStartUtcMs, { zone: "utc" }).setZone(props.therapistTimezone);
+    const dt = DateTime.fromMillis(selectedStartUtcMs, { zone: "utc" }).setZone(
+      props.therapistTimezone,
+    );
     const weekday0Sun = dt.weekday === 7 ? 0 : dt.weekday;
     return {
       timezone: props.therapistTimezone,
@@ -101,12 +108,19 @@ export function BookingFlow(props: {
   const slotRows = useMemo(() => {
     if (!slots) return [];
     return slots.slots.slice(0, 28).map((slot) => {
-      const start = DateTime.fromMillis(slot.startUtcMs, { zone: "utc" }).setZone(props.patientTimezone);
-      const end = DateTime.fromMillis(slot.endUtcMs, { zone: "utc" }).setZone(props.patientTimezone);
+      const start = DateTime.fromMillis(slot.startUtcMs, {
+        zone: "utc",
+      }).setZone(props.patientTimezone);
+      const end = DateTime.fromMillis(slot.endUtcMs, { zone: "utc" }).setZone(
+        props.patientTimezone,
+      );
       return {
         startUtcMs: slot.startUtcMs,
         label: `${start.toFormat("ccc, LLL d")} | ${start.toFormat("h:mm a")} - ${end.toFormat("h:mm a")}`,
-        note: slot.status === "in_person_only" ? "In-person only" : "Telehealth or in-person",
+        note:
+          slot.status === "in_person_only"
+            ? "In-person only"
+            : "Telehealth or in-person",
         status: slot.status,
       };
     });
@@ -127,10 +141,7 @@ export function BookingFlow(props: {
             targetPatientId: props.targetPatientId,
           });
 
-          if (
-            eligibility &&
-            eligibility.status !== "eligible"
-          ) {
+          if (eligibility && eligibility.status !== "eligible") {
             throw new Error(
               eligibility.reasonText ??
                 (eligibility.status === "prior_auth_required"
@@ -146,13 +157,20 @@ export function BookingFlow(props: {
               throw new Error("Series preview is still loading.");
             }
 
-            const conflicts = seriesPreview.results.filter((r) => r.status === "conflict");
+            const conflicts = seriesPreview.results.filter(
+              (r) => r.status === "conflict",
+            );
             const overrides = conflicts
               .filter((r) => r.suggestedStartUtcMs)
-              .map((r) => ({ index: r.index, startUtcMs: r.suggestedStartUtcMs! }));
+              .map((r) => ({
+                index: r.index,
+                startUtcMs: r.suggestedStartUtcMs!,
+              }));
 
             if (conflicts.some((c) => !c.suggestedStartUtcMs)) {
-              throw new Error("Some weeks conflict without an alternative. Pick a different time or weeks.");
+              throw new Error(
+                "Some weeks conflict without an alternative. Pick a different time or weeks.",
+              );
             }
 
             const seriesResult = await createSeries({
@@ -223,7 +241,11 @@ export function BookingFlow(props: {
           // Redirect client-side for now (server action version can come later).
           window.location.href = `/patient/appointments/${result.appointmentId}/confirmed`;
         } catch (caught) {
-          setError(caught instanceof Error ? caught.message : "Could not book this slot.");
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "Could not book this slot.",
+          );
         }
       })();
     });
@@ -275,7 +297,9 @@ export function BookingFlow(props: {
               }}
               className={[
                 "rounded-md border px-3 py-3 text-left text-sm transition",
-                vt.id === visitType ? "border-primary bg-primary/10" : "border-border hover:bg-muted/30",
+                vt.id === visitType
+                  ? "border-primary bg-primary/10"
+                  : "border-border hover:bg-muted/30",
               ].join(" ")}
             >
               <p className="font-medium">{vt.label}</p>
@@ -295,7 +319,9 @@ export function BookingFlow(props: {
             }}
             className={[
               "rounded-md border px-3 py-3 text-left text-sm transition",
-              modality === "telehealth" ? "border-primary bg-primary/10" : "border-border hover:bg-muted/30",
+              modality === "telehealth"
+                ? "border-primary bg-primary/10"
+                : "border-border hover:bg-muted/30",
             ].join(" ")}
           >
             <p className="font-medium">Telehealth</p>
@@ -309,7 +335,9 @@ export function BookingFlow(props: {
             }}
             className={[
               "rounded-md border px-3 py-3 text-left text-sm transition",
-              modality === "in_person" ? "border-primary bg-primary/10" : "border-border hover:bg-muted/30",
+              modality === "in_person"
+                ? "border-primary bg-primary/10"
+                : "border-border hover:bg-muted/30",
             ].join(" ")}
           >
             <p className="font-medium">In-person</p>
@@ -340,11 +368,17 @@ export function BookingFlow(props: {
                 />
               </label>
               <label className="grid gap-1 text-sm sm:col-span-2">
-                <span className="text-xs text-muted-foreground">Holiday policy</span>
+                <span className="text-xs text-muted-foreground">
+                  Holiday policy
+                </span>
                 <select
                   className="h-10 rounded-md border border-input bg-background px-3 text-sm"
                   value={holidayPolicy}
-                  onChange={(e) => setHolidayPolicy(e.target.value as "skip" | "offer_alternative")}
+                  onChange={(e) =>
+                    setHolidayPolicy(
+                      e.target.value as "skip" | "offer_alternative",
+                    )
+                  }
                 >
                   <option value="skip">Skip holidays</option>
                   <option value="offer_alternative">Offer alternatives</option>
@@ -352,8 +386,16 @@ export function BookingFlow(props: {
               </label>
               {seriesPreview && selectedStartUtcMs ? (
                 <p className="text-xs text-muted-foreground sm:col-span-3">
-                  Conflicts: {seriesPreview.results.filter((r) => r.status === "conflict").length} · Holidays:{" "}
-                  {seriesPreview.results.filter((r) => r.status === "holiday").length}
+                  Conflicts:{" "}
+                  {
+                    seriesPreview.results.filter((r) => r.status === "conflict")
+                      .length
+                  }{" "}
+                  · Holidays:{" "}
+                  {
+                    seriesPreview.results.filter((r) => r.status === "holiday")
+                      .length
+                  }
                 </p>
               ) : (
                 <p className="text-xs text-muted-foreground sm:col-span-3">
@@ -402,16 +444,26 @@ export function BookingFlow(props: {
         </div>
 
         {error ? (
-          <p className="mt-3 inline-flex items-center gap-2 text-sm text-destructive" role="alert">
+          <p
+            className="mt-3 inline-flex items-center gap-2 text-sm text-destructive"
+            role="alert"
+          >
             <CircleAlert className="size-4" aria-hidden="true" />
             {error}
           </p>
         ) : null}
 
         <div className="mt-4 flex gap-2">
-          <Button onClick={confirm} disabled={isPending || !selectedStartUtcMs} className="w-full">
+          <Button
+            onClick={confirm}
+            disabled={isPending || !selectedStartUtcMs}
+            className="w-full"
+          >
             {isPending ? (
-              <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+              <Loader2
+                className="mr-2 size-4 animate-spin"
+                aria-hidden="true"
+              />
             ) : (
               <CalendarCheck className="mr-2 size-4" aria-hidden="true" />
             )}

@@ -8,11 +8,19 @@ export type CptSuggestion = {
   reasoning: string;
   modifier95: boolean;
   pos: PosCode | null;
-  addOns: { code: string; label: string; selectedByDefault: boolean; rationale: string }[];
+  addOns: {
+    code: string;
+    label: string;
+    selectedByDefault: boolean;
+    rationale: string;
+  }[];
   denialRiskFlags: string[];
 };
 
-function suggestPos(modality: Modality, patientAtHome: boolean | null): PosCode | null {
+function suggestPos(
+  modality: Modality,
+  patientAtHome: boolean | null,
+): PosCode | null {
   if (modality !== "telehealth") return null;
   // POS 10: Telehealth provided in patient's home
   // POS 02: Telehealth provided other than patient's home
@@ -21,20 +29,33 @@ function suggestPos(modality: Modality, patientAtHome: boolean | null): PosCode 
   return "10";
 }
 
-function denialFlags(args: { cpt: string; modality: Modality; pos: PosCode | null; modifier95: boolean }): string[] {
+function denialFlags(args: {
+  cpt: string;
+  modality: Modality;
+  pos: PosCode | null;
+  modifier95: boolean;
+}): string[] {
   const flags: string[] = [];
   // Heuristic flags: these are NOT rules; just prompts to double-check.
   if (args.modality === "telehealth") {
-    if (!args.modifier95) flags.push("Telehealth visit: modifier 95 usually required");
-    if (!args.pos) flags.push("Telehealth visit: POS usually required (02 or 10)");
+    if (!args.modifier95)
+      flags.push("Telehealth visit: modifier 95 usually required");
+    if (!args.pos)
+      flags.push("Telehealth visit: POS usually required (02 or 10)");
   } else {
     if (args.modifier95) flags.push("In-person visit: remove modifier 95");
     if (args.pos) flags.push("In-person visit: POS should not be 02/10");
   }
 
   // Common boundary mistakes:
-  if (args.cpt === "90837") flags.push("90837 requires sufficient time; confirm duration threshold was met");
-  if (args.cpt === "90834") flags.push("90834 duration boundary: ensure >=38 minutes of psychotherapy time");
+  if (args.cpt === "90837")
+    flags.push(
+      "90837 requires sufficient time; confirm duration threshold was met",
+    );
+  if (args.cpt === "90834")
+    flags.push(
+      "90834 duration boundary: ensure >=38 minutes of psychotherapy time",
+    );
 
   return flags;
 }
@@ -54,7 +75,9 @@ export function suggestCpt(args: {
 
   // State-specific Medicaid rules vary. We keep a hook here but do not encode state rules until configured.
   // For now, we apply national norms and surface a reminder.
-  const medicaidHint = args.medicaidState ? `State Medicaid: ${args.medicaidState}` : "State Medicaid rules not configured";
+  const medicaidHint = args.medicaidState
+    ? `State Medicaid: ${args.medicaidState}`
+    : "State Medicaid rules not configured";
 
   let cpt = "90834";
   let label = "Psychotherapy, 45 minutes";
@@ -99,13 +122,15 @@ export function suggestCpt(args: {
     code: "90785",
     label: "Interactive complexity (add-on)",
     selectedByDefault: args.interactiveComplexity,
-    rationale: "Use only when interactive complexity criteria are met and documented.",
+    rationale:
+      "Use only when interactive complexity criteria are met and documented.",
   });
   addOns.push({
     code: "99354",
     label: "Prolonged service (add-on)",
     selectedByDefault: args.prolongedService,
-    rationale: "Prolonged services vary by payer; confirm Medicaid policy before using.",
+    rationale:
+      "Prolonged services vary by payer; confirm Medicaid policy before using.",
   });
 
   const denialRiskFlags = [
@@ -115,9 +140,10 @@ export function suggestCpt(args: {
 
   // Participant sanity note (helps catch family/group mismatch).
   if (args.visitType === "individual" && participantCount > 2) {
-    denialRiskFlags.push("Multiple participants detected; confirm individual vs family/group coding");
+    denialRiskFlags.push(
+      "Multiple participants detected; confirm individual vs family/group coding",
+    );
   }
 
   return { cpt, label, reasoning, modifier95, pos, addOns, denialRiskFlags };
 }
-

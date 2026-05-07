@@ -2,7 +2,13 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,7 +25,11 @@ import {
 } from "@/app/actions/availability";
 
 export default async function StaffAvailabilityPage() {
-  const { clerkUserId } = await requireRole(["therapist", "supervisor", "admin"]);
+  const { clerkUserId } = await requireRole([
+    "therapist",
+    "supervisor",
+    "admin",
+  ]);
 
   const convex = getConvexServerClient();
   const availability = await convex.query(api.availability.listForTherapist, {
@@ -63,7 +73,8 @@ export default async function StaffAvailabilityPage() {
               Availability
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Manage weekly rules and one-off blocks. We store in UTC and render in your timezone with DST-correct conversion.
+              Manage weekly rules and one-off blocks. We store in UTC and render
+              in your timezone with DST-correct conversion.
             </p>
           </div>
           <div className="flex gap-2">
@@ -77,11 +88,15 @@ export default async function StaffAvailabilityPage() {
           <CardHeader>
             <CardTitle>Preferences</CardTitle>
             <CardDescription>
-              Timezone and buffer time apply to availability rendering and bookable slot spacing.
+              Timezone and buffer time apply to availability rendering and
+              bookable slot spacing.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form action={updateTherapistAvailabilityPreferences} className="grid gap-4 sm:grid-cols-3">
+            <form
+              action={updateTherapistAvailabilityPreferences}
+              className="grid gap-4 sm:grid-cols-3"
+            >
               <div className="grid gap-2 sm:col-span-2">
                 <Label htmlFor="timezone">Timezone (IANA)</Label>
                 <Input
@@ -126,25 +141,52 @@ export default async function StaffAvailabilityPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form action={createAvailabilityOneOffBlock} className="space-y-4">
-                <input type="hidden" name="timezone" value={availability.timezone} />
+              <form
+                action={createAvailabilityOneOffBlock}
+                className="space-y-4"
+              >
+                <input
+                  type="hidden"
+                  name="timezone"
+                  value={availability.timezone}
+                />
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="grid gap-2 sm:col-span-1">
                     <Label htmlFor="dateLocal">Date</Label>
-                    <Input id="dateLocal" name="dateLocal" placeholder="YYYY-MM-DD" required />
+                    <Input
+                      id="dateLocal"
+                      name="dateLocal"
+                      placeholder="YYYY-MM-DD"
+                      required
+                    />
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor="startTimeLocal">Start</Label>
-                    <Input id="startTimeLocal" name="startTimeLocal" placeholder="09:00" required />
+                    <Input
+                      id="startTimeLocal"
+                      name="startTimeLocal"
+                      placeholder="09:00"
+                      required
+                    />
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor="endTimeLocal">End</Label>
-                    <Input id="endTimeLocal" name="endTimeLocal" placeholder="12:00" required />
+                    <Input
+                      id="endTimeLocal"
+                      name="endTimeLocal"
+                      placeholder="12:00"
+                      required
+                    />
                   </div>
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="note">Note</Label>
-                  <Textarea id="note" name="note" rows={2} placeholder="Optional note" />
+                  <Textarea
+                    id="note"
+                    name="note"
+                    rows={2}
+                    placeholder="Optional note"
+                  />
                 </div>
                 <Button type="submit" variant="outline">
                   Create block
@@ -157,25 +199,48 @@ export default async function StaffAvailabilityPage() {
             <CardHeader>
               <CardTitle>Vacation mode</CardTitle>
               <CardDescription>
-                Blocks a date range. Patient notifications will be wired when appointment messaging is enabled.
+                Blocks a date range. Patient notifications will be wired when
+                appointment messaging is enabled.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form action={createAvailabilityVacationBlock} className="space-y-4">
-                <input type="hidden" name="timezone" value={availability.timezone} />
+              <form
+                action={createAvailabilityVacationBlock}
+                className="space-y-4"
+              >
+                <input
+                  type="hidden"
+                  name="timezone"
+                  value={availability.timezone}
+                />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="grid gap-2">
                     <Label htmlFor="startDateLocal">Start date</Label>
-                    <Input id="startDateLocal" name="startDateLocal" placeholder="YYYY-MM-DD" required />
+                    <Input
+                      id="startDateLocal"
+                      name="startDateLocal"
+                      placeholder="YYYY-MM-DD"
+                      required
+                    />
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor="endDateLocal">End date</Label>
-                    <Input id="endDateLocal" name="endDateLocal" placeholder="YYYY-MM-DD" required />
+                    <Input
+                      id="endDateLocal"
+                      name="endDateLocal"
+                      placeholder="YYYY-MM-DD"
+                      required
+                    />
                   </div>
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="noteVacation">Note</Label>
-                  <Textarea id="noteVacation" name="note" rows={2} placeholder="Vacation, conference, etc." />
+                  <Textarea
+                    id="noteVacation"
+                    name="note"
+                    rows={2}
+                    placeholder="Vacation, conference, etc."
+                  />
                 </div>
                 <Button type="submit" variant="destructive">
                   Block date range

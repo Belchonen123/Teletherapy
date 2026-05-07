@@ -7,7 +7,13 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -31,10 +37,16 @@ export function AdminWaitlistClient({
   initialEntries: Entry[];
 }) {
   const entries =
-    useQuery(api.waitlist.adminList, { actorClerkUserId: clerkUserId, status: "active" }) ?? initialEntries;
+    useQuery(api.waitlist.adminList, {
+      actorClerkUserId: clerkUserId,
+      status: "active",
+    }) ?? initialEntries;
   const setPriority = useMutation(api.waitlist.adminSetPriority);
 
-  const [status, setStatus] = useState<{ kind: "idle" | "ok" | "error"; message?: string }>({ kind: "idle" });
+  const [status, setStatus] = useState<{
+    kind: "idle" | "ok" | "error";
+    message?: string;
+  }>({ kind: "idle" });
 
   async function bump(entry: Entry, delta: number) {
     setStatus({ kind: "idle" });
@@ -46,7 +58,10 @@ export function AdminWaitlistClient({
       });
       setStatus({ kind: "ok", message: "Updated." });
     } catch (err) {
-      setStatus({ kind: "error", message: err instanceof Error ? err.message : "Failed to update." });
+      setStatus({
+        kind: "error",
+        message: err instanceof Error ? err.message : "Failed to update.",
+      });
     }
   }
 
@@ -67,7 +82,9 @@ export function AdminWaitlistClient({
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {entries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No one is waiting right now.</p>
+            <p className="text-sm text-muted-foreground">
+              No one is waiting right now.
+            </p>
           ) : (
             entries.map((entry) => (
               <div
@@ -75,16 +92,32 @@ export function AdminWaitlistClient({
                 className="flex flex-col gap-3 rounded-md border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{entry.clerkUserId}</p>
-                  <p className="text-xs text-muted-foreground">Priority {entry.priority}</p>
-                  {entry.note ? <p className="mt-1 text-xs text-muted-foreground">{entry.note}</p> : null}
+                  <p className="truncate text-sm font-medium">
+                    {entry.clerkUserId}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Priority {entry.priority}
+                  </p>
+                  {entry.note ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {entry.note}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="outline" size="sm" onClick={() => void bump(entry, -10)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void bump(entry, -10)}
+                  >
                     <ArrowUp className="mr-2 size-4" aria-hidden="true" />
                     Bump
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => void bump(entry, 10)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void bump(entry, 10)}
+                  >
                     <ArrowDown className="mr-2 size-4" aria-hidden="true" />
                     Lower
                   </Button>
@@ -98,8 +131,16 @@ export function AdminWaitlistClient({
                           entryId: entry._id,
                           priority: value,
                         })
-                          .then(() => setStatus({ kind: "ok", message: "Updated." }))
-                          .catch((err) => setStatus({ kind: "error", message: err instanceof Error ? err.message : "Failed." }))
+                          .then(() =>
+                            setStatus({ kind: "ok", message: "Updated." }),
+                          )
+                          .catch((err) =>
+                            setStatus({
+                              kind: "error",
+                              message:
+                                err instanceof Error ? err.message : "Failed.",
+                            }),
+                          )
                       }
                     />
                   </div>
@@ -108,7 +149,9 @@ export function AdminWaitlistClient({
             ))
           )}
           {status.kind !== "idle" ? (
-            <p className={`text-sm ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}>
+            <p
+              className={`text-sm ${status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
+            >
               {status.message}
             </p>
           ) : null}
@@ -118,7 +161,13 @@ export function AdminWaitlistClient({
   );
 }
 
-function PriorityInput({ value, onSave }: { value: number; onSave: (value: number) => void }) {
+function PriorityInput({
+  value,
+  onSave,
+}: {
+  value: number;
+  onSave: (value: number) => void;
+}) {
   const [local, setLocal] = useState(String(value));
   const parsed = Number(local);
   const valid = Number.isFinite(parsed) && parsed >= 0;
@@ -132,10 +181,14 @@ function PriorityInput({ value, onSave }: { value: number; onSave: (value: numbe
         inputMode="numeric"
         aria-label="Priority"
       />
-      <Button size="sm" className="h-8" disabled={!valid} onClick={() => onSave(Math.floor(parsed))}>
+      <Button
+        size="sm"
+        className="h-8"
+        disabled={!valid}
+        onClick={() => onSave(Math.floor(parsed))}
+      >
         Save
       </Button>
     </div>
   );
 }
-

@@ -1,5 +1,12 @@
 import { ConvexError, v } from "convex/values";
-import { internalAction, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  internalAction,
+  internalMutation,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { api, internal } from "./_generated/api";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
@@ -22,7 +29,14 @@ async function requireStaff(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
   return user;
 }
 
-async function audit(ctx: MutationCtx, actorClerkUserId: string, actionName: string, resourceType: string, resourceId: string, metadata: unknown) {
+async function audit(
+  ctx: MutationCtx,
+  actorClerkUserId: string,
+  actionName: string,
+  resourceType: string,
+  resourceId: string,
+  metadata: unknown,
+) {
   await ctx.db.insert("auditEvents", {
     actorId: actorClerkUserId,
     action: actionName,
@@ -82,13 +96,16 @@ export const upsertProfile = mutation({
     if (actor.role === "therapist") {
       // Therapists may update their own profile if they are linked to this therapist record.
       const therapist = await ctx.db.get(args.therapistId);
-      if (!therapist || therapist.clerkUserId !== args.actorClerkUserId) throw new ConvexError("Not authorized.");
+      if (!therapist || therapist.clerkUserId !== args.actorClerkUserId)
+        throw new ConvexError("Not authorized.");
     }
 
     const now = Date.now();
     const existing = await ctx.db
       .query("providerCredentialingProfiles")
-      .withIndex("by_therapist", (q) => q.eq("therapistId", args.therapistId).gte("updatedAt", 0))
+      .withIndex("by_therapist", (q) =>
+        q.eq("therapistId", args.therapistId).gte("updatedAt", 0),
+      )
       .order("desc")
       .take(1);
 
@@ -96,7 +113,8 @@ export const upsertProfile = mutation({
       await ctx.db.patch(existing[0]._id, {
         caqhId: args.caqhId?.trim() || undefined,
         caqhAttestationDueAt: args.caqhAttestationDueAt,
-        malpracticePolicyNumber: args.malpracticePolicyNumber?.trim() || undefined,
+        malpracticePolicyNumber:
+          args.malpracticePolicyNumber?.trim() || undefined,
         malpracticeCarrier: args.malpracticeCarrier?.trim() || undefined,
         cvFileAssetId: args.cvFileAssetId,
         w9FileAssetId: args.w9FileAssetId,
@@ -105,7 +123,14 @@ export const upsertProfile = mutation({
         updatedByClerkUserId: args.actorClerkUserId,
         updatedAt: now,
       });
-      await audit(ctx, args.actorClerkUserId, "credentialing.profile_updated", "therapist", String(args.therapistId), {});
+      await audit(
+        ctx,
+        args.actorClerkUserId,
+        "credentialing.profile_updated",
+        "therapist",
+        String(args.therapistId),
+        {},
+      );
       return { profileId: existing[0]._id };
     }
 
@@ -113,7 +138,8 @@ export const upsertProfile = mutation({
       therapistId: args.therapistId,
       caqhId: args.caqhId?.trim() || undefined,
       caqhAttestationDueAt: args.caqhAttestationDueAt,
-      malpracticePolicyNumber: args.malpracticePolicyNumber?.trim() || undefined,
+      malpracticePolicyNumber:
+        args.malpracticePolicyNumber?.trim() || undefined,
       malpracticeCarrier: args.malpracticeCarrier?.trim() || undefined,
       cvFileAssetId: args.cvFileAssetId,
       w9FileAssetId: args.w9FileAssetId,
@@ -123,7 +149,14 @@ export const upsertProfile = mutation({
       createdAt: now,
       updatedAt: now,
     });
-    await audit(ctx, args.actorClerkUserId, "credentialing.profile_created", "therapist", String(args.therapistId), {});
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "credentialing.profile_created",
+      "therapist",
+      String(args.therapistId),
+      {},
+    );
     return { profileId };
   },
 });
@@ -168,13 +201,23 @@ export const upsertDeadline = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "credentialing.deadline_created", "credentialingDeadline", String(deadlineId), { kind: args.kind, dueAt: args.dueAt });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "credentialing.deadline_created",
+      "credentialingDeadline",
+      String(deadlineId),
+      { kind: args.kind, dueAt: args.dueAt },
+    );
     return { deadlineId };
   },
 });
 
 export const completeDeadline = mutation({
-  args: { actorClerkUserId: v.string(), deadlineId: v.id("providerCredentialingDeadlines") },
+  args: {
+    actorClerkUserId: v.string(),
+    deadlineId: v.id("providerCredentialingDeadlines"),
+  },
   handler: async (ctx, args) => {
     await requireStaff(ctx, args.actorClerkUserId);
     const row = await ctx.db.get(args.deadlineId);
@@ -186,12 +229,23 @@ export const completeDeadline = mutation({
       completedByClerkUserId: args.actorClerkUserId,
       updatedAt: now,
     });
-    await audit(ctx, args.actorClerkUserId, "credentialing.deadline_completed", "credentialingDeadline", String(row._id), {});
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "credentialing.deadline_completed",
+      "credentialingDeadline",
+      String(row._id),
+      {},
+    );
   },
 });
 
 export const listUpcoming = query({
-  args: { actorClerkUserId: v.string(), therapistId: v.optional(v.id("therapists")), limit: v.optional(v.number()) },
+  args: {
+    actorClerkUserId: v.string(),
+    therapistId: v.optional(v.id("therapists")),
+    limit: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     const actor = await requireStaff(ctx, args.actorClerkUserId);
 
@@ -202,18 +256,30 @@ export const listUpcoming = query({
     const rows = args.therapistId
       ? await ctx.db
           .query("providerCredentialingDeadlines")
-          .withIndex("by_therapist_due", (q) => q.eq("therapistId", args.therapistId!).eq("status", "open").lte("dueAt", horizon))
+          .withIndex("by_therapist_due", (q) =>
+            q
+              .eq("therapistId", args.therapistId!)
+              .eq("status", "open")
+              .lte("dueAt", horizon),
+          )
           .order("asc")
           .take(limit)
       : await ctx.db
           .query("providerCredentialingDeadlines")
-          .withIndex("by_due", (q) => q.eq("status", "open").lte("dueAt", horizon))
+          .withIndex("by_due", (q) =>
+            q.eq("status", "open").lte("dueAt", horizon),
+          )
           .order("asc")
           .take(limit);
 
     // Therapists see only their own.
     if (actor.role === "therapist") {
-      const therapist = await ctx.db.query("therapists").withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId)).unique();
+      const therapist = await ctx.db
+        .query("therapists")
+        .withIndex("by_clerk_user_id", (q) =>
+          q.eq("clerkUserId", args.actorClerkUserId),
+        )
+        .unique();
       if (!therapist) return [];
       return rows.filter((r) => r.therapistId === therapist._id);
     }
@@ -248,7 +314,9 @@ export const upsertPayerCredential = mutation({
 
     const existing = await ctx.db
       .query("providerPayerCredentials")
-      .withIndex("by_therapist", (q) => q.eq("therapistId", args.therapistId).eq("payerName", payerName))
+      .withIndex("by_therapist", (q) =>
+        q.eq("therapistId", args.therapistId).eq("payerName", payerName),
+      )
       .unique();
 
     const now = Date.now();
@@ -262,7 +330,14 @@ export const upsertPayerCredential = mutation({
         updatedByClerkUserId: args.actorClerkUserId,
         updatedAt: now,
       });
-      await audit(ctx, args.actorClerkUserId, "credentialing.payer_credential_updated", "providerPayerCredential", String(existing._id), { payerName, status: args.status });
+      await audit(
+        ctx,
+        args.actorClerkUserId,
+        "credentialing.payer_credential_updated",
+        "providerPayerCredential",
+        String(existing._id),
+        { payerName, status: args.status },
+      );
       return { credentialId: existing._id };
     }
 
@@ -279,7 +354,14 @@ export const upsertPayerCredential = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "credentialing.payer_credential_created", "providerPayerCredential", String(credentialId), { payerName, status: args.status });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "credentialing.payer_credential_created",
+      "providerPayerCredential",
+      String(credentialId),
+      { payerName, status: args.status },
+    );
     return { credentialId };
   },
 });
@@ -291,7 +373,9 @@ export const getPayerCredentialForTherapist = query({
     if (!payerName) return null;
     return await ctx.db
       .query("providerPayerCredentials")
-      .withIndex("by_therapist", (q) => q.eq("therapistId", args.therapistId).eq("payerName", payerName))
+      .withIndex("by_therapist", (q) =>
+        q.eq("therapistId", args.therapistId).eq("payerName", payerName),
+      )
       .unique();
   },
 });
@@ -301,13 +385,21 @@ export const listPayerCredentialsForTherapist = query({
   handler: async (ctx, args) => {
     const actor = await requireStaff(ctx, args.actorClerkUserId);
     if (actor.role === "therapist") {
-      const therapist = await ctx.db.query("therapists").withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId)).unique();
-      if (!therapist || therapist._id !== args.therapistId) throw new ConvexError("Not authorized.");
+      const therapist = await ctx.db
+        .query("therapists")
+        .withIndex("by_clerk_user_id", (q) =>
+          q.eq("clerkUserId", args.actorClerkUserId),
+        )
+        .unique();
+      if (!therapist || therapist._id !== args.therapistId)
+        throw new ConvexError("Not authorized.");
     }
 
     const rows = await ctx.db
       .query("providerPayerCredentials")
-      .withIndex("by_therapist", (q) => q.eq("therapistId", args.therapistId).gte("payerName", ""))
+      .withIndex("by_therapist", (q) =>
+        q.eq("therapistId", args.therapistId).gte("payerName", ""),
+      )
       .collect();
     return rows.sort((a, b) => a.payerName.localeCompare(b.payerName));
   },
@@ -350,7 +442,14 @@ export const createApplication = mutation({
       createdAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "credentialing.application_created", "credentialingApplication", String(id), { payerName });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "credentialing.application_created",
+      "credentialingApplication",
+      String(id),
+      { payerName },
+    );
     return { applicationId: id };
   },
 });
@@ -376,8 +475,14 @@ export const updateApplicationStatus = mutation({
     const now = Date.now();
     await ctx.db.patch(app._id, {
       status: args.status,
-      submittedAt: args.status === "submitted" ? (app.submittedAt ?? now) : app.submittedAt,
-      decidedAt: args.status === "approved" || args.status === "denied" ? now : app.decidedAt,
+      submittedAt:
+        args.status === "submitted"
+          ? (app.submittedAt ?? now)
+          : app.submittedAt,
+      decidedAt:
+        args.status === "approved" || args.status === "denied"
+          ? now
+          : app.decidedAt,
       lastTouchedAt: now,
       updatedAt: now,
     });
@@ -386,22 +491,46 @@ export const updateApplicationStatus = mutation({
       therapistId: app.therapistId,
       actorClerkUserId: args.actorClerkUserId,
       eventType: "status_changed",
-      metadataJson: JSON.stringify({ status: args.status, note: args.note?.trim().slice(0, 500) ?? null }).slice(0, 5000),
+      metadataJson: JSON.stringify({
+        status: args.status,
+        note: args.note?.trim().slice(0, 500) ?? null,
+      }).slice(0, 5000),
       createdAt: now,
     });
-    await audit(ctx, args.actorClerkUserId, "credentialing.application_status_changed", "credentialingApplication", String(app._id), { status: args.status });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "credentialing.application_status_changed",
+      "credentialingApplication",
+      String(app._id),
+      { status: args.status },
+    );
   },
 });
 
 export const listApplicationsForStaff = query({
-  args: { actorClerkUserId: v.string(), therapistId: v.optional(v.id("therapists")), limit: v.optional(v.number()) },
+  args: {
+    actorClerkUserId: v.string(),
+    therapistId: v.optional(v.id("therapists")),
+    limit: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     await requireStaff(ctx, args.actorClerkUserId);
     const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 50)));
     if (args.therapistId) {
-      return await ctx.db.query("credentialingApplications").withIndex("by_therapist", (q) => q.eq("therapistId", args.therapistId!).gte("updatedAt", 0)).order("desc").take(limit);
+      return await ctx.db
+        .query("credentialingApplications")
+        .withIndex("by_therapist", (q) =>
+          q.eq("therapistId", args.therapistId!).gte("updatedAt", 0),
+        )
+        .order("desc")
+        .take(limit);
     }
-    return await ctx.db.query("credentialingApplications").withIndex("by_updated_at", (q) => q.gte("updatedAt", 0)).order("desc").take(limit);
+    return await ctx.db
+      .query("credentialingApplications")
+      .withIndex("by_updated_at", (q) => q.gte("updatedAt", 0))
+      .order("desc")
+      .take(limit);
   },
 });
 
@@ -410,12 +539,19 @@ export const listProvidersForStaff = query({
   handler: async (ctx, args) => {
     await requireStaff(ctx, args.actorClerkUserId);
     const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 50)));
-    return await ctx.db.query("therapists").withIndex("by_status", (q) => q.eq("status", "active")).take(limit);
+    return await ctx.db
+      .query("therapists")
+      .withIndex("by_status", (q) => q.eq("status", "active"))
+      .take(limit);
   },
 });
 
 export const createPacketRequest = mutation({
-  args: { actorClerkUserId: v.string(), therapistId: v.id("therapists"), payerName: v.optional(v.string()) },
+  args: {
+    actorClerkUserId: v.string(),
+    therapistId: v.id("therapists"),
+    payerName: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     await requireStaff(ctx, args.actorClerkUserId);
     const now = Date.now();
@@ -430,7 +566,14 @@ export const createPacketRequest = mutation({
       createdAt: now,
       updatedAt: now,
     });
-    await audit(ctx, args.actorClerkUserId, "credentialing.packet_requested", "credentialingPacket", String(packetId), {});
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "credentialing.packet_requested",
+      "credentialingPacket",
+      String(packetId),
+      {},
+    );
     return { packetId, token };
   },
 });
@@ -439,13 +582,21 @@ export const getPacketByTokenForActor = query({
   args: { actorClerkUserId: v.string(), token: v.string() },
   handler: async (ctx, args) => {
     const actor = await requireStaff(ctx, args.actorClerkUserId);
-    const rows = await ctx.db.query("credentialingPackets").withIndex("by_token", (q) => q.eq("token", args.token)).take(1);
+    const rows = await ctx.db
+      .query("credentialingPackets")
+      .withIndex("by_token", (q) => q.eq("token", args.token))
+      .take(1);
     const packet = rows[0] ?? null;
     if (!packet) return null;
 
     // Therapists can only access their own packets.
     if (actor.role === "therapist") {
-      const therapist = await ctx.db.query("therapists").withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId)).unique();
+      const therapist = await ctx.db
+        .query("therapists")
+        .withIndex("by_clerk_user_id", (q) =>
+          q.eq("clerkUserId", args.actorClerkUserId),
+        )
+        .unique();
       if (!therapist || therapist._id !== packet.therapistId) return null;
     }
     return packet;
@@ -458,7 +609,9 @@ export const internalGetProfileForPacket = query({
     await requireStaff(ctx, args.actorClerkUserId);
     const rows = await ctx.db
       .query("providerCredentialingProfiles")
-      .withIndex("by_therapist", (q) => q.eq("therapistId", args.therapistId).gte("updatedAt", 0))
+      .withIndex("by_therapist", (q) =>
+        q.eq("therapistId", args.therapistId).gte("updatedAt", 0),
+      )
       .order("desc")
       .take(1);
     return rows[0] ?? null;
@@ -474,14 +627,29 @@ export const internalGetFileAssetForPacket = query({
 });
 
 export const markPacketReady = mutation({
-  args: { actorClerkUserId: v.string(), packetId: v.id("credentialingPackets"), fileAssetId: v.id("fileAssets") },
+  args: {
+    actorClerkUserId: v.string(),
+    packetId: v.id("credentialingPackets"),
+    fileAssetId: v.id("fileAssets"),
+  },
   handler: async (ctx, args) => {
     await requireStaff(ctx, args.actorClerkUserId);
     const packet = await ctx.db.get(args.packetId);
     if (!packet) return;
     const now = Date.now();
-    await ctx.db.patch(packet._id, { status: "ready", fileAssetId: args.fileAssetId, updatedAt: now });
-    await audit(ctx, args.actorClerkUserId, "credentialing.packet_ready", "credentialingPacket", String(packet._id), { fileAssetId: args.fileAssetId });
+    await ctx.db.patch(packet._id, {
+      status: "ready",
+      fileAssetId: args.fileAssetId,
+      updatedAt: now,
+    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "credentialing.packet_ready",
+      "credentialingPacket",
+      String(packet._id),
+      { fileAssetId: args.fileAssetId },
+    );
   },
 });
 
@@ -494,14 +662,24 @@ export const internalSendReminderEmail = internalAction({
   handler: async (ctx, args) => {
     const resendKey = process.env.RESEND_API_KEY;
     const toAdmin = process.env.CREDENTIALING_ADMIN_EMAIL;
-    const from = process.env.CREDENTIALING_FROM_EMAIL ?? process.env.BILLING_DAILY_SUMMARY_FROM_EMAIL ?? "Teletherapy <billing@resend.dev>";
+    const from =
+      process.env.CREDENTIALING_FROM_EMAIL ??
+      process.env.BILLING_DAILY_SUMMARY_FROM_EMAIL ??
+      "Teletherapy <billing@resend.dev>";
     if (!resendKey) return;
 
-    const therapist = await ctx.runQuery(api.therapists.getByIdInternal, { therapistId: args.therapistId });
-    const deadline = await ctx.runQuery(api.credentialing.internalGetDeadline, { deadlineId: args.deadlineId });
+    const therapist = await ctx.runQuery(api.therapists.getByIdInternal, {
+      therapistId: args.therapistId,
+    });
+    const deadline = await ctx.runQuery(api.credentialing.internalGetDeadline, {
+      deadlineId: args.deadlineId,
+    });
     if (!therapist || !deadline) return;
 
-    const users = await ctx.runQuery(api.credentialing.internalListStaffRecipients, {});
+    const users = await ctx.runQuery(
+      api.credentialing.internalListStaffRecipients,
+      {},
+    );
     const supervisorEmails = users.supervisors;
     const adminEmails = users.admins;
 
@@ -554,11 +732,21 @@ export const internalGetDeadline = query({
 export const internalListStaffRecipients = query({
   args: {},
   handler: async (ctx) => {
-    const supervisors = await ctx.db.query("appUsers").withIndex("by_role", (q) => q.eq("role", "supervisor")).collect();
-    const admins = await ctx.db.query("appUsers").withIndex("by_role", (q) => q.eq("role", "admin")).collect();
+    const supervisors = await ctx.db
+      .query("appUsers")
+      .withIndex("by_role", (q) => q.eq("role", "supervisor"))
+      .collect();
+    const admins = await ctx.db
+      .query("appUsers")
+      .withIndex("by_role", (q) => q.eq("role", "admin"))
+      .collect();
     return {
-      supervisors: supervisors.map((u) => u.email).filter((e): e is string => typeof e === "string" && e.includes("@")),
-      admins: admins.map((u) => u.email).filter((e): e is string => typeof e === "string" && e.includes("@")),
+      supervisors: supervisors
+        .map((u) => u.email)
+        .filter((e): e is string => typeof e === "string" && e.includes("@")),
+      admins: admins
+        .map((u) => u.email)
+        .filter((e): e is string => typeof e === "string" && e.includes("@")),
     };
   },
 });
@@ -583,7 +771,8 @@ export const internalDailyDeadlineCheck = internalMutation({
       const already = new Set<number>();
       try {
         const parsed = JSON.parse(d.notifiedLevelsJson ?? "[]");
-        if (Array.isArray(parsed)) parsed.forEach((n) => already.add(Number(n)));
+        if (Array.isArray(parsed))
+          parsed.forEach((n) => already.add(Number(n)));
       } catch {
         // ignore
       }
@@ -592,17 +781,24 @@ export const internalDailyDeadlineCheck = internalMutation({
       if (!nextLevel) continue;
 
       // Avoid multiple sends in one day.
-      if (d.lastNotifiedAt && now - d.lastNotifiedAt < 20 * 60 * 60 * 1000) continue;
+      if (d.lastNotifiedAt && now - d.lastNotifiedAt < 20 * 60 * 60 * 1000)
+        continue;
 
-      await ctx.scheduler.runAfter(1, internal.credentialing.internalSendReminderEmail, {
-        therapistId: d.therapistId,
-        deadlineId: d._id,
-        levelDays: nextLevel,
-      });
+      await ctx.scheduler.runAfter(
+        1,
+        internal.credentialing.internalSendReminderEmail,
+        {
+          therapistId: d.therapistId,
+          deadlineId: d._id,
+          levelDays: nextLevel,
+        },
+      );
 
       already.add(nextLevel);
       await ctx.db.patch(d._id, {
-        notifiedLevelsJson: normalizeLevelsJson(JSON.stringify(Array.from(already))),
+        notifiedLevelsJson: normalizeLevelsJson(
+          JSON.stringify(Array.from(already)),
+        ),
         lastNotifiedAt: now,
         updatedAt: now,
       });

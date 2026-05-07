@@ -24,7 +24,8 @@ export async function GET(
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   const patientId = await getActivePatientIdFromCookies();
-  if (!patientId) return Response.json({ error: "No patient context." }, { status: 400 });
+  if (!patientId)
+    return Response.json({ error: "No patient context." }, { status: 400 });
 
   const { assignmentId } = await ctx.params;
   const convex = getConvexServerClient();
@@ -46,7 +47,8 @@ export async function POST(
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   const patientId = await getActivePatientIdFromCookies();
-  if (!patientId) return Response.json({ error: "No patient context." }, { status: 400 });
+  if (!patientId)
+    return Response.json({ error: "No patient context." }, { status: 400 });
 
   const parsed = postSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
@@ -83,4 +85,3 @@ export async function POST(
   });
   return Response.json({ ok: true });
 }
-

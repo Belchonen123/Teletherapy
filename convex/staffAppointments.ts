@@ -33,15 +33,20 @@ export const getByIdForStaff = query({
     if (!actor || actor.deletedAt) return null;
 
     const role = actor.role as string;
-    const staff = role === "therapist" || role === "supervisor" || role === "admin";
+    const staff =
+      role === "therapist" || role === "supervisor" || role === "admin";
     if (!staff) throw new ConvexError("Not authorized.");
 
     const appt = await ctx.db.get(args.appointmentId);
     if (!appt) return null;
 
     if (role === "therapist") {
-      const therapistId = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
-      if (!therapistId || therapistId !== appt.therapistId) throw new ConvexError("Not authorized.");
+      const therapistId = await resolveTherapistIdForActor(
+        ctx,
+        args.actorClerkUserId,
+      );
+      if (!therapistId || therapistId !== appt.therapistId)
+        throw new ConvexError("Not authorized.");
     }
 
     const therapist = await ctx.db.get(appt.therapistId);

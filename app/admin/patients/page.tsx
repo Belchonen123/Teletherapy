@@ -72,7 +72,10 @@ export default async function AdminPatientsPage() {
                       <td className="py-4 pl-4">
                         <Button asChild size="sm" variant="outline">
                           <Link href={`/admin/patients/${patient._id}`}>
-                            <ClipboardList className="size-4" aria-hidden="true" />
+                            <ClipboardList
+                              className="size-4"
+                              aria-hidden="true"
+                            />
                             Open chart
                           </Link>
                         </Button>

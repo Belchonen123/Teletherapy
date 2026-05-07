@@ -23,8 +23,14 @@ export default async function StaffDenialsPage() {
 
   const convex = getConvexServerClient();
   const [denials, trends] = await Promise.all([
-    convex.query(api.denials.listDeniedClaims, { actorClerkUserId: user.id, limit: 50 }),
-    convex.query(api.denials.denialTrendsByPayer, { actorClerkUserId: user.id, days: 30 }),
+    convex.query(api.denials.listDeniedClaims, {
+      actorClerkUserId: user.id,
+      limit: 50,
+    }),
+    convex.query(api.denials.denialTrendsByPayer, {
+      actorClerkUserId: user.id,
+      days: 30,
+    }),
   ]);
 
   return (
@@ -32,7 +38,9 @@ export default async function StaffDenialsPage() {
       <section className="mx-auto max-w-6xl space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight">Denial management</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Denial management
+            </h1>
             <p className="text-sm text-muted-foreground">
               Review denied claims, draft appeals, and track recovery outcomes.
             </p>
@@ -53,31 +61,41 @@ export default async function StaffDenialsPage() {
         <Card className="p-4">
           <div className="flex items-center gap-2">
             <BarChart3 className="size-4" aria-hidden="true" />
-            <p className="text-sm font-semibold">30-day denial categories (by payer)</p>
+            <p className="text-sm font-semibold">
+              30-day denial categories (by payer)
+            </p>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            This is a starter view for contract renegotiation evidence. We’ll expand into trend reports per payer.
+            This is a starter view for contract renegotiation evidence. We’ll
+            expand into trend reports per payer.
           </p>
           <pre className="mt-3 max-h-56 overflow-auto rounded-md bg-muted/30 p-3 text-xs">
-{JSON.stringify(trends?.byPayer ?? {}, null, 2)}
+            {JSON.stringify(trends?.byPayer ?? {}, null, 2)}
           </pre>
         </Card>
 
         <Card className="p-4">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="size-4 text-amber-600" aria-hidden="true" />
+            <AlertTriangle
+              className="size-4 text-amber-600"
+              aria-hidden="true"
+            />
             <p className="text-sm font-semibold">Denied claims</p>
           </div>
 
           <div className="mt-4 space-y-2">
             {denials.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No denied claims found.</p>
+              <p className="text-sm text-muted-foreground">
+                No denied claims found.
+              </p>
             ) : (
               denials.map((d) => (
                 <div key={d.claimId} className="rounded-md border p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary">{d.denialCategory}</Badge>
-                    <Badge variant="outline">{d.payerName ?? "Unknown payer"}</Badge>
+                    <Badge variant="outline">
+                      {d.payerName ?? "Unknown payer"}
+                    </Badge>
                     <span className="text-xs text-muted-foreground">
                       DOS {fmtDate(d.dateOfServiceUtcMs)} | Aging {d.agingDays}d
                     </span>
@@ -102,7 +120,10 @@ export default async function StaffDenialsPage() {
                         Open
                       </Link>
                     </Button>
-                    <Badge variant="outline" className="inline-flex items-center gap-1">
+                    <Badge
+                      variant="outline"
+                      className="inline-flex items-center gap-1"
+                    >
                       <Sparkles className="size-3" aria-hidden="true" />
                       AI appeal draft available
                     </Badge>
@@ -116,4 +137,3 @@ export default async function StaffDenialsPage() {
     </main>
   );
 }
-

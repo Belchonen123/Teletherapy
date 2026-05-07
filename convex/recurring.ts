@@ -2,7 +2,12 @@ import { ConvexError, v } from "convex/values";
 import { DateTime } from "luxon";
 import Holidays from "date-holidays";
 
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { resolvePatientIdForActor } from "./patientAccess";
 
@@ -38,7 +43,11 @@ function isHolidayUs(dateIso: string) {
   return Boolean(entries && (Array.isArray(entries) ? entries.length : true));
 }
 
-function overlapsBlock(args: { item: AvailabilityDoc; startUtcMs: number; endUtcMs: number }) {
+function overlapsBlock(args: {
+  item: AvailabilityDoc;
+  startUtcMs: number;
+  endUtcMs: number;
+}) {
   if (args.item.status !== "blocked") return false;
   const zone = args.item.timezone;
   assertZone(zone);
@@ -47,7 +56,9 @@ function overlapsBlock(args: { item: AvailabilityDoc; startUtcMs: number; endUtc
     const startDate = args.item.startDateLocal;
     const endDate = args.item.endDateLocal;
     if (!startDate || !endDate) return false;
-    const day = DateTime.fromMillis(args.startUtcMs, { zone: "utc" }).setZone(zone).toISODate();
+    const day = DateTime.fromMillis(args.startUtcMs, { zone: "utc" })
+      .setZone(zone)
+      .toISODate();
     if (!day) return false;
     return day >= startDate && day <= endDate;
   }
@@ -59,15 +70,23 @@ function overlapsBlock(args: { item: AvailabilityDoc; startUtcMs: number; endUtc
     if (!dateLocal || !st || !et) return false;
     const startMin = timeToMinutes(st);
     const endMin = timeToMinutes(et);
-    if (startMin === null || endMin === null || endMin <= startMin) return false;
+    if (startMin === null || endMin === null || endMin <= startMin)
+      return false;
 
-    const startLocal = DateTime.fromMillis(args.startUtcMs, { zone: "utc" }).setZone(zone);
-    const endLocal = DateTime.fromMillis(args.endUtcMs, { zone: "utc" }).setZone(zone);
+    const startLocal = DateTime.fromMillis(args.startUtcMs, {
+      zone: "utc",
+    }).setZone(zone);
+    const endLocal = DateTime.fromMillis(args.endUtcMs, {
+      zone: "utc",
+    }).setZone(zone);
     if (!startLocal.isValid || !endLocal.isValid) return false;
     if (startLocal.toISODate() !== dateLocal) return false;
     const blockStart = startLocal.startOf("day").plus({ minutes: startMin });
     const blockEnd = startLocal.startOf("day").plus({ minutes: endMin });
-    return blockStart.toMillis() < endLocal.toMillis() && blockEnd.toMillis() > startLocal.toMillis();
+    return (
+      blockStart.toMillis() < endLocal.toMillis() &&
+      blockEnd.toMillis() > startLocal.toMillis()
+    );
   }
 
   return false;
@@ -81,13 +100,19 @@ function isCoveredByWeeklyRule(args: {
   modality: Modality;
 }) {
   if (args.rule.kind !== "weekly_rule") return false;
-  if (args.rule.status !== "available" && args.rule.status !== "in_person_only") return false;
-  if (args.rule.status === "in_person_only" && args.modality === "telehealth") return false;
+  if (args.rule.status !== "available" && args.rule.status !== "in_person_only")
+    return false;
+  if (args.rule.status === "in_person_only" && args.modality === "telehealth")
+    return false;
   const zone = args.rule.timezone;
   assertZone(zone);
 
-  const startLocal = DateTime.fromMillis(args.startUtcMs, { zone: "utc" }).setZone(zone);
-  const endLocal = DateTime.fromMillis(args.endUtcMs, { zone: "utc" }).setZone(zone);
+  const startLocal = DateTime.fromMillis(args.startUtcMs, {
+    zone: "utc",
+  }).setZone(zone);
+  const endLocal = DateTime.fromMillis(args.endUtcMs, { zone: "utc" }).setZone(
+    zone,
+  );
   if (!startLocal.isValid || !endLocal.isValid) return false;
   if (startLocal.toISODate() !== endLocal.toISODate()) return false;
 
@@ -135,18 +160,28 @@ function nextOccurrences(args: {
   assertZone(args.timezone);
   const minutes = timeToMinutes(args.timeLocal);
   if (minutes === null) throw new ConvexError("Invalid time.");
-  if (args.weekday < 0 || args.weekday > 6) throw new ConvexError("Invalid weekday.");
+  if (args.weekday < 0 || args.weekday > 6)
+    throw new ConvexError("Invalid weekday.");
   const luxonWeekday = weekdayToLuxon(args.weekday);
 
-  const startLocal = DateTime.fromMillis(args.startUtcMs, { zone: "utc" }).setZone(args.timezone);
+  const startLocal = DateTime.fromMillis(args.startUtcMs, {
+    zone: "utc",
+  }).setZone(args.timezone);
   let cursor = startLocal.startOf("day");
   // Find first matching weekday (including today if matches).
   while (cursor.weekday !== luxonWeekday) {
     cursor = cursor.plus({ days: 1 });
   }
 
-  const out: Array<{ startUtcMs: number; endUtcMs: number; dateLocal: string }> = [];
-  const interval = Math.max(1, Math.min(8, Math.floor(args.intervalWeeks ?? 1)));
+  const out: Array<{
+    startUtcMs: number;
+    endUtcMs: number;
+    dateLocal: string;
+  }> = [];
+  const interval = Math.max(
+    1,
+    Math.min(8, Math.floor(args.intervalWeeks ?? 1)),
+  );
   for (let i = 0; i < args.weeks; i += 1) {
     const day = cursor.plus({ weeks: i * interval });
     const start = day.startOf("day").plus({ minutes });
@@ -202,11 +237,20 @@ type PreviewResult = {
 
 type ReadonlyCtx = QueryCtx | MutationCtx;
 
-async function computePreview(ctx: ReadonlyCtx, args: PreviewArgs): Promise<PreviewResult> {
+async function computePreview(
+  ctx: ReadonlyCtx,
+  args: PreviewArgs,
+): Promise<PreviewResult> {
   assertZone(args.timezone);
   const weeks = Math.min(24, Math.max(1, Math.floor(args.weeks)));
-  const durationMinutes = Math.max(15, Math.min(180, Math.floor(args.durationMinutes)));
-  const intervalWeeks = Math.max(1, Math.min(8, Math.floor(args.intervalWeeks ?? 1)));
+  const durationMinutes = Math.max(
+    15,
+    Math.min(180, Math.floor(args.durationMinutes)),
+  );
+  const intervalWeeks = Math.max(
+    1,
+    Math.min(8, Math.floor(args.intervalWeeks ?? 1)),
+  );
 
   const occurrences = nextOccurrences({
     startUtcMs: args.startUtcMs,
@@ -233,13 +277,20 @@ async function computePreview(ctx: ReadonlyCtx, args: PreviewArgs): Promise<Prev
     if (holiday) {
       if (args.holidayPolicy === "offer_alternative") {
         let suggested: number | undefined;
-        const baseLocal = DateTime.fromMillis(startUtcMs, { zone: "utc" }).setZone(args.timezone);
+        const baseLocal = DateTime.fromMillis(startUtcMs, {
+          zone: "utc",
+        }).setZone(args.timezone);
         for (let d = 1; d <= 7; d += 1) {
           const candidateLocal = baseLocal.plus({ days: d });
           const candidateStartUtcMs = candidateLocal.toUTC().toMillis();
-          const candidateEndUtcMs = candidateStartUtcMs + durationMinutes * 60 * 1000;
+          const candidateEndUtcMs =
+            candidateStartUtcMs + durationMinutes * 60 * 1000;
           const blocked2 = availabilityItems.some((item) =>
-            overlapsBlock({ item, startUtcMs: candidateStartUtcMs, endUtcMs: candidateEndUtcMs }),
+            overlapsBlock({
+              item,
+              startUtcMs: candidateStartUtcMs,
+              endUtcMs: candidateEndUtcMs,
+            }),
           );
           const covered2 = availabilityItems.some((item) =>
             isCoveredByWeeklyRule({
@@ -250,7 +301,11 @@ async function computePreview(ctx: ReadonlyCtx, args: PreviewArgs): Promise<Prev
               modality: args.modality,
             }),
           );
-          const conflict2 = await hasConflict(ctx, { therapistId: args.therapistId, startUtcMs: candidateStartUtcMs, endUtcMs: candidateEndUtcMs });
+          const conflict2 = await hasConflict(ctx, {
+            therapistId: args.therapistId,
+            startUtcMs: candidateStartUtcMs,
+            endUtcMs: candidateEndUtcMs,
+          });
           if (!blocked2 && covered2 && !conflict2) {
             suggested = candidateStartUtcMs;
             break;
@@ -268,13 +323,27 @@ async function computePreview(ctx: ReadonlyCtx, args: PreviewArgs): Promise<Prev
         continue;
       }
 
-      results.push({ index: i, startUtcMs, endUtcMs, dateLocal: occ.dateLocal, status: "holiday" });
+      results.push({
+        index: i,
+        startUtcMs,
+        endUtcMs,
+        dateLocal: occ.dateLocal,
+        status: "holiday",
+      });
       continue;
     }
 
-    const blocked = availabilityItems.some((item) => overlapsBlock({ item, startUtcMs, endUtcMs }));
+    const blocked = availabilityItems.some((item) =>
+      overlapsBlock({ item, startUtcMs, endUtcMs }),
+    );
     if (blocked) {
-      results.push({ index: i, startUtcMs, endUtcMs, dateLocal: occ.dateLocal, status: "blocked" });
+      results.push({
+        index: i,
+        startUtcMs,
+        endUtcMs,
+        dateLocal: occ.dateLocal,
+        status: "blocked",
+      });
       continue;
     }
 
@@ -288,24 +357,47 @@ async function computePreview(ctx: ReadonlyCtx, args: PreviewArgs): Promise<Prev
       }),
     );
     if (!covered) {
-      results.push({ index: i, startUtcMs, endUtcMs, dateLocal: occ.dateLocal, status: "unavailable" });
+      results.push({
+        index: i,
+        startUtcMs,
+        endUtcMs,
+        dateLocal: occ.dateLocal,
+        status: "unavailable",
+      });
       continue;
     }
 
-    const conflict = await hasConflict(ctx, { therapistId: args.therapistId, startUtcMs, endUtcMs });
+    const conflict = await hasConflict(ctx, {
+      therapistId: args.therapistId,
+      startUtcMs,
+      endUtcMs,
+    });
     if (!conflict) {
-      results.push({ index: i, startUtcMs, endUtcMs, dateLocal: occ.dateLocal, status: "ok" });
+      results.push({
+        index: i,
+        startUtcMs,
+        endUtcMs,
+        dateLocal: occ.dateLocal,
+        status: "ok",
+      });
       continue;
     }
 
     let suggested: number | undefined;
-    const baseLocal = DateTime.fromMillis(startUtcMs, { zone: "utc" }).setZone(args.timezone);
+    const baseLocal = DateTime.fromMillis(startUtcMs, { zone: "utc" }).setZone(
+      args.timezone,
+    );
     for (let d = 1; d <= 7; d += 1) {
       const candidateLocal = baseLocal.plus({ days: d });
       const candidateStartUtcMs = candidateLocal.toUTC().toMillis();
-      const candidateEndUtcMs = candidateStartUtcMs + durationMinutes * 60 * 1000;
+      const candidateEndUtcMs =
+        candidateStartUtcMs + durationMinutes * 60 * 1000;
       const blocked2 = availabilityItems.some((item) =>
-        overlapsBlock({ item, startUtcMs: candidateStartUtcMs, endUtcMs: candidateEndUtcMs }),
+        overlapsBlock({
+          item,
+          startUtcMs: candidateStartUtcMs,
+          endUtcMs: candidateEndUtcMs,
+        }),
       );
       const covered2 = availabilityItems.some((item) =>
         isCoveredByWeeklyRule({
@@ -316,14 +408,25 @@ async function computePreview(ctx: ReadonlyCtx, args: PreviewArgs): Promise<Prev
           modality: args.modality,
         }),
       );
-      const conflict2 = await hasConflict(ctx, { therapistId: args.therapistId, startUtcMs: candidateStartUtcMs, endUtcMs: candidateEndUtcMs });
+      const conflict2 = await hasConflict(ctx, {
+        therapistId: args.therapistId,
+        startUtcMs: candidateStartUtcMs,
+        endUtcMs: candidateEndUtcMs,
+      });
       if (!blocked2 && covered2 && !conflict2) {
         suggested = candidateStartUtcMs;
         break;
       }
     }
 
-    results.push({ index: i, startUtcMs, endUtcMs, dateLocal: occ.dateLocal, status: "conflict", suggestedStartUtcMs: suggested });
+    results.push({
+      index: i,
+      startUtcMs,
+      endUtcMs,
+      dateLocal: occ.dateLocal,
+      status: "conflict",
+      suggestedStartUtcMs: suggested,
+    });
   }
 
   return { weeks, durationMinutes, results };
@@ -340,7 +443,12 @@ export const previewSeries = query({
     weeks: v.number(),
     intervalWeeks: v.optional(v.number()),
     durationMinutes: v.number(),
-    visitType: v.union(v.literal("initial"), v.literal("individual"), v.literal("family"), v.literal("group")),
+    visitType: v.union(
+      v.literal("initial"),
+      v.literal("individual"),
+      v.literal("family"),
+      v.literal("group"),
+    ),
     modality: v.union(v.literal("telehealth"), v.literal("in_person")),
     holidayPolicy: v.union(v.literal("skip"), v.literal("offer_alternative")),
     startUtcMs: v.number(),
@@ -375,22 +483,38 @@ export const createSeries = mutation({
     weeks: v.number(),
     intervalWeeks: v.optional(v.number()),
     durationMinutes: v.number(),
-    visitType: v.union(v.literal("initial"), v.literal("individual"), v.literal("family"), v.literal("group")),
+    visitType: v.union(
+      v.literal("initial"),
+      v.literal("individual"),
+      v.literal("family"),
+      v.literal("group"),
+    ),
     modality: v.union(v.literal("telehealth"), v.literal("in_person")),
     holidayPolicy: v.union(v.literal("skip"), v.literal("offer_alternative")),
     startUtcMs: v.number(),
-    overrideSuggested: v.optional(v.array(v.object({ index: v.number(), startUtcMs: v.number() }))),
+    overrideSuggested: v.optional(
+      v.array(v.object({ index: v.number(), startUtcMs: v.number() })),
+    ),
     proposedByTherapist: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, args.targetPatientId, { createIfMissing: true });
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+      { createIfMissing: true },
+    );
     if (!resolved.patientId) throw new ConvexError("No patient context found.");
 
     const therapist = await ctx.db.get(args.therapistId);
-    if (!therapist || therapist.status !== "active") throw new ConvexError("Therapist is not available.");
+    if (!therapist || therapist.status !== "active")
+      throw new ConvexError("Therapist is not available.");
 
     const weeks = Math.min(24, Math.max(1, Math.floor(args.weeks)));
-    const durationMinutes = Math.max(15, Math.min(180, Math.floor(args.durationMinutes)));
+    const durationMinutes = Math.max(
+      15,
+      Math.min(180, Math.floor(args.durationMinutes)),
+    );
 
     const preview = await computePreview(ctx, {
       therapistId: args.therapistId,
@@ -464,7 +588,10 @@ async function createSeriesInternal(
     weekday: args.weekday,
     timeLocal: args.timeLocal,
     weeks: args.weeks,
-    intervalWeeks: Math.max(1, Math.min(8, Math.floor(args.intervalWeeks ?? 1))),
+    intervalWeeks: Math.max(
+      1,
+      Math.min(8, Math.floor(args.intervalWeeks ?? 1)),
+    ),
     durationMinutes: args.durationMinutes,
     visitType: args.visitType,
     modality: args.modality,
@@ -488,16 +615,26 @@ async function createSeriesInternal(
     const endUtcMs = startUtcMs + args.durationMinutes * 60 * 1000;
 
     if (item.status === "conflict" && !args.overrides.has(item.index)) {
-      throw new ConvexError("Series has conflicts. Resolve conflicts before creating.");
+      throw new ConvexError(
+        "Series has conflicts. Resolve conflicts before creating.",
+      );
     }
 
     if (item.status === "blocked" || item.status === "unavailable") {
-      throw new ConvexError("Series includes unavailable times. Adjust the pattern.");
+      throw new ConvexError(
+        "Series includes unavailable times. Adjust the pattern.",
+      );
     }
 
-    const conflict = await hasConflict(ctx, { therapistId: args.therapistId, startUtcMs, endUtcMs });
+    const conflict = await hasConflict(ctx, {
+      therapistId: args.therapistId,
+      startUtcMs,
+      endUtcMs,
+    });
     if (conflict) {
-      throw new ConvexError("One of the series slots was just booked. Please refresh and try again.");
+      throw new ConvexError(
+        "One of the series slots was just booked. Please refresh and try again.",
+      );
     }
 
     await ctx.db.insert("appointments", {
@@ -518,14 +655,21 @@ async function createSeriesInternal(
     created += 1;
   }
 
-  await audit(ctx, args.actorClerkUserId, "series.created", "appointmentSeries", seriesId, {
-    patientId: args.patientId,
-    therapistId: args.therapistId,
-    weeks: args.weeks,
-    created,
-    skipped,
-    holidayPolicy: args.holidayPolicy,
-  });
+  await audit(
+    ctx,
+    args.actorClerkUserId,
+    "series.created",
+    "appointmentSeries",
+    seriesId,
+    {
+      patientId: args.patientId,
+      therapistId: args.therapistId,
+      weeks: args.weeks,
+      created,
+      skipped,
+      holidayPolicy: args.holidayPolicy,
+    },
+  );
 
   return { seriesId, created, skipped };
 }
@@ -544,13 +688,21 @@ export const cancelSeries = mutation({
       .unique();
     if (!series) throw new ConvexError("Series not found.");
 
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, series.patientId);
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      series.patientId,
+    );
     if (!resolved.patientId) throw new ConvexError("Not authorized.");
 
     const now = Date.now();
 
     if (args.scope === "all") {
-      await ctx.db.patch(series._id, { status: "cancelled", cancelledAt: now, updatedAt: now });
+      await ctx.db.patch(series._id, {
+        status: "cancelled",
+        cancelledAt: now,
+        updatedAt: now,
+      });
       const appts = await ctx.db
         .query("appointments")
         .withIndex("by_series", (q) => q.eq("seriesId", args.seriesId))
@@ -560,15 +712,30 @@ export const cancelSeries = mutation({
           await ctx.db.patch(appt._id, { status: "cancelled", updatedAt: now });
         }
       }
-      await audit(ctx, args.actorClerkUserId, "series.cancelled_all", "appointmentSeries", args.seriesId, { count: appts.length });
+      await audit(
+        ctx,
+        args.actorClerkUserId,
+        "series.cancelled_all",
+        "appointmentSeries",
+        args.seriesId,
+        { count: appts.length },
+      );
       return;
     }
 
     if (!args.appointmentId) throw new ConvexError("Appointment is required.");
     const appt = await ctx.db.get(args.appointmentId);
-    if (!appt || appt.seriesId !== args.seriesId) throw new ConvexError("Appointment not found in series.");
+    if (!appt || appt.seriesId !== args.seriesId)
+      throw new ConvexError("Appointment not found in series.");
     await ctx.db.patch(appt._id, { status: "cancelled", updatedAt: now });
-    await audit(ctx, args.actorClerkUserId, "series.cancelled_one", "appointment", appt._id, { seriesId: args.seriesId });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "series.cancelled_one",
+      "appointment",
+      appt._id,
+      { seriesId: args.seriesId },
+    );
   },
 });
 
@@ -583,7 +750,12 @@ export const createProposalByTherapist = mutation({
     weeks: v.number(),
     intervalWeeks: v.optional(v.number()),
     durationMinutes: v.number(),
-    visitType: v.union(v.literal("initial"), v.literal("individual"), v.literal("family"), v.literal("group")),
+    visitType: v.union(
+      v.literal("initial"),
+      v.literal("individual"),
+      v.literal("family"),
+      v.literal("group"),
+    ),
     modality: v.union(v.literal("telehealth"), v.literal("in_person")),
     holidayPolicy: v.union(v.literal("skip"), v.literal("offer_alternative")),
     message: v.optional(v.string()),
@@ -602,8 +774,14 @@ export const createProposalByTherapist = mutation({
       weekday: args.weekday,
       timeLocal: args.timeLocal,
       weeks: Math.min(24, Math.max(1, Math.floor(args.weeks))),
-      intervalWeeks: Math.max(1, Math.min(8, Math.floor(args.intervalWeeks ?? 1))),
-      durationMinutes: Math.max(15, Math.min(180, Math.floor(args.durationMinutes))),
+      intervalWeeks: Math.max(
+        1,
+        Math.min(8, Math.floor(args.intervalWeeks ?? 1)),
+      ),
+      durationMinutes: Math.max(
+        15,
+        Math.min(180, Math.floor(args.durationMinutes)),
+      ),
       visitType: args.visitType,
       modality: args.modality,
       holidayPolicy: args.holidayPolicy,
@@ -613,11 +791,18 @@ export const createProposalByTherapist = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "series.proposed", "recurringSeriesProposal", proposalId, {
-      patientId: args.patientId,
-      therapistId: args.therapistId,
-      weeks: args.weeks,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "series.proposed",
+      "recurringSeriesProposal",
+      proposalId,
+      {
+        patientId: args.patientId,
+        therapistId: args.therapistId,
+        weeks: args.weeks,
+      },
+    );
 
     return { proposalId };
   },
@@ -629,12 +814,18 @@ export const listProposalsForPatient = query({
     targetPatientId: v.optional(v.id("patients")),
   },
   handler: async (ctx, args) => {
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, args.targetPatientId);
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+    );
     if (!resolved.patientId) return [];
 
     return await ctx.db
       .query("recurringSeriesProposals")
-      .withIndex("by_patient_status", (q) => q.eq("patientId", resolved.patientId).eq("status", "pending"))
+      .withIndex("by_patient_status", (q) =>
+        q.eq("patientId", resolved.patientId).eq("status", "pending"),
+      )
       .collect();
   },
 });
@@ -652,7 +843,11 @@ export const respondToProposal = mutation({
       .unique();
     if (!proposal) throw new ConvexError("Proposal not found.");
 
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, proposal.patientId);
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      proposal.patientId,
+    );
     if (!resolved.patientId) throw new ConvexError("Not authorized.");
 
     const now = Date.now();
@@ -704,8 +899,15 @@ export const respondToProposal = mutation({
       });
     }
 
-    await audit(ctx, args.actorClerkUserId, "series.proposal.responded", "recurringSeriesProposal", proposal.proposalId, {
-      action: args.action,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "series.proposal.responded",
+      "recurringSeriesProposal",
+      proposal.proposalId,
+      {
+        action: args.action,
+      },
+    );
   },
 });

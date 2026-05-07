@@ -6,7 +6,13 @@ import { CheckCircle2, Circle, Clock3 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 type HomeworkItem = {
   _id: string;
@@ -47,10 +53,14 @@ export function PatientHomeworkList() {
       try {
         const resp = await fetch("/api/homework");
         const body = (await resp.json()) as LoadResponse;
-        if (!resp.ok || "error" in body) throw new Error("Could not load homework.");
+        if (!resp.ok || "error" in body)
+          throw new Error("Could not load homework.");
         if (!cancelled) setItems(body.items ?? []);
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load homework.");
+        if (!cancelled)
+          setError(
+            err instanceof Error ? err.message : "Could not load homework.",
+          );
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -76,11 +86,14 @@ export function PatientHomeworkList() {
           </Badge>
           <h1 className="text-3xl font-semibold tracking-tight">Homework</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Your therapist will assign exercises here. You can start, save progress, and mark completed.
+            Your therapist will assign exercises here. You can start, save
+            progress, and mark completed.
           </p>
         </div>
 
-        {loading ? <p className="text-sm text-muted-foreground">Loading…</p> : null}
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : null}
         {error ? (
           <p className="text-sm text-destructive" role="alert">
             {error}
@@ -91,7 +104,10 @@ export function PatientHomeworkList() {
           <Card>
             <CardHeader>
               <CardTitle>No homework yet</CardTitle>
-              <CardDescription>When your therapist assigns homework, it will appear here right away.</CardDescription>
+              <CardDescription>
+                When your therapist assigns homework, it will appear here right
+                away.
+              </CardDescription>
             </CardHeader>
           </Card>
         ) : null}
@@ -102,7 +118,9 @@ export function PatientHomeworkList() {
             <div className="grid gap-4 md:grid-cols-2">
               {grouped.open.map((item) => {
                 const Icon = item.status === "started" ? Clock3 : Circle;
-                const due = item.dueAt ? new Date(item.dueAt).toLocaleDateString() : null;
+                const due = item.dueAt
+                  ? new Date(item.dueAt).toLocaleDateString()
+                  : null;
                 return (
                   <Card key={item._id}>
                     <CardHeader>
@@ -110,11 +128,16 @@ export function PatientHomeworkList() {
                         <div className="flex size-10 items-center justify-center rounded-md bg-muted text-primary">
                           <Icon className="size-5" aria-hidden="true" />
                         </div>
-                        <Badge variant="secondary">{statusLabel(item.status)}</Badge>
+                        <Badge variant="secondary">
+                          {statusLabel(item.status)}
+                        </Badge>
                       </div>
-                      <CardTitle className="text-base">{titleFor(item)}</CardTitle>
+                      <CardTitle className="text-base">
+                        {titleFor(item)}
+                      </CardTitle>
                       <CardDescription>
-                        Assigned {new Date(item.assignedAt).toLocaleDateString()}
+                        Assigned{" "}
+                        {new Date(item.assignedAt).toLocaleDateString()}
                         {due ? ` · Due ${due}` : ""}
                       </CardDescription>
                     </CardHeader>
@@ -143,8 +166,12 @@ export function PatientHomeworkList() {
                       </div>
                       <Badge variant="secondary">Completed</Badge>
                     </div>
-                    <CardTitle className="text-base">{titleFor(item)}</CardTitle>
-                    <CardDescription>Assigned {new Date(item.assignedAt).toLocaleDateString()}</CardDescription>
+                    <CardTitle className="text-base">
+                      {titleFor(item)}
+                    </CardTitle>
+                    <CardDescription>
+                      Assigned {new Date(item.assignedAt).toLocaleDateString()}
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <Button asChild variant="outline" className="w-full">

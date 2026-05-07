@@ -28,7 +28,9 @@ export function normalizePatientContextCookieValue(
     const parsed = JSON.parse(value) as Partial<PatientContextCookieValue>;
     return {
       mode:
-        parsed.mode === "dependent" ? "dependent" : defaultPatientContextCookieValue().mode,
+        parsed.mode === "dependent"
+          ? "dependent"
+          : defaultPatientContextCookieValue().mode,
       activePatientId:
         typeof parsed.activePatientId === "string" && parsed.activePatientId
           ? parsed.activePatientId
@@ -39,7 +41,9 @@ export function normalizePatientContextCookieValue(
   }
 }
 
-export function serializePatientContextCookieValue(value: PatientContextCookieValue) {
+export function serializePatientContextCookieValue(
+  value: PatientContextCookieValue,
+) {
   return JSON.stringify({
     mode: value.mode,
     activePatientId: value.activePatientId,

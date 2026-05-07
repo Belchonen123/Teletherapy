@@ -9,7 +9,10 @@ export const remindIncompleteHandoffs = internalAction({
     const resendKey = process.env.RESEND_API_KEY;
     if (!resendKey) return;
 
-    const rows = (await ctx.runQuery(internal.handoffInternalQueries.incompleteHandoffsByTherapist, {})) as ReminderRow[];
+    const rows = (await ctx.runQuery(
+      internal.handoffInternalQueries.incompleteHandoffsByTherapist,
+      {},
+    )) as ReminderRow[];
     if (!rows.length) return;
 
     for (const row of rows) {
@@ -26,7 +29,9 @@ export const remindIncompleteHandoffs = internalAction({
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            from: process.env.CLINICAL_ALERT_FROM_EMAIL ?? "Teletherapy <onboarding@resend.dev>",
+            from:
+              process.env.CLINICAL_ALERT_FROM_EMAIL ??
+              "Teletherapy <onboarding@resend.dev>",
             to: row.therapistEmail,
             subject: "Incomplete session handoffs",
             text,
@@ -37,7 +42,9 @@ export const remindIncompleteHandoffs = internalAction({
       }
     }
 
-    await ctx.runMutation(internal.handoffInternalMutations._auditReminderRun, { ranAt: Date.now(), rows: rows.length });
+    await ctx.runMutation(internal.handoffInternalMutations._auditReminderRun, {
+      ranAt: Date.now(),
+      rows: rows.length,
+    });
   },
 });
-

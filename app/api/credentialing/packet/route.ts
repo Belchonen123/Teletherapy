@@ -22,14 +22,22 @@ export async function GET(req: Request) {
   if (!token) return new Response("Missing token", { status: 400 });
 
   const convex = getConvexServerClient();
-  const packet = await convex.query(api.credentialing.getPacketByTokenForActor, { actorClerkUserId: userId, token });
+  const packet = await convex.query(
+    api.credentialing.getPacketByTokenForActor,
+    { actorClerkUserId: userId, token },
+  );
   if (!packet) return new Response("Not found", { status: 404 });
 
-  const therapist = await convex.query(api.therapists.getByIdInternal, { therapistId: packet.therapistId as Id<"therapists"> });
+  const therapist = await convex.query(api.therapists.getByIdInternal, {
+    therapistId: packet.therapistId as Id<"therapists">,
+  });
   if (!therapist) return new Response("Not found", { status: 404 });
 
   // Pull latest profile docs.
-  const profileRows = await convex.query(api.credentialing.internalGetProfileForPacket, { actorClerkUserId: userId, therapistId: packet.therapistId });
+  const profileRows = await convex.query(
+    api.credentialing.internalGetProfileForPacket,
+    { actorClerkUserId: userId, therapistId: packet.therapistId },
+  );
   const profile = profileRows;
 
   const docIds: Array<{ label: string; id: Id<"fileAssets"> | null }> = [
@@ -44,7 +52,9 @@ export async function GET(req: Request) {
     `Provider: ${therapist.displayName}`,
     `Email: ${therapist.email}`,
     therapist.npiNumber ? `NPI: ${therapist.npiNumber}` : "NPI: (missing)",
-    therapist.taxonomyCode ? `Taxonomy: ${therapist.taxonomyCode}` : "Taxonomy: (missing)",
+    therapist.taxonomyCode
+      ? `Taxonomy: ${therapist.taxonomyCode}`
+      : "Taxonomy: (missing)",
     "",
     `Generated: ${new Date().toISOString()}`,
   ].join("\n");
@@ -52,18 +62,30 @@ export async function GET(req: Request) {
 
   for (const doc of docIds) {
     if (!doc.id) continue;
-    const asset = await convex.query(api.credentialing.internalGetFileAssetForPacket, { actorClerkUserId: userId, fileAssetId: doc.id });
+    const asset = await convex.query(
+      api.credentialing.internalGetFileAssetForPacket,
+      { actorClerkUserId: userId, fileAssetId: doc.id },
+    );
     if (!asset?.storageId) continue;
-    const fileUrl = await convex.query(api.files.getFileUrl, { storageId: asset.storageId });
+    const fileUrl = await convex.query(api.files.getFileUrl, {
+      storageId: asset.storageId,
+    });
     if (!fileUrl) continue;
     const bytes = await fetchBytes(fileUrl);
-    const ext =
-      asset.contentType?.includes("pdf") ? "pdf" : asset.contentType?.includes("png") ? "png" : asset.contentType?.includes("jpeg") ? "jpg" : "bin";
+    const ext = asset.contentType?.includes("pdf")
+      ? "pdf"
+      : asset.contentType?.includes("png")
+        ? "png"
+        : asset.contentType?.includes("jpeg")
+          ? "jpg"
+          : "bin";
     zip.file(`${doc.label}.${ext}`, bytes);
   }
 
   const out = await zip.generateAsync({ type: "uint8array" });
-  const filenameSafe = therapist.displayName.replaceAll(/[^a-zA-Z0-9-_]+/g, "_").slice(0, 60) || "provider";
+  const filenameSafe =
+    therapist.displayName.replaceAll(/[^a-zA-Z0-9-_]+/g, "_").slice(0, 60) ||
+    "provider";
 
   return new Response(Buffer.from(out), {
     status: 200,

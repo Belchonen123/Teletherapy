@@ -1,6 +1,12 @@
 import { ConvexError, v } from "convex/values";
 
-import { mutation, query, internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  internalMutation,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 
 async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
@@ -39,7 +45,9 @@ export const getActivePlanForPatient = query({
     // TODO: enforce therapist-patient assignment in addition to role checks.
     const active = await ctx.db
       .query("treatmentPlans")
-      .withIndex("by_patient_status", (q) => q.eq("patientId", args.patientId).eq("status", "active"))
+      .withIndex("by_patient_status", (q) =>
+        q.eq("patientId", args.patientId).eq("status", "active"),
+      )
       .order("desc")
       .first();
     if (!active) return null;
@@ -87,11 +95,14 @@ export const getActivePlanForPatientPortal = query({
     if (actor.role !== "patient") throw new ConvexError("Forbidden");
 
     const patient = await ctx.db.get(args.patientId);
-    if (!patient || patient.clerkUserId !== args.actorClerkUserId) throw new ConvexError("Forbidden");
+    if (!patient || patient.clerkUserId !== args.actorClerkUserId)
+      throw new ConvexError("Forbidden");
 
     const active = await ctx.db
       .query("treatmentPlans")
-      .withIndex("by_patient_status", (q) => q.eq("patientId", args.patientId).eq("status", "active"))
+      .withIndex("by_patient_status", (q) =>
+        q.eq("patientId", args.patientId).eq("status", "active"),
+      )
       .order("desc")
       .first();
     if (!active) return null;
@@ -118,7 +129,8 @@ export const createDraftPlan = mutation({
     requireStaffRole(actor);
 
     const therapistId = await resolveTherapistId(ctx, actor);
-    if (!therapistId) throw new ConvexError("Therapist profile not found for this user.");
+    if (!therapistId)
+      throw new ConvexError("Therapist profile not found for this user.");
 
     const latest = await ctx.db
       .query("treatmentPlans")
@@ -152,7 +164,10 @@ export const createDraftPlan = mutation({
       action: "treatment_plan_created",
       resourceType: "treatmentPlan",
       resourceId: planId,
-      metadata: JSON.stringify({ patientId: args.patientId, version: nextVersion }),
+      metadata: JSON.stringify({
+        patientId: args.patientId,
+        version: nextVersion,
+      }),
       createdAt: now,
     });
 
@@ -177,7 +192,8 @@ export const updatePlan = mutation({
 
     const plan = await ctx.db.get(args.planId);
     if (!plan) throw new ConvexError("Plan not found.");
-    if (plan.status !== "draft" && plan.status !== "active") throw new ConvexError("Plan is not editable.");
+    if (plan.status !== "draft" && plan.status !== "active")
+      throw new ConvexError("Plan is not editable.");
 
     const now = Date.now();
     await ctx.db.patch(args.planId, {
@@ -186,7 +202,8 @@ export const updatePlan = mutation({
       diagnoses: args.diagnoses ?? plan.diagnoses,
       nextReviewDueAt: args.nextReviewDueAt ?? plan.nextReviewDueAt,
       requiresPatientAcknowledgment:
-        args.requiresPatientAcknowledgment ?? plan.requiresPatientAcknowledgment,
+        args.requiresPatientAcknowledgment ??
+        plan.requiresPatientAcknowledgment,
       updatedAt: now,
     });
 
@@ -222,7 +239,8 @@ export const addGoal = mutation({
 
     const plan = await ctx.db.get(args.planId);
     if (!plan) throw new ConvexError("Plan not found.");
-    if (plan.status !== "draft" && plan.status !== "active") throw new ConvexError("Plan is not editable.");
+    if (plan.status !== "draft" && plan.status !== "active")
+      throw new ConvexError("Plan is not editable.");
 
     const now = Date.now();
     const goalId = await ctx.db.insert("treatmentPlanGoals", {
@@ -268,7 +286,12 @@ export const updateGoal = mutation({
     modalities: v.optional(v.array(v.string())),
     frequency: v.optional(v.string()),
     status: v.optional(
-      v.union(v.literal("in_progress"), v.literal("achieved"), v.literal("modified"), v.literal("discontinued")),
+      v.union(
+        v.literal("in_progress"),
+        v.literal("achieved"),
+        v.literal("modified"),
+        v.literal("discontinued"),
+      ),
     ),
     statusReason: v.optional(v.string()),
   },
@@ -282,7 +305,8 @@ export const updateGoal = mutation({
 
     const plan = await ctx.db.get(goal.planId);
     if (!plan) throw new ConvexError("Plan not found.");
-    if (plan.status !== "draft" && plan.status !== "active") throw new ConvexError("Plan is not editable.");
+    if (plan.status !== "draft" && plan.status !== "active")
+      throw new ConvexError("Plan is not editable.");
 
     const now = Date.now();
     await ctx.db.patch(args.goalId, {
@@ -332,18 +356,24 @@ export const publishPlan = mutation({
 
     const plan = await ctx.db.get(args.planId);
     if (!plan) throw new ConvexError("Plan not found.");
-    if (plan.status !== "draft") throw new ConvexError("Only draft plans can be published.");
+    if (plan.status !== "draft")
+      throw new ConvexError("Only draft plans can be published.");
 
     // Supersede existing active plan.
     const existing = await ctx.db
       .query("treatmentPlans")
-      .withIndex("by_patient_status", (q) => q.eq("patientId", plan.patientId).eq("status", "active"))
+      .withIndex("by_patient_status", (q) =>
+        q.eq("patientId", plan.patientId).eq("status", "active"),
+      )
       .order("desc")
       .first();
 
     const now = Date.now();
     if (existing) {
-      await ctx.db.patch(existing._id, { status: "superseded", updatedAt: now });
+      await ctx.db.patch(existing._id, {
+        status: "superseded",
+        updatedAt: now,
+      });
     }
 
     await ctx.db.patch(args.planId, {
@@ -371,7 +401,10 @@ export const publishPlan = mutation({
       action: "treatment_plan_published",
       resourceType: "treatmentPlan",
       resourceId: args.planId,
-      metadata: JSON.stringify({ patientId: plan.patientId, version: plan.version }),
+      metadata: JSON.stringify({
+        patientId: plan.patientId,
+        version: plan.version,
+      }),
       createdAt: now,
     });
 
@@ -396,11 +429,14 @@ export const recordPatientAcknowledgment = mutation({
     if (actor.role !== "patient") throw new ConvexError("Forbidden");
 
     const patient = await ctx.db.get(args.patientId);
-    if (!patient || patient.clerkUserId !== args.actorClerkUserId) throw new ConvexError("Forbidden");
+    if (!patient || patient.clerkUserId !== args.actorClerkUserId)
+      throw new ConvexError("Forbidden");
 
     const plan = await ctx.db.get(args.planId);
-    if (!plan || plan.patientId !== args.patientId) throw new ConvexError("Plan not found.");
-    if (plan.status !== "active") throw new ConvexError("Only active plans can be acknowledged.");
+    if (!plan || plan.patientId !== args.patientId)
+      throw new ConvexError("Plan not found.");
+    if (plan.status !== "active")
+      throw new ConvexError("Only active plans can be acknowledged.");
 
     const now = Date.now();
     await ctx.db.patch(args.planId, {
@@ -438,7 +474,9 @@ export const listReviewTasksForTherapist = query({
 
     const tasks = await ctx.db
       .query("treatmentPlanReviewTasks")
-      .withIndex("by_therapist_status_due", (q) => q.eq("therapistId", therapistId).eq("status", "pending"))
+      .withIndex("by_therapist_status_due", (q) =>
+        q.eq("therapistId", therapistId).eq("status", "pending"),
+      )
       .filter((q) => q.lte(q.field("dueAt"), horizon))
       .collect();
 
@@ -471,7 +509,9 @@ export const getSuggestionContextForStaff = query({
 
     const diagnoses = await ctx.db
       .query("patientDiagnoses")
-      .withIndex("by_patient_active", (q) => q.eq("patientId", args.patientId).eq("status", "active"))
+      .withIndex("by_patient_active", (q) =>
+        q.eq("patientId", args.patientId).eq("status", "active"),
+      )
       .order("desc")
       .take(10);
 
@@ -480,10 +520,14 @@ export const getSuggestionContextForStaff = query({
         id: patient._id,
         clerkUserId: patient.clerkUserId,
         displayName: patient.displayName,
-        stateOfResidence: patient.encryptedStateOfResidence ? "encrypted" : undefined,
+        stateOfResidence: patient.encryptedStateOfResidence
+          ? "encrypted"
+          : undefined,
       },
       screenings,
-      intake: intake ? { symptoms: intake.symptoms, status: intake.status } : null,
+      intake: intake
+        ? { symptoms: intake.symptoms, status: intake.status }
+        : null,
       diagnoses: diagnoses.map((d) => ({
         icd10Code: d.icd10Code,
         icd10Title: d.icd10Title,
@@ -494,7 +538,10 @@ export const getSuggestionContextForStaff = query({
 });
 
 export const markReviewTaskDone = mutation({
-  args: { actorClerkUserId: v.string(), taskId: v.id("treatmentPlanReviewTasks") },
+  args: {
+    actorClerkUserId: v.string(),
+    taskId: v.id("treatmentPlanReviewTasks"),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Unauthorized");
@@ -504,7 +551,11 @@ export const markReviewTaskDone = mutation({
     if (!task) throw new ConvexError("Task not found.");
 
     const now = Date.now();
-    await ctx.db.patch(args.taskId, { status: "done", completedAt: now, updatedAt: now });
+    await ctx.db.patch(args.taskId, {
+      status: "done",
+      completedAt: now,
+      updatedAt: now,
+    });
     await ctx.db.patch(task.planId, { lastReviewedAt: now, updatedAt: now });
 
     await ctx.db.insert("auditEvents", {
@@ -537,7 +588,10 @@ export const internalPingReviewTasks = internalMutation({
         action: "treatment_plan_review_due",
         resourceType: "treatmentPlanReviewTask",
         resourceId: task._id,
-        metadata: JSON.stringify({ planId: task.planId, therapistId: task.therapistId }),
+        metadata: JSON.stringify({
+          planId: task.planId,
+          therapistId: task.therapistId,
+        }),
         createdAt: now,
       });
     }

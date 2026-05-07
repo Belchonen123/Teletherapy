@@ -53,7 +53,8 @@ export async function POST(request: Request) {
   const store = await cookies();
 
   if (parsed.data.action === "clear") {
-    store.set(getPatientContextCookieName(),
+    store.set(
+      getPatientContextCookieName(),
       serializePatientContextCookieValue(defaultPatientContextCookieValue()),
       {
         path: "/",

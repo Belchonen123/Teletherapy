@@ -1,4 +1,9 @@
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { type Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 
@@ -56,7 +61,10 @@ function normalizeDateToAge(isAdultDate?: string) {
   let age = today.getFullYear() - parsed.getFullYear();
   const monthDelta = today.getMonth() - parsed.getMonth();
 
-  if (monthDelta < 0 || (monthDelta === 0 && today.getDate() < parsed.getDate())) {
+  if (
+    monthDelta < 0 ||
+    (monthDelta === 0 && today.getDate() < parsed.getDate())
+  ) {
     age -= 1;
   }
 
@@ -90,7 +98,10 @@ async function audit(
   });
 }
 
-async function getPatientById(ctx: QueryCtx | MutationCtx, patientId: Id<"patients">) {
+async function getPatientById(
+  ctx: QueryCtx | MutationCtx,
+  patientId: Id<"patients">,
+) {
   return await ctx.db.get(patientId);
 }
 
@@ -175,11 +186,7 @@ export const saveRegistration = mutation({
     minorNeedsGuardianMediation: v.optional(v.boolean()),
     guardians: v.optional(sharedGuardians),
     financialDecisionAuthority: v.optional(
-      v.union(
-        v.literal("guardian"),
-        v.literal("shared"),
-        v.literal("patient"),
-      ),
+      v.union(v.literal("guardian"), v.literal("shared"), v.literal("patient")),
     ),
     guardianConsentState: v.optional(v.string()),
     isGuardianManagedMinor: v.optional(v.boolean()),
@@ -189,22 +196,24 @@ export const saveRegistration = mutation({
   },
   handler: async (ctx, args) => {
     const now = Date.now();
-  const { patientId, mode } = await accessResolvePatientIdForActor(
-    ctx,
-    args.actorClerkUserId,
-    args.targetPatientId,
-    { createIfMissing: true },
-  );
+    const { patientId, mode } = await accessResolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+      { createIfMissing: true },
+    );
     const existing = await getPatientById(ctx, patientId);
     const minorStateCode = args.stateOfResidence?.toUpperCase();
     const computedAge = normalizeDateToAge(args.dateOfBirth);
-    const isMinor = Boolean(args.isMinor ?? (computedAge !== null && computedAge < 18));
+    const isMinor = Boolean(
+      args.isMinor ?? (computedAge !== null && computedAge < 18),
+    );
     const confidentialityAge = confidentialityAgeForState(minorStateCode);
     const minorConfidentialityAge = isMinor ? confidentialityAge : undefined;
     const minorNeedsGuardianMediation = isMinor
       ? Boolean(
           args.minorNeedsGuardianMediation ??
-            (computedAge !== null && computedAge < confidentialityAge),
+          (computedAge !== null && computedAge < confidentialityAge),
         )
       : false;
 
@@ -226,13 +235,19 @@ export const saveRegistration = mutation({
       minorStateCode,
       minorConfidentialityAge,
       minorNeedsGuardianMediation,
-      hasClaimTransitionRule: isMinor ? Boolean(minorNeedsGuardianMediation) : undefined,
+      hasClaimTransitionRule: isMinor
+        ? Boolean(minorNeedsGuardianMediation)
+        : undefined,
       minorCanClaimFromAge: isMinor ? minorConfidentialityAge : undefined,
       financialDecisionAuthority: args.financialDecisionAuthority,
       guardianConsentState: args.guardianConsentState,
-      isGuardianManagedMinor: mode === "dependent" ? existing?.isGuardianManagedMinor : args.isGuardianManagedMinor,
+      isGuardianManagedMinor:
+        mode === "dependent"
+          ? existing?.isGuardianManagedMinor
+          : args.isGuardianManagedMinor,
       dateOfBirth: args.dateOfBirth,
-      claimedByClerkUserId: args.completed && !isMinor ? undefined : existing?.claimedByClerkUserId,
+      claimedByClerkUserId:
+        args.completed && !isMinor ? undefined : existing?.claimedByClerkUserId,
       clinicianConfidentialityNotes: existing?.clinicianConfidentialityNotes,
     };
 
@@ -247,7 +262,10 @@ export const saveRegistration = mutation({
     await Promise.all(
       activeGuardianships
         .filter(
-          (record) => !incoming.some((g) => g.guardianClerkUserId === record.guardianClerkUserId),
+          (record) =>
+            !incoming.some(
+              (g) => g.guardianClerkUserId === record.guardianClerkUserId,
+            ),
         )
         .map((record) => ctx.db.delete(record._id)),
     );
@@ -275,15 +293,21 @@ export const saveRegistration = mutation({
       );
     }
 
-    await audit(ctx, args.actorClerkUserId, "patient_registration.saved", patientId, {
-      registrationStep: args.registrationStep,
-      completed: args.completed,
-      savedForLater: args.savedForLater,
-      isMinor,
-      isGuardianManagedMinor: patch.isGuardianManagedMinor,
-      targetPatientId: args.targetPatientId,
-      mode,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "patient_registration.saved",
+      patientId,
+      {
+        registrationStep: args.registrationStep,
+        completed: args.completed,
+        savedForLater: args.savedForLater,
+        isMinor,
+        isGuardianManagedMinor: patch.isGuardianManagedMinor,
+        targetPatientId: args.targetPatientId,
+        mode,
+      },
+    );
 
     return await getPatientById(ctx, patientId);
   },
@@ -296,7 +320,9 @@ export const listDependentsForGuardian = query({
   handler: async (ctx, args) => {
     const rows = await ctx.db
       .query("patientGuardianships")
-      .withIndex("by_guardian", (q) => q.eq("guardianClerkUserId", args.actorClerkUserId))
+      .withIndex("by_guardian", (q) =>
+        q.eq("guardianClerkUserId", args.actorClerkUserId),
+      )
       .collect();
 
     const patientIds = rows.map((row) => row.patientId);
@@ -415,11 +441,17 @@ export const createGuardianManagedMinor = mutation({
       ),
     );
 
-    await audit(ctx, args.actorClerkUserId, "patient_minor.created", patientId, {
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "patient_minor.created",
       patientId,
-      guardianCount: args.guardians.length,
-      minorCanClaimFromAge: claimAge,
-    });
+      {
+        patientId,
+        guardianCount: args.guardians.length,
+        minorCanClaimFromAge: claimAge,
+      },
+    );
 
     return patientId;
   },
@@ -431,7 +463,7 @@ export const issueMinorClaimToken = mutation({
     patientId: v.id("patients"),
   },
   handler: async (ctx, args) => {
-  const context = await accessResolveContextForActor(
+    const context = await accessResolveContextForActor(
       ctx,
       args.actorClerkUserId,
       args.patientId,
@@ -455,11 +487,17 @@ export const issueMinorClaimToken = mutation({
       updatedAt: Date.now(),
     });
 
-    await audit(ctx, args.actorClerkUserId, "minor_claim_token.issued", context.patientId, {
-      patientId: context.patientId,
-      expiresAt,
-      target: context.mode,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "minor_claim_token.issued",
+      context.patientId,
+      {
+        patientId: context.patientId,
+        expiresAt,
+        target: context.mode,
+      },
+    );
 
     return { token, expiresAt };
   },
@@ -485,7 +523,7 @@ export const claimMinorPatient = mutation({
       throw new Error("Claim link has expired.");
     }
 
-  const actorContext = await accessResolveContextForActor(
+    const actorContext = await accessResolveContextForActor(
       ctx,
       args.actorClerkUserId,
     );
@@ -518,7 +556,8 @@ export const claimMinorPatient = mutation({
       minorClaimExpiresAt: undefined,
       isMinor: false,
       updatedAt: now,
-      guardianConsentState: patient.guardianConsentState ?? "claimed_from_minor",
+      guardianConsentState:
+        patient.guardianConsentState ?? "claimed_from_minor",
     });
 
     await audit(ctx, args.actorClerkUserId, "minor_claimed", patient._id, {
@@ -536,7 +575,9 @@ export const getByIdForStaff = query({
   handler: async (ctx, args) => {
     const actor = await ctx.db
       .query("appUsers")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.actorClerkUserId),
+      )
       .unique();
 
     if (!actor || actor.deletedAt) {

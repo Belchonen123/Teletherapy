@@ -23,7 +23,9 @@ export function PatientRescheduleClient(props: {
   modality: Modality;
   durationMinutes: number;
 }) {
-  const [selectedStartUtcMs, setSelectedStartUtcMs] = useState<number | null>(null);
+  const [selectedStartUtcMs, setSelectedStartUtcMs] = useState<number | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -50,8 +52,12 @@ export function PatientRescheduleClient(props: {
   const slotRows = useMemo(() => {
     if (!slots) return [];
     return slots.slots.slice(0, 28).map((slot) => {
-      const start = DateTime.fromMillis(slot.startUtcMs, { zone: "utc" }).setZone(props.patientTimezone);
-      const end = DateTime.fromMillis(slot.endUtcMs, { zone: "utc" }).setZone(props.patientTimezone);
+      const start = DateTime.fromMillis(slot.startUtcMs, {
+        zone: "utc",
+      }).setZone(props.patientTimezone);
+      const end = DateTime.fromMillis(slot.endUtcMs, { zone: "utc" }).setZone(
+        props.patientTimezone,
+      );
       return {
         startUtcMs: slot.startUtcMs,
         label: `${start.toFormat("ccc, LLL d")} · ${start.toFormat("h:mm a")} - ${end.toFormat("h:mm a")}`,
@@ -85,7 +91,9 @@ export function PatientRescheduleClient(props: {
 
           window.location.href = `/patient/appointments/${result.newAppointmentId}/confirmed`;
         } catch (caught) {
-          setError(caught instanceof Error ? caught.message : "Could not reschedule.");
+          setError(
+            caught instanceof Error ? caught.message : "Could not reschedule.",
+          );
         }
       })();
     });
@@ -95,7 +103,8 @@ export function PatientRescheduleClient(props: {
     <Card className="p-4">
       <p className="text-sm font-medium">Reschedule</p>
       <p className="mt-1 text-xs text-muted-foreground">
-        Select a new time from the next 14 days. This will be recorded in analytics.
+        Select a new time from the next 14 days. This will be recorded in
+        analytics.
       </p>
 
       <div className="mt-3 grid gap-2">
@@ -130,12 +139,19 @@ export function PatientRescheduleClient(props: {
       {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
 
       <div className="mt-4">
-        <Button onClick={submit} disabled={!selectedStartUtcMs || isPending} className="w-full">
-          {isPending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : <CalendarCheck className="mr-2 size-4" aria-hidden="true" />}
+        <Button
+          onClick={submit}
+          disabled={!selectedStartUtcMs || isPending}
+          className="w-full"
+        >
+          {isPending ? (
+            <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <CalendarCheck className="mr-2 size-4" aria-hidden="true" />
+          )}
           Confirm reschedule
         </Button>
       </div>
     </Card>
   );
 }
-

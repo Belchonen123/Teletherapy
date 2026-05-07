@@ -1,5 +1,10 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { resolvePatientIdForActor } from "./patientAccess";
 
@@ -62,7 +67,10 @@ function defaultTiers(): Tier[] {
 }
 
 async function getTiers(ctx: QueryCtx | MutationCtx) {
-  const row = await ctx.db.query("slidingScaleTiers").withIndex("by_key", (q) => q.eq("key", "default")).unique();
+  const row = await ctx.db
+    .query("slidingScaleTiers")
+    .withIndex("by_key", (q) => q.eq("key", "default"))
+    .unique();
   if (!row) return defaultTiers();
   try {
     const parsed = JSON.parse(row.tiersJson) as Tier[];
@@ -73,23 +81,43 @@ async function getTiers(ctx: QueryCtx | MutationCtx) {
   return defaultTiers();
 }
 
-function calculateFeeCents(args: { tiers: Tier[]; householdSize: number; annualIncomeCents: number }) {
+function calculateFeeCents(args: {
+  tiers: Tier[];
+  householdSize: number;
+  annualIncomeCents: number;
+}) {
   const size = Math.max(1, Math.min(12, Math.floor(args.householdSize)));
   const income = Math.max(0, Math.floor(args.annualIncomeCents));
-  const candidates = args.tiers.filter((t) => t.householdSize === size).sort((a, b) => a.maxIncomeCents - b.maxIncomeCents);
-  const use = candidates.length ? candidates : args.tiers.filter((t) => t.householdSize === 1).sort((a, b) => a.maxIncomeCents - b.maxIncomeCents);
-  const tier = use.find((t) => income <= t.maxIncomeCents) ?? use[use.length - 1];
+  const candidates = args.tiers
+    .filter((t) => t.householdSize === size)
+    .sort((a, b) => a.maxIncomeCents - b.maxIncomeCents);
+  const use = candidates.length
+    ? candidates
+    : args.tiers
+        .filter((t) => t.householdSize === 1)
+        .sort((a, b) => a.maxIncomeCents - b.maxIncomeCents);
+  const tier =
+    use.find((t) => income <= t.maxIncomeCents) ?? use[use.length - 1];
   return tier ? tier.feeCents : 12_000;
 }
 
 export const getMyProfile = query({
-  args: { actorClerkUserId: v.string(), targetPatientId: v.optional(v.id("patients")) },
+  args: {
+    actorClerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
+  },
   handler: async (ctx, args) => {
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, args.targetPatientId);
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+    );
     if (!resolved.patientId) return null;
     const row = await ctx.db
       .query("slidingScaleProfiles")
-      .withIndex("by_patient", (q) => q.eq("patientId", resolved.patientId).gte("updatedAt", 0))
+      .withIndex("by_patient", (q) =>
+        q.eq("patientId", resolved.patientId).gte("updatedAt", 0),
+      )
       .order("desc")
       .take(1);
     return row[0] ?? null;
@@ -105,18 +133,27 @@ export const upsertMyProfile = mutation({
     incomeDocStorageIds: v.array(v.id("_storage")),
   },
   handler: async (ctx, args) => {
-    const resolved = await resolvePatientIdForActor(ctx, args.clerkUserId, args.targetPatientId, { createIfMissing: true });
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.clerkUserId,
+      args.targetPatientId,
+      { createIfMissing: true },
+    );
     if (!resolved.patientId) throw new ConvexError("No patient context found.");
 
     const now = Date.now();
     const existing = await ctx.db
       .query("slidingScaleProfiles")
-      .withIndex("by_patient", (q) => q.eq("patientId", resolved.patientId).gte("updatedAt", 0))
+      .withIndex("by_patient", (q) =>
+        q.eq("patientId", resolved.patientId).gte("updatedAt", 0),
+      )
       .order("desc")
       .take(1);
     const prev = existing[0] ?? null;
 
-    const fileAssetIds: Array<Id<"fileAssets">> = prev?.incomeDocFileAssetIds ? [...prev.incomeDocFileAssetIds] : [];
+    const fileAssetIds: Array<Id<"fileAssets">> = prev?.incomeDocFileAssetIds
+      ? [...prev.incomeDocFileAssetIds]
+      : [];
     for (const storageId of args.incomeDocStorageIds) {
       const fileAssetId = await ctx.db.insert("fileAssets", {
         ownerType: "patient",
@@ -130,7 +167,10 @@ export const upsertMyProfile = mutation({
       fileAssetIds.push(fileAssetId);
     }
 
-    const householdSize = Math.max(1, Math.min(12, Math.floor(args.householdSize)));
+    const householdSize = Math.max(
+      1,
+      Math.min(12, Math.floor(args.householdSize)),
+    );
     const annualIncomeCents = Math.max(0, Math.floor(args.annualIncomeCents));
 
     const profile = {
@@ -139,7 +179,9 @@ export const upsertMyProfile = mutation({
       householdSize,
       annualIncomeCents,
       incomeDocFileAssetIds: fileAssetIds.slice(0, 5),
-      verificationStatus: fileAssetIds.length ? ("pending_review" as const) : ("not_provided" as const),
+      verificationStatus: fileAssetIds.length
+        ? ("pending_review" as const)
+        : ("not_provided" as const),
       verifiedAt: prev?.verifiedAt,
       recertDueAt: now + 365 * 24 * 60 * 60 * 1000,
       staffOverrideFeeCents: prev?.staffOverrideFeeCents,
@@ -149,23 +191,42 @@ export const upsertMyProfile = mutation({
       createdAt: prev?.createdAt ?? now,
     };
 
-    const id = prev ? (await (async () => { await ctx.db.patch(prev._id, profile); return prev._id; })()) : await ctx.db.insert("slidingScaleProfiles", profile);
+    const id = prev
+      ? await (async () => {
+          await ctx.db.patch(prev._id, profile);
+          return prev._id;
+        })()
+      : await ctx.db.insert("slidingScaleProfiles", profile);
 
-    await audit(ctx, args.clerkUserId, "sliding_scale.updated", "slidingScaleProfile", String(id), {
-      householdSize,
-      annualIncomeCents,
-      hasDocs: fileAssetIds.length > 0,
-      contextMode: resolved.mode,
-    });
+    await audit(
+      ctx,
+      args.clerkUserId,
+      "sliding_scale.updated",
+      "slidingScaleProfile",
+      String(id),
+      {
+        householdSize,
+        annualIncomeCents,
+        hasDocs: fileAssetIds.length > 0,
+        contextMode: resolved.mode,
+      },
+    );
 
     return await ctx.db.get(id);
   },
 });
 
 export const getFeeForBooking = query({
-  args: { actorClerkUserId: v.string(), targetPatientId: v.optional(v.id("patients")) },
+  args: {
+    actorClerkUserId: v.string(),
+    targetPatientId: v.optional(v.id("patients")),
+  },
   handler: async (ctx, args) => {
-    const resolved = await resolvePatientIdForActor(ctx, args.actorClerkUserId, args.targetPatientId);
+    const resolved = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      args.targetPatientId,
+    );
     if (!resolved.patientId) return null;
 
     const insurance = await ctx.db
@@ -175,7 +236,11 @@ export const getFeeForBooking = query({
       .unique();
 
     if (!insurance) return null;
-    if (insurance.coverageStatus !== "sliding_scale" && insurance.coverageStatus !== "self_pay") return null;
+    if (
+      insurance.coverageStatus !== "sliding_scale" &&
+      insurance.coverageStatus !== "self_pay"
+    )
+      return null;
 
     if (insurance.coverageStatus === "self_pay") {
       return { feeCents: 12_000, mode: "self_pay" as const };
@@ -183,20 +248,32 @@ export const getFeeForBooking = query({
 
     const profile = await ctx.db
       .query("slidingScaleProfiles")
-      .withIndex("by_patient", (q) => q.eq("patientId", resolved.patientId).gte("updatedAt", 0))
+      .withIndex("by_patient", (q) =>
+        q.eq("patientId", resolved.patientId).gte("updatedAt", 0),
+      )
       .order("desc")
       .take(1);
     const row = profile[0] ?? null;
     if (!row) {
-      return { feeCents: 12_000, mode: "sliding_scale_missing_profile" as const };
+      return {
+        feeCents: 12_000,
+        mode: "sliding_scale_missing_profile" as const,
+      };
     }
 
     if (typeof row.staffOverrideFeeCents === "number") {
-      return { feeCents: Math.max(0, Math.floor(row.staffOverrideFeeCents)), mode: "override" as const };
+      return {
+        feeCents: Math.max(0, Math.floor(row.staffOverrideFeeCents)),
+        mode: "override" as const,
+      };
     }
 
     const tiers = await getTiers(ctx);
-    const fee = calculateFeeCents({ tiers, householdSize: row.householdSize, annualIncomeCents: row.annualIncomeCents });
+    const fee = calculateFeeCents({
+      tiers,
+      householdSize: row.householdSize,
+      annualIncomeCents: row.annualIncomeCents,
+    });
     return { feeCents: fee, mode: "sliding_scale" as const };
   },
 });
@@ -211,11 +288,14 @@ export const staffOverrideFee = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const row = await ctx.db
       .query("slidingScaleProfiles")
-      .withIndex("by_patient", (q) => q.eq("patientId", args.patientId).gte("updatedAt", 0))
+      .withIndex("by_patient", (q) =>
+        q.eq("patientId", args.patientId).gte("updatedAt", 0),
+      )
       .order("desc")
       .take(1);
     const existing = row[0];
@@ -229,29 +309,50 @@ export const staffOverrideFee = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "sliding_scale.override", "slidingScaleProfile", String(existing._id), {
-      feeCents: args.feeCents,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "sliding_scale.override",
+      "slidingScaleProfile",
+      String(existing._id),
+      {
+        feeCents: args.feeCents,
+      },
+    );
   },
 });
 
 export const listStaleForStaff = query({
-  args: { actorClerkUserId: v.string(), daysStale: v.optional(v.number()), limit: v.optional(v.number()) },
+  args: {
+    actorClerkUserId: v.string(),
+    daysStale: v.optional(v.number()),
+    limit: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 50)));
-    const staleDays = Math.max(30, Math.min(730, Math.floor(args.daysStale ?? 365)));
+    const staleDays = Math.max(
+      30,
+      Math.min(730, Math.floor(args.daysStale ?? 365)),
+    );
     const cutoff = Date.now() - staleDays * 24 * 60 * 60 * 1000;
 
     const rows = await ctx.db
       .query("slidingScaleProfiles")
-      .withIndex("by_status_recert", (q) => q.eq("verificationStatus", "verified").gte("recertDueAt", 0))
+      .withIndex("by_status_recert", (q) =>
+        q.eq("verificationStatus", "verified").gte("recertDueAt", 0),
+      )
       .collect();
 
-    const stale = rows.filter((r) => (r.verifiedAt ?? r.createdAt) < cutoff || (r.recertDueAt ?? 0) < Date.now());
+    const stale = rows.filter(
+      (r) =>
+        (r.verifiedAt ?? r.createdAt) < cutoff ||
+        (r.recertDueAt ?? 0) < Date.now(),
+    );
     stale.sort((a, b) => (a.recertDueAt ?? 0) - (b.recertDueAt ?? 0));
     return stale.slice(0, limit);
   },

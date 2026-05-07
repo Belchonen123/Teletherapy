@@ -1,5 +1,12 @@
 import { ConvexError, v } from "convex/values";
-import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
@@ -16,7 +23,9 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
 }
 
 function baaConfirmed() {
-  return (process.env.ANTHROPIC_BAA_CONFIRMED ?? "false").toLowerCase() === "true";
+  return (
+    (process.env.ANTHROPIC_BAA_CONFIRMED ?? "false").toLowerCase() === "true"
+  );
 }
 
 type ScrubFinding = {
@@ -45,8 +54,12 @@ function safeJsonParseArray(text: string): ScrubFinding[] | null {
         severity,
         code: code.slice(0, 80),
         message: message.slice(0, 700),
-        chargeId: typeof chargeId === "string" ? chargeId.slice(0, 64) : undefined,
-        suggestedFix: suggestedFix && typeof suggestedFix === "object" ? (suggestedFix as Record<string, unknown>) : undefined,
+        chargeId:
+          typeof chargeId === "string" ? chargeId.slice(0, 64) : undefined,
+        suggestedFix:
+          suggestedFix && typeof suggestedFix === "object"
+            ? (suggestedFix as Record<string, unknown>)
+            : undefined,
       });
     }
     return out;
@@ -70,17 +83,27 @@ function normalizePayerName(name?: string | null) {
 async function loadPayerRules(ctx: QueryCtx | MutationCtx, payerName: string) {
   const row = await ctx.db
     .query("billingScrubRules")
-    .withIndex("by_payer", (q) => q.eq("payerName", payerName).eq("status", "active").gte("updatedAt", 0))
+    .withIndex("by_payer", (q) =>
+      q.eq("payerName", payerName).eq("status", "active").gte("updatedAt", 0),
+    )
     .order("desc")
     .take(1);
   return row[0] ?? null;
 }
 
-async function summarizeDenialsForPayer(ctx: QueryCtx | MutationCtx, payerName: string) {
+async function summarizeDenialsForPayer(
+  ctx: QueryCtx | MutationCtx,
+  payerName: string,
+) {
   const since = Date.now() - 90 * 24 * 60 * 60 * 1000;
   const rows = await ctx.db
     .query("claims")
-    .withIndex("by_payer_status", (q) => q.eq("payerName", payerName).eq("status", "denied").gte("updatedAt", since))
+    .withIndex("by_payer_status", (q) =>
+      q
+        .eq("payerName", payerName)
+        .eq("status", "denied")
+        .gte("updatedAt", since),
+    )
     .order("desc")
     .take(50);
 
@@ -101,7 +124,10 @@ async function summarizeDenialsForPayer(ctx: QueryCtx | MutationCtx, payerName: 
 
 function deterministicScrub(args: {
   payerName: string | null;
-  credentialsByTherapist: Map<string, { status: string; expiresAt?: number | null } | null>;
+  credentialsByTherapist: Map<
+    string,
+    { status: string; expiresAt?: number | null } | null
+  >;
   charges: Array<{
     _id: Id<"charges">;
     therapistId: Id<"therapists">;
@@ -124,14 +150,20 @@ function deterministicScrub(args: {
 
     const cpt = (c.cpt ?? "").trim();
     if (!cpt) {
-      findings.push({ severity: "blocker", code: "MISSING_CPT", message: "Missing CPT code.", chargeId: cid });
+      findings.push({
+        severity: "blocker",
+        code: "MISSING_CPT",
+        message: "Missing CPT code.",
+        chargeId: cid,
+      });
     }
 
     if (!Array.isArray(c.icd10) || c.icd10.length === 0) {
       findings.push({
         severity: "blocker",
         code: "MISSING_ICD10",
-        message: "Missing ICD-10 diagnosis codes. Most payers will reject claims without diagnosis.",
+        message:
+          "Missing ICD-10 diagnosis codes. Most payers will reject claims without diagnosis.",
         chargeId: cid,
       });
     }
@@ -156,14 +188,17 @@ function deterministicScrub(args: {
         findings.push({
           severity: "blocker",
           code: "BAD_POS_TELEHEALTH",
-          message: "Telehealth claim should have POS 10 (patient home) or POS 02 (other telehealth).",
+          message:
+            "Telehealth claim should have POS 10 (patient home) or POS 02 (other telehealth).",
           chargeId: cid,
           suggestedFix: { placeOfService: "10" },
         });
       }
     }
 
-    const daysSinceDos = Math.floor((now - c.dateOfServiceUtcMs) / (24 * 60 * 60 * 1000));
+    const daysSinceDos = Math.floor(
+      (now - c.dateOfServiceUtcMs) / (24 * 60 * 60 * 1000),
+    );
     if (daysSinceDos >= timelyFilingDays) {
       findings.push({
         severity: "blocker",
@@ -181,7 +216,8 @@ function deterministicScrub(args: {
     }
 
     if (args.payerName) {
-      const cred = args.credentialsByTherapist.get(String(c.therapistId)) ?? null;
+      const cred =
+        args.credentialsByTherapist.get(String(c.therapistId)) ?? null;
       if (!cred || cred.status !== "approved") {
         findings.push({
           severity: "blocker",
@@ -213,7 +249,8 @@ async function callClaudeScrub(args: {
   if (!key) throw new Error("ANTHROPIC_API_KEY is not set.");
   if (!baaConfirmed()) throw new Error("Anthropic BAA not confirmed.");
 
-  const model = process.env.ANTHROPIC_BILLING_SCRUB_MODEL ?? "claude-3-5-sonnet-latest";
+  const model =
+    process.env.ANTHROPIC_BILLING_SCRUB_MODEL ?? "claude-3-5-sonnet-latest";
 
   const prompt = [
     "You are BillingBot, a behavioral health claims scrubber for US outpatient psychotherapy claims.",
@@ -232,8 +269,12 @@ async function callClaudeScrub(args: {
     "Do NOT include any prose outside JSON.",
     "",
     `Payer: ${args.payerName ?? "Unknown"}`,
-    args.rulesJson ? `PayerRulesJson: ${args.rulesJson}` : "PayerRulesJson: null",
-    args.denialSummaryJson ? `RecentDenialSummaryJson: ${args.denialSummaryJson}` : "RecentDenialSummaryJson: null",
+    args.rulesJson
+      ? `PayerRulesJson: ${args.rulesJson}`
+      : "PayerRulesJson: null",
+    args.denialSummaryJson
+      ? `RecentDenialSummaryJson: ${args.denialSummaryJson}`
+      : "RecentDenialSummaryJson: null",
     `ChargesJson: ${args.chargesJson}`,
   ].join("\n");
 
@@ -253,9 +294,12 @@ async function callClaudeScrub(args: {
   });
 
   if (!resp.ok) throw new Error(`Anthropic request failed (${resp.status}).`);
-  const body = (await resp.json()) as { content?: Array<{ type: string; text?: string }> };
+  const body = (await resp.json()) as {
+    content?: Array<{ type: string; text?: string }>;
+  };
   const content = body.content?.find((p) => p.type === "text")?.text;
-  if (typeof content !== "string") throw new Error("Anthropic response missing text.");
+  if (typeof content !== "string")
+    throw new Error("Anthropic response missing text.");
 
   return { model, text: content };
 }
@@ -265,12 +309,15 @@ export const listApprovedChargesForStaff = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 50)));
     const rows = await ctx.db
       .query("charges")
-      .withIndex("by_status", (q) => q.eq("status", "approved").gte("updatedAt", 0))
+      .withIndex("by_status", (q) =>
+        q.eq("status", "approved").gte("updatedAt", 0),
+      )
       .order("desc")
       .take(limit);
 
@@ -279,12 +326,17 @@ export const listApprovedChargesForStaff = query({
 });
 
 export const upsertPayerScrubRules = mutation({
-  args: { actorClerkUserId: v.string(), payerName: v.string(), rulesJson: v.string() },
+  args: {
+    actorClerkUserId: v.string(),
+    payerName: v.string(),
+    rulesJson: v.string(),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
     // No dedicated "biller" role yet; supervisors/admin can curate payer rules.
-    if (actor.role !== "supervisor" && actor.role !== "admin") throw new ConvexError("Not authorized.");
+    if (actor.role !== "supervisor" && actor.role !== "admin")
+      throw new ConvexError("Not authorized.");
 
     const payerName = args.payerName.trim().slice(0, 80);
     if (!payerName) throw new ConvexError("Missing payer name.");
@@ -299,12 +351,17 @@ export const upsertPayerScrubRules = mutation({
     const now = Date.now();
     const existing = await ctx.db
       .query("billingScrubRules")
-      .withIndex("by_payer", (q) => q.eq("payerName", payerName).eq("status", "active").gte("updatedAt", 0))
+      .withIndex("by_payer", (q) =>
+        q.eq("payerName", payerName).eq("status", "active").gte("updatedAt", 0),
+      )
       .order("desc")
       .take(1);
 
     if (existing[0]) {
-      await ctx.db.patch(existing[0]._id, { rulesJson: args.rulesJson.slice(0, 20000), updatedAt: now });
+      await ctx.db.patch(existing[0]._id, {
+        rulesJson: args.rulesJson.slice(0, 20000),
+        updatedAt: now,
+      });
       return { ruleId: existing[0]._id };
     }
 
@@ -326,7 +383,13 @@ export const runScrub = mutation({
     chargeIds: v.array(v.id("charges")),
     payerName: v.optional(v.string()),
     payerCategory: v.optional(
-      v.union(v.literal("medicaid"), v.literal("medicare"), v.literal("commercial"), v.literal("self_pay"), v.literal("unknown")),
+      v.union(
+        v.literal("medicaid"),
+        v.literal("medicare"),
+        v.literal("commercial"),
+        v.literal("self_pay"),
+        v.literal("unknown"),
+      ),
     ),
     allowAi: v.optional(v.boolean()),
     overridden: v.optional(v.boolean()),
@@ -335,16 +398,23 @@ export const runScrub = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const chargeIds = Array.from(new Set(args.chargeIds));
     if (chargeIds.length === 0) throw new ConvexError("No charges selected.");
 
-    const charges = await Promise.all(chargeIds.map(async (id) => ({ id, row: await ctx.db.get(id) })));
+    const charges = await Promise.all(
+      chargeIds.map(async (id) => ({ id, row: await ctx.db.get(id) })),
+    );
     const approved = charges
-      .filter((c) => c.row && (c.row.status === "approved" || c.row.status === "draft"))
+      .filter(
+        (c) =>
+          c.row && (c.row.status === "approved" || c.row.status === "draft"),
+      )
       .map((c) => c.row!);
-    if (approved.length === 0) throw new ConvexError("No eligible charges found.");
+    if (approved.length === 0)
+      throw new ConvexError("No eligible charges found.");
 
     const appts = await Promise.all(
       approved.map(async (c) => ({
@@ -352,21 +422,32 @@ export const runScrub = mutation({
         appt: await ctx.db.get(c.appointmentId),
       })),
     );
-    const apptByCharge = new Map(appts.filter((a) => a.appt).map((a) => [String(a.chargeId), a.appt!]));
+    const apptByCharge = new Map(
+      appts.filter((a) => a.appt).map((a) => [String(a.chargeId), a.appt!]),
+    );
 
     const normalizedPayer = normalizePayerName(args.payerName);
     const payerName = normalizedPayer;
     const payerRules = payerName ? await loadPayerRules(ctx, payerName) : null;
-    const denialSummary = payerName ? await summarizeDenialsForPayer(ctx, payerName) : null;
+    const denialSummary = payerName
+      ? await summarizeDenialsForPayer(ctx, payerName)
+      : null;
 
-    const credentialsByTherapist = new Map<string, { status: string; expiresAt?: number | null } | null>();
+    const credentialsByTherapist = new Map<
+      string,
+      { status: string; expiresAt?: number | null } | null
+    >();
     if (payerName) {
-      const therapistIds = Array.from(new Set(approved.map((c) => c.therapistId)));
+      const therapistIds = Array.from(
+        new Set(approved.map((c) => c.therapistId)),
+      );
       const creds = await Promise.all(
         therapistIds.map(async (tid) => {
           const row = await ctx.db
             .query("providerPayerCredentials")
-            .withIndex("by_therapist", (q) => q.eq("therapistId", tid).eq("payerName", payerName))
+            .withIndex("by_therapist", (q) =>
+              q.eq("therapistId", tid).eq("payerName", payerName),
+            )
             .unique();
           return { tid: String(tid), row };
         }),
@@ -374,7 +455,9 @@ export const runScrub = mutation({
       creds.forEach((c) =>
         credentialsByTherapist.set(
           c.tid,
-          c.row ? { status: c.row.status, expiresAt: c.row.expiresAt ?? null } : null,
+          c.row
+            ? { status: c.row.status, expiresAt: c.row.expiresAt ?? null }
+            : null,
         ),
       );
     }
@@ -390,23 +473,37 @@ export const runScrub = mutation({
         placeOfService: c.placeOfService ?? null,
         dateOfServiceUtcMs: c.dateOfServiceUtcMs,
         expectedReimbursementCents: c.expectedReimbursementCents ?? null,
-        appointmentModality: (appt?.modality ?? "telehealth") as "telehealth" | "in_person",
+        appointmentModality: (appt?.modality ?? "telehealth") as
+          | "telehealth"
+          | "in_person",
         patientAtHome: null,
       };
     });
 
     const findings: ScrubFinding[] = [];
-    findings.push(...deterministicScrub({ payerName, credentialsByTherapist, charges: chargeInput }));
+    findings.push(
+      ...deterministicScrub({
+        payerName,
+        credentialsByTherapist,
+        charges: chargeInput,
+      }),
+    );
 
     let aiEnabled = false;
     let aiModel: string | undefined;
-    if ((args.allowAi ?? true) && baaConfirmed() && process.env.ANTHROPIC_API_KEY) {
+    if (
+      (args.allowAi ?? true) &&
+      baaConfirmed() &&
+      process.env.ANTHROPIC_API_KEY
+    ) {
       aiEnabled = true;
       try {
         const ai = await callClaudeScrub({
           payerName,
           rulesJson: payerRules?.rulesJson ?? null,
-          denialSummaryJson: denialSummary ? JSON.stringify(denialSummary).slice(0, 6000) : null,
+          denialSummaryJson: denialSummary
+            ? JSON.stringify(denialSummary).slice(0, 6000)
+            : null,
           chargesJson: JSON.stringify(
             chargeInput.map((c) => ({
               chargeId: String(c._id),
@@ -427,14 +524,16 @@ export const runScrub = mutation({
           findings.push({
             severity: "warning",
             code: "AI_PARSE_FAILED",
-            message: "AI scrubber returned an unexpected format; deterministic checks still applied.",
+            message:
+              "AI scrubber returned an unexpected format; deterministic checks still applied.",
           });
         }
       } catch {
         findings.push({
           severity: "warning",
           code: "AI_UNAVAILABLE",
-          message: "AI scrubber unavailable; deterministic checks still applied.",
+          message:
+            "AI scrubber unavailable; deterministic checks still applied.",
         });
       }
     }
@@ -452,7 +551,11 @@ export const runScrub = mutation({
     const blockerCount = deduped.filter((f) => f.severity === "blocker").length;
     const warningCount = deduped.filter((f) => f.severity === "warning").length;
     const savedRevenueCents = chargeInput
-      .filter((c) => deduped.some((f) => f.severity === "blocker" && f.chargeId === String(c._id)))
+      .filter((c) =>
+        deduped.some(
+          (f) => f.severity === "blocker" && f.chargeId === String(c._id),
+        ),
+      )
       .map((c) => c.expectedReimbursementCents ?? 0)
       .reduce((s, n) => s + n, 0);
 
@@ -492,10 +595,15 @@ export const getRecentRunsForStaff = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const limit = Math.max(1, Math.min(100, Math.floor(args.limit ?? 25)));
-    return await ctx.db.query("billingScrubRuns").withIndex("by_created_at", (q) => q.gte("createdAt", 0)).order("desc").take(limit);
+    return await ctx.db
+      .query("billingScrubRuns")
+      .withIndex("by_created_at", (q) => q.gte("createdAt", 0))
+      .order("desc")
+      .take(limit);
   },
 });
 
@@ -504,16 +612,33 @@ export const getImpactReport = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return null;
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
 
     const days = Math.max(1, Math.min(60, Math.floor(args.days ?? 7)));
     const since = Date.now() - days * 24 * 60 * 60 * 1000;
-    const runs = await ctx.db.query("billingScrubRuns").withIndex("by_created_at", (q) => q.gte("createdAt", since)).collect();
+    const runs = await ctx.db
+      .query("billingScrubRuns")
+      .withIndex("by_created_at", (q) => q.gte("createdAt", since))
+      .collect();
 
-    const byPayer: Record<string, { runs: number; blockers: number; warnings: number; savedRevenueCents: number }> = {};
+    const byPayer: Record<
+      string,
+      {
+        runs: number;
+        blockers: number;
+        warnings: number;
+        savedRevenueCents: number;
+      }
+    > = {};
     for (const r of runs) {
       const payer = r.payerName ?? "Unknown";
-      const bucket = (byPayer[payer] ??= { runs: 0, blockers: 0, warnings: 0, savedRevenueCents: 0 });
+      const bucket = (byPayer[payer] ??= {
+        runs: 0,
+        blockers: 0,
+        warnings: 0,
+        savedRevenueCents: 0,
+      });
       bucket.runs += 1;
       bucket.blockers += r.blockerCount;
       bucket.warnings += r.warningCount;
@@ -538,12 +663,28 @@ export const internalCaptureWeeklyReport = internalMutation({
     const days = Math.max(1, Math.min(30, Math.floor(args.windowDays ?? 7)));
     const windowEndMs = Date.now();
     const windowStartMs = windowEndMs - days * 24 * 60 * 60 * 1000;
-    const runs = await ctx.db.query("billingScrubRuns").withIndex("by_created_at", (q) => q.gte("createdAt", windowStartMs)).collect();
+    const runs = await ctx.db
+      .query("billingScrubRuns")
+      .withIndex("by_created_at", (q) => q.gte("createdAt", windowStartMs))
+      .collect();
 
-    const byPayer: Record<string, { runs: number; blockers: number; warnings: number; savedRevenueCents: number }> = {};
+    const byPayer: Record<
+      string,
+      {
+        runs: number;
+        blockers: number;
+        warnings: number;
+        savedRevenueCents: number;
+      }
+    > = {};
     for (const r of runs) {
       const payer = r.payerName ?? "Unknown";
-      const bucket = (byPayer[payer] ??= { runs: 0, blockers: 0, warnings: 0, savedRevenueCents: 0 });
+      const bucket = (byPayer[payer] ??= {
+        runs: 0,
+        blockers: 0,
+        warnings: 0,
+        savedRevenueCents: 0,
+      });
       bucket.runs += 1;
       bucket.blockers += r.blockerCount;
       bucket.warnings += r.warningCount;
@@ -568,7 +709,11 @@ export const internalCaptureWeeklyReport = internalMutation({
 export const internalLatestWeeklyReport = internalQuery({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db.query("billingScrubWeeklyReports").withIndex("by_captured_at", (q) => q.gte("capturedAt", 0)).order("desc").take(1);
+    const rows = await ctx.db
+      .query("billingScrubWeeklyReports")
+      .withIndex("by_captured_at", (q) => q.gte("capturedAt", 0))
+      .order("desc")
+      .take(1);
     return rows[0] ?? null;
   },
 });

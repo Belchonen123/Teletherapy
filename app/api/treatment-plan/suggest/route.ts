@@ -31,10 +31,13 @@ export async function POST(request: Request) {
   }
 
   const client = getConvexServerClient();
-  const ctx = await client.query(api.treatmentPlans.getSuggestionContextForStaff, {
-    actorClerkUserId: userId,
-    patientId: parsed.data.patientId as Id<"patients">,
-  });
+  const ctx = await client.query(
+    api.treatmentPlans.getSuggestionContextForStaff,
+    {
+      actorClerkUserId: userId,
+      patientId: parsed.data.patientId as Id<"patients">,
+    },
+  );
 
   const screenings = (ctx?.screenings ?? []) as Screening[];
   const symptoms = (ctx?.intake?.symptoms ?? []) as string[];
@@ -90,7 +93,8 @@ export async function POST(request: Request) {
       targetDateDays: 56,
       modalities: ["CBT-I"],
       frequency: "Weekly skills practice",
-      rationale: "Sleep disruption is a common driver of mood/anxiety symptoms; sleep goals are measurable and patient-centered.",
+      rationale:
+        "Sleep disruption is a common driver of mood/anxiety symptoms; sleep goals are measurable and patient-centered.",
     });
   }
 
@@ -103,7 +107,8 @@ export async function POST(request: Request) {
       targetDateDays: 84,
       modalities: ["CBT", "Exposure"],
       frequency: "Weekly sessions",
-      rationale: "Panic-related goals should focus on measurable frequency/intensity reduction with skills + exposure when appropriate.",
+      rationale:
+        "Panic-related goals should focus on measurable frequency/intensity reduction with skills + exposure when appropriate.",
     });
   }
 
@@ -116,7 +121,8 @@ export async function POST(request: Request) {
       targetDateDays: 84,
       modalities: ["CBT", "Interpersonal therapy"],
       frequency: "Weekly sessions",
-      rationale: "Relationship goals can be measured via self-report frequency and skill use consistency.",
+      rationale:
+        "Relationship goals can be measured via self-report frequency and skill use consistency.",
     });
   }
 

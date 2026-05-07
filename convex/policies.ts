@@ -57,7 +57,9 @@ export const upsertDefault = mutation({
     // Only admin should call this (enforced at UI layer too).
     const actor = await ctx.db
       .query("appUsers")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.actorClerkUserId),
+      )
       .unique();
     if (!actor || actor.role !== "admin") {
       throw new ConvexError("Only admins can update practice policy.");
@@ -71,27 +73,40 @@ export const upsertDefault = mutation({
 
     const patch = {
       key: "default" as const,
-      cancelNoticeHours: Math.max(0, Math.min(168, Math.floor(args.cancelNoticeHours))),
-      sameDayThresholdHours: Math.max(0, Math.min(168, Math.floor(args.sameDayThresholdHours))),
+      cancelNoticeHours: Math.max(
+        0,
+        Math.min(168, Math.floor(args.cancelNoticeHours)),
+      ),
+      sameDayThresholdHours: Math.max(
+        0,
+        Math.min(168, Math.floor(args.sameDayThresholdHours)),
+      ),
       lateCancelFeeCents: Math.max(0, Math.floor(args.lateCancelFeeCents)),
       noShowFeeCents: Math.max(0, Math.floor(args.noShowFeeCents)),
       allowTherapistOverride: args.allowTherapistOverride,
       autoWriteOffSmallBalanceCents:
         args.autoWriteOffSmallBalanceCents !== undefined
           ? Math.max(0, Math.floor(args.autoWriteOffSmallBalanceCents))
-          : existing?.autoWriteOffSmallBalanceCents ?? 0,
+          : (existing?.autoWriteOffSmallBalanceCents ?? 0),
       updatedAt: now,
     };
 
     const id = existing
-      ? (await (async () => {
+      ? await (async () => {
           await ctx.db.patch(existing._id, patch);
           return existing._id;
-        })())
+        })()
       : await ctx.db.insert("practicePolicies", patch);
 
-    await audit(ctx, args.actorClerkUserId, "policy.updated", "practicePolicy", String(id), {
-      ...patch,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "policy.updated",
+      "practicePolicy",
+      String(id),
+      {
+        ...patch,
+      },
+    );
   },
 });

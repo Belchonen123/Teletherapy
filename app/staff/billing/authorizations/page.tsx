@@ -18,17 +18,22 @@ export default async function StaffAuthBillingPage() {
   if (!role || !isStaffRole(role)) redirect("/account");
 
   const convex = getConvexServerClient();
-  const expiring = await convex.query(api.authorizations.listExpiringSoonForStaff, {
-    actorClerkUserId: user.id,
-    days: 14,
-  });
+  const expiring = await convex.query(
+    api.authorizations.listExpiringSoonForStaff,
+    {
+      actorClerkUserId: user.id,
+      days: 14,
+    },
+  );
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
       <section className="mx-auto max-w-6xl space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight">Prior authorizations</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Prior authorizations
+            </h1>
             <p className="text-sm text-muted-foreground">
               Re-authorization alerts surface 14 days before end date.
             </p>
@@ -41,7 +46,10 @@ export default async function StaffAuthBillingPage() {
         <Card className="p-4">
           {expiring.length === 0 ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />
+              <CheckCircle2
+                className="size-4 text-emerald-600"
+                aria-hidden="true"
+              />
               No authorizations expiring in the next 14 days.
             </div>
           ) : (
@@ -53,18 +61,25 @@ export default async function StaffAuthBillingPage() {
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <AlertTriangle className="size-4 text-amber-600" aria-hidden="true" />
+                      <AlertTriangle
+                        className="size-4 text-amber-600"
+                        aria-hidden="true"
+                      />
                       <Badge variant="secondary">
                         Expiring {row.endDateIso}
                       </Badge>
                       <Badge variant="outline">{row.payerName}</Badge>
                       <span className="text-xs text-muted-foreground">
-                        <CalendarClock className="mr-1 inline-block size-3" aria-hidden="true" />
+                        <CalendarClock
+                          className="mr-1 inline-block size-3"
+                          aria-hidden="true"
+                        />
                         {row.startDateIso} - {row.endDateIso}
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      Service types: {row.serviceTypes.join(", ")} | Units: {row.authorizedUnits}
+                      Service types: {row.serviceTypes.join(", ")} | Units:{" "}
+                      {row.authorizedUnits}
                     </p>
                     {row.authorizationNumber ? (
                       <p className="text-xs text-muted-foreground">
@@ -74,10 +89,16 @@ export default async function StaffAuthBillingPage() {
                   </div>
                   <div className="flex flex-wrap gap-2 sm:flex-col sm:items-end">
                     <Button asChild size="sm" variant="outline">
-                      <Link href={`/staff/patients/${row.patientId}`}>Open patient</Link>
+                      <Link href={`/staff/patients/${row.patientId}`}>
+                        Open patient
+                      </Link>
                     </Button>
                     <Button asChild size="sm">
-                      <Link href={`/staff/patients/${row.patientId}/authorizations`}>Start re-auth</Link>
+                      <Link
+                        href={`/staff/patients/${row.patientId}/authorizations`}
+                      >
+                        Start re-auth
+                      </Link>
                     </Button>
                   </div>
                 </div>
@@ -89,4 +110,3 @@ export default async function StaffAuthBillingPage() {
     </main>
   );
 }
-

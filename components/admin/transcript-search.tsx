@@ -30,7 +30,10 @@ export function TranscriptSearch({
   return (
     <div className="space-y-3">
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
+        <Search
+          className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground"
+          aria-hidden="true"
+        />
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -44,9 +47,14 @@ export function TranscriptSearch({
           <p className="text-sm text-muted-foreground">No matches found.</p>
         ) : null}
         {items.map((r) => (
-          <div key={`${String(r.sessionId)}:${String(r.createdAt)}`} className="rounded-md border p-3">
+          <div
+            key={`${String(r.sessionId)}:${String(r.createdAt)}`}
+            className="rounded-md border p-3"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-muted-foreground">{r.speakerLabel}</p>
+              <p className="text-xs font-semibold text-muted-foreground">
+                {r.speakerLabel}
+              </p>
               <p className="text-xs text-muted-foreground">
                 {new Date(r.createdAt).toLocaleString()}
               </p>

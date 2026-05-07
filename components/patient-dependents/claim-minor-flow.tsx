@@ -67,8 +67,8 @@ export function ClaimMinorFlow() {
             <CheckCircle2 className="h-4 w-4" />
             <AlertTitle>You now own this patient chart</AlertTitle>
             <AlertDescription>
-              Your profile has moved from dependent mode to your own account. You
-              can continue intake as an adult patient.
+              Your profile has moved from dependent mode to your own account.
+              You can continue intake as an adult patient.
             </AlertDescription>
           </Alert>
           <Button asChild className="mt-5">

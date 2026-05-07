@@ -15,7 +15,10 @@ export async function respondToSeriesProposal(formData: FormData) {
 
   const proposalId = formData.get("proposalId");
   const action = formData.get("action");
-  if (typeof proposalId !== "string" || (action !== "accept" && action !== "decline")) {
+  if (
+    typeof proposalId !== "string" ||
+    (action !== "accept" && action !== "decline")
+  ) {
     throw new Error("Invalid proposal action.");
   }
 

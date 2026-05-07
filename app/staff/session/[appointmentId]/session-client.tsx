@@ -34,8 +34,10 @@ export function StaffVideoSessionClient({
 }) {
   const router = useRouter();
   const status =
-    (useQuery(api.video.getSessionStatus, { actorClerkUserId: clerkUserId, appointmentId }) as SessionStatus | null) ??
-    initialStatus;
+    (useQuery(api.video.getSessionStatus, {
+      actorClerkUserId: clerkUserId,
+      appointmentId,
+    }) as SessionStatus | null) ?? initialStatus;
   const recordConsent = useMutation(api.video.recordConsent);
   const admit = useMutation(api.video.admitFromWaitingRoom);
   const updateStatusMessage = useMutation(api.video.updateWaitingStatusMessage);
@@ -78,7 +80,9 @@ export function StaffVideoSessionClient({
         | { ok: false; error: string }
         | null;
       if (!resp.ok || !data || !data.ok) {
-        throw new Error((data && "error" in data ? data.error : null) ?? "Could not join");
+        throw new Error(
+          (data && "error" in data ? data.error : null) ?? "Could not join",
+        );
       }
       setRoom({ url: data.roomUrl, token: data.token });
     } finally {
@@ -111,7 +115,11 @@ export function StaffVideoSessionClient({
         <p className="font-medium">{consent.title}</p>
         <p className="mt-2 text-muted-foreground">{consent.body}</p>
         <div className="mt-4 flex items-start gap-3">
-          <Checkbox checked={agreed} onCheckedChange={(v) => setAgreed(Boolean(v))} id="consent" />
+          <Checkbox
+            checked={agreed}
+            onCheckedChange={(v) => setAgreed(Boolean(v))}
+            id="consent"
+          />
           <label htmlFor="consent" className="text-sm">
             I confirm telehealth consent for today&apos;s session.
           </label>
@@ -129,25 +137,40 @@ export function StaffVideoSessionClient({
 
       <div className="flex flex-wrap items-center gap-3">
         <Button
-          disabled={!status.therapistConsentedAt || !canJoin || joining || !admitted}
+          disabled={
+            !status.therapistConsentedAt || !canJoin || joining || !admitted
+          }
           onClick={() => void join()}
         >
           Join session
         </Button>
-        {!canJoin ? <p className="text-sm text-muted-foreground">Waiting for the patient to confirm consent.</p> : null}
+        {!canJoin ? (
+          <p className="text-sm text-muted-foreground">
+            Waiting for the patient to confirm consent.
+          </p>
+        ) : null}
         {canJoin && !admitted ? (
           <p className="text-sm text-muted-foreground">
-            {patientWaiting ? "Patient is waiting. Admit when ready." : "Waiting for the patient to enter the waiting room."}
+            {patientWaiting
+              ? "Patient is waiting. Admit when ready."
+              : "Waiting for the patient to enter the waiting room."}
           </p>
         ) : null}
       </div>
 
       {canJoin && !admitted ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Button disabled={!patientWaiting} onClick={() => void admitPatient()}>
+          <Button
+            disabled={!patientWaiting}
+            onClick={() => void admitPatient()}
+          >
             Admit patient
           </Button>
-          {!patientWaiting ? <p className="text-sm text-muted-foreground">Patient not in waiting room yet.</p> : null}
+          {!patientWaiting ? (
+            <p className="text-sm text-muted-foreground">
+              Patient not in waiting room yet.
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -1,6 +1,11 @@
 import { ConvexError } from "convex/values";
 import { type Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { v } from "convex/values";
 
 const staffRoles = new Set(["therapist", "supervisor", "admin"]);
@@ -79,10 +84,7 @@ function normalizeTherapistDraft(args: TherapistDraft) {
   };
 }
 
-async function getAppUser(
-  ctx: QueryCtx | MutationCtx,
-  clerkUserId: string,
-) {
+async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
   return await ctx.db
     .query("appUsers")
     .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
@@ -164,10 +166,7 @@ function makeDefaultSet(value?: string[]) {
   return value ? [...new Set(value)] : [];
 }
 
-async function getPhotoUrl(
-  ctx: QueryCtx,
-  photoAssetId?: Id<"fileAssets">,
-) {
+async function getPhotoUrl(ctx: QueryCtx, photoAssetId?: Id<"fileAssets">) {
   if (!photoAssetId) {
     return null;
   }
@@ -219,7 +218,9 @@ export const listForDirectory = query({
       searchText: args.searchText ?? "",
       specialties: makeDefaultSet((args.specialties ?? []).map(normalizeText)),
       languages: makeDefaultSet((args.languages ?? []).map(normalizeText)),
-      acceptedInsurance: makeDefaultSet((args.acceptedInsurance ?? []).map(normalizeText)),
+      acceptedInsurance: makeDefaultSet(
+        (args.acceptedInsurance ?? []).map(normalizeText),
+      ),
       gender: normalizeText(args.gender),
       availability: normalizeText(args.availability),
     };
@@ -235,9 +236,17 @@ export const listForDirectory = query({
       .map((therapist) => {
         const specialties = makeDefaultSet(therapist.specialties ?? []);
         const languages = makeDefaultSet(therapist.languages ?? []);
-        const acceptedInsurance = makeDefaultSet(therapist.acceptedInsurance ?? []);
+        const acceptedInsurance = makeDefaultSet(
+          therapist.acceptedInsurance ?? [],
+        );
         const score = fuzzyScore(
-          [therapist.displayName, therapist.bio ?? "", therapist.treatmentApproach ?? "", ...specialties, ...languages],
+          [
+            therapist.displayName,
+            therapist.bio ?? "",
+            therapist.treatmentApproach ?? "",
+            ...specialties,
+            ...languages,
+          ],
           filter.searchText,
         );
         const matchesSearch =
@@ -246,7 +255,9 @@ export const listForDirectory = query({
         const matchesSpecialty =
           filter.specialties.length === 0 ||
           filter.specialties.some((specialty) =>
-            specialties.some((value) => normalizeText(value).includes(specialty)),
+            specialties.some((value) =>
+              normalizeText(value).includes(specialty),
+            ),
           );
 
         const matchesLanguage =
@@ -264,8 +275,7 @@ export const listForDirectory = query({
           );
 
         const matchesGender =
-          !filter.gender ||
-          normalizeText(therapist.gender) === filter.gender;
+          !filter.gender || normalizeText(therapist.gender) === filter.gender;
 
         const matchesAvailability =
           !filter.availability ||
@@ -286,7 +296,9 @@ export const listForDirectory = query({
         return { therapist, score };
       })
       .filter(
-        (entry): entry is { therapist: typeof therapists[number]; score: number } =>
+        (
+          entry,
+        ): entry is { therapist: (typeof therapists)[number]; score: number } =>
           entry !== null,
       )
       .sort((a, b) => {
@@ -343,7 +355,9 @@ export const listForManagement = query({
 
     if (actor.role === "admin") {
       const therapists = await ctx.db.query("therapists").collect();
-      const sorted = therapists.sort((a, b) => a.displayName.localeCompare(b.displayName));
+      const sorted = therapists.sort((a, b) =>
+        a.displayName.localeCompare(b.displayName),
+      );
 
       return Promise.all(
         sorted.map(async (therapist) => ({
@@ -366,7 +380,8 @@ export const listForManagement = query({
           licenseNumber: therapist.licenseNumber ?? "",
           npiNumber: therapist.npiNumber ?? "",
           licenseExpiration: therapist.licenseExpiration ?? "",
-          medicaidEnrollmentStatus: therapist.medicaidEnrollmentStatus ?? "unknown",
+          medicaidEnrollmentStatus:
+            therapist.medicaidEnrollmentStatus ?? "unknown",
           licenseStates: therapist.licenseStates ?? [],
         })),
       );
@@ -402,7 +417,8 @@ export const listForManagement = query({
         licenseNumber: therapist.licenseNumber ?? "",
         npiNumber: therapist.npiNumber ?? "",
         licenseExpiration: therapist.licenseExpiration ?? "",
-        medicaidEnrollmentStatus: therapist.medicaidEnrollmentStatus ?? "unknown",
+        medicaidEnrollmentStatus:
+          therapist.medicaidEnrollmentStatus ?? "unknown",
         licenseStates: therapist.licenseStates ?? [],
       },
     ];
@@ -424,7 +440,9 @@ export const directoryFilterValues = query({
       specialties: toUniqueSorted(
         therapists.flatMap((item) => item.specialties ?? []),
       ),
-      languages: toUniqueSorted(therapists.flatMap((item) => item.languages ?? [])),
+      languages: toUniqueSorted(
+        therapists.flatMap((item) => item.languages ?? []),
+      ),
       acceptedInsurance: toUniqueSorted(
         therapists.flatMap((item) => item.acceptedInsurance ?? []),
       ),
@@ -512,8 +530,7 @@ export const getProfileForActor = query({
     }
 
     const therapistId =
-      args.therapistId ??
-      (actor.role === "admin" ? null : actor.therapistId);
+      args.therapistId ?? (actor.role === "admin" ? null : actor.therapistId);
 
     if (!therapistId) {
       return null;
@@ -525,7 +542,10 @@ export const getProfileForActor = query({
     }
 
     if (actor.role !== "admin") {
-      if (!therapist.clerkUserId || therapist.clerkUserId !== args.actorClerkUserId) {
+      if (
+        !therapist.clerkUserId ||
+        therapist.clerkUserId !== args.actorClerkUserId
+      ) {
         return null;
       }
     }
@@ -560,7 +580,10 @@ export const getProfileByIdForDirectory = query({
       };
     }
 
-    if (!therapist.clerkUserId || therapist.clerkUserId !== args.actorClerkUserId) {
+    if (
+      !therapist.clerkUserId ||
+      therapist.clerkUserId !== args.actorClerkUserId
+    ) {
       return null;
     }
 
@@ -617,7 +640,9 @@ export const submitBioDraft = mutation({
   handler: async (ctx, args) => {
     const actor = await getTherapistForActor(ctx, args.actorClerkUserId);
     if (!actor?.user) {
-      throw new ConvexError("Only authenticated users can submit therapist profiles.");
+      throw new ConvexError(
+        "Only authenticated users can submit therapist profiles.",
+      );
     }
 
     const therapist = await ctx.db.get(args.therapistId);
@@ -638,10 +663,16 @@ export const submitBioDraft = mutation({
         updatedAt: now,
       });
 
-      await audit(ctx, args.actorClerkUserId, "therapist_profile.updated", args.therapistId, {
-        actorRole: actor.role,
-        source: "admin_direct",
-      });
+      await audit(
+        ctx,
+        args.actorClerkUserId,
+        "therapist_profile.updated",
+        args.therapistId,
+        {
+          actorRole: actor.role,
+          source: "admin_direct",
+        },
+      );
       return;
     }
 
@@ -649,7 +680,10 @@ export const submitBioDraft = mutation({
       throw new ConvexError("Only staff can update therapist profiles.");
     }
 
-    if (!therapist.clerkUserId || therapist.clerkUserId !== args.actorClerkUserId) {
+    if (
+      !therapist.clerkUserId ||
+      therapist.clerkUserId !== args.actorClerkUserId
+    ) {
       throw new ConvexError("You can only update your own therapist profile.");
     }
 
@@ -666,16 +700,23 @@ export const submitBioDraft = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "therapist_profile.pending_update", args.therapistId, {
-      actorRole: actor.role,
-      pendingFields:
-        Object.entries(payload).filter(([, value]) => {
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "therapist_profile.pending_update",
+      args.therapistId,
+      {
+        actorRole: actor.role,
+        pendingFields: Object.entries(payload).filter(([, value]) => {
           if (Array.isArray(value)) {
             return value.length > 0;
           }
-          return typeof value === "string" ? value.trim().length > 0 : value === true || value === false;
+          return typeof value === "string"
+            ? value.trim().length > 0
+            : value === true || value === false;
         }).length,
-    });
+      },
+    );
   },
 });
 
@@ -689,7 +730,9 @@ export const approveOrRejectBioDraft = mutation({
   handler: async (ctx, args) => {
     const actor = await getTherapistForActor(ctx, args.actorClerkUserId);
     if (!actor?.user || actor.role !== "admin") {
-      throw new ConvexError("Only admins can review therapist profile changes.");
+      throw new ConvexError(
+        "Only admins can review therapist profile changes.",
+      );
     }
 
     const therapist = await ctx.db.get(args.therapistId);
@@ -708,7 +751,8 @@ export const approveOrRejectBioDraft = mutation({
         specialties: therapist.pendingBio.specialties ?? therapist.specialties,
         modalities: therapist.pendingBio.modalities ?? therapist.modalities,
         languages: therapist.pendingBio.languages ?? therapist.languages,
-        acceptedInsurance: therapist.pendingBio.acceptedInsurance ?? therapist.acceptedInsurance,
+        acceptedInsurance:
+          therapist.pendingBio.acceptedInsurance ?? therapist.acceptedInsurance,
         videoIntroductionUrl: therapist.pendingBio.videoIntroductionUrl,
         availabilityMode: therapist.pendingBio.availabilityMode,
         acceptingNewPatients: therapist.pendingBio.acceptingNewPatients,
@@ -720,9 +764,15 @@ export const approveOrRejectBioDraft = mutation({
         updatedAt: now,
       });
 
-      await audit(ctx, args.actorClerkUserId, "therapist_profile.approved", args.therapistId, {
-        pendingStatus: therapist.pendingBioStatus,
-      });
+      await audit(
+        ctx,
+        args.actorClerkUserId,
+        "therapist_profile.approved",
+        args.therapistId,
+        {
+          pendingStatus: therapist.pendingBioStatus,
+        },
+      );
       return;
     }
 
@@ -734,9 +784,15 @@ export const approveOrRejectBioDraft = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "therapist_profile.rejected", args.therapistId, {
-      pendingStatus: therapist.pendingBioStatus,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "therapist_profile.rejected",
+      args.therapistId,
+      {
+        pendingStatus: therapist.pendingBioStatus,
+      },
+    );
   },
 });
 
@@ -765,7 +821,9 @@ export const updateAdminComplianceFields = mutation({
   handler: async (ctx, args) => {
     const actor = await getTherapistForActor(ctx, args.actorClerkUserId);
     if (!actor?.user || actor.role !== "admin") {
-      throw new ConvexError("Only admins can update therapist compliance fields.");
+      throw new ConvexError(
+        "Only admins can update therapist compliance fields.",
+      );
     }
 
     const therapist = await ctx.db.get(args.therapistId);
@@ -779,7 +837,8 @@ export const updateAdminComplianceFields = mutation({
       licenseNumber: args.licenseNumber ?? therapist.licenseNumber,
       npiNumber: args.npiNumber ?? therapist.npiNumber,
       licenseExpiration: args.licenseExpiration ?? therapist.licenseExpiration,
-      medicaidEnrollmentStatus: args.medicaidEnrollmentStatus ?? therapist.medicaidEnrollmentStatus,
+      medicaidEnrollmentStatus:
+        args.medicaidEnrollmentStatus ?? therapist.medicaidEnrollmentStatus,
       licenseStates: args.licenseStates
         ? args.licenseStates.map((value) => value.trim()).filter(Boolean)
         : therapist.licenseStates,
@@ -797,12 +856,18 @@ export const updateAdminComplianceFields = mutation({
       updatedAt: now,
     });
 
-    await audit(ctx, args.actorClerkUserId, "therapist_profile.admin_updated", args.therapistId, {
-      licenseType: args.licenseType,
-      licenseNumber: args.licenseNumber,
-      npiNumber: args.npiNumber,
-      medicaidEnrollmentStatus: args.medicaidEnrollmentStatus,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "therapist_profile.admin_updated",
+      args.therapistId,
+      {
+        licenseType: args.licenseType,
+        licenseNumber: args.licenseNumber,
+        npiNumber: args.npiNumber,
+        medicaidEnrollmentStatus: args.medicaidEnrollmentStatus,
+      },
+    );
   },
 });
 
@@ -827,7 +892,7 @@ export const setProfilePhotoAsset = mutation({
       actor.role !== "admin" &&
       Boolean(
         therapist.clerkUserId &&
-          therapist.clerkUserId === args.actorClerkUserId,
+        therapist.clerkUserId === args.actorClerkUserId,
       );
     if (actor.role !== "admin" && !isOwner) {
       throw new ConvexError("Not authorized to update this photo.");
@@ -837,9 +902,15 @@ export const setProfilePhotoAsset = mutation({
       photoAssetId: args.photoAssetId,
       updatedAt: Date.now(),
     });
-    await audit(ctx, args.actorClerkUserId, "therapist_profile.photo_updated", args.therapistId, {
-      source: actor.role,
-    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "therapist_profile.photo_updated",
+      args.therapistId,
+      {
+        source: actor.role,
+      },
+    );
   },
 });
 
@@ -870,7 +941,11 @@ export const seedTherapistDirectory = mutation({
       licenseNumber: string;
       npiNumber: string;
       licenseExpiration: string;
-      medicaidEnrollmentStatus: "enrolled" | "pending" | "not_enrolled" | "unknown";
+      medicaidEnrollmentStatus:
+        | "enrolled"
+        | "pending"
+        | "not_enrolled"
+        | "unknown";
       licenseStates: string[];
       specialties: string[];
       modalities: string[];
@@ -884,7 +959,8 @@ export const seedTherapistDirectory = mutation({
         email: "ava.monroe@exampleclinic.com",
         shortBio: "Trauma-informed CBT specialist for adults.",
         bio: "Dr. Ava Monroe is a licensed clinical social worker focused on anxiety, trauma, and relationship dynamics for adults and teens transitioning to college.",
-        treatmentApproach: "Integrated CBT + DBT skills, psychoeducation, and graded exposure.",
+        treatmentApproach:
+          "Integrated CBT + DBT skills, psychoeducation, and graded exposure.",
         credentials: "LCSW, LADC, Licensed in CA",
         licenseType: "LCSW",
         licenseNumber: "LCSW-CA-77101",
@@ -902,7 +978,8 @@ export const seedTherapistDirectory = mutation({
       {
         displayName: "Malik Johnson",
         email: "malik.johnson@exampleclinic.com",
-        shortBio: "Specialist in attachment-informed therapy for adults with depression.",
+        shortBio:
+          "Specialist in attachment-informed therapy for adults with depression.",
         bio: "Malik combines CBT with mindfulness-based acceptance approaches for depression, stress, and burnout recovery.",
         treatmentApproach: "CBT and interpersonal work for life transitions.",
         credentials: "LPC, EMDR-Trained",
@@ -924,7 +1001,8 @@ export const seedTherapistDirectory = mutation({
         email: "priya.das@exampleclinic.com",
         shortBio: "EMDR clinician supporting trauma recovery and panic cycles.",
         bio: "Priya works with adults and young adults navigating trauma responses, panic disorder, and relationship stress.",
-        treatmentApproach: "Phase-based EMDR and grounding protocols with between-session practice.",
+        treatmentApproach:
+          "Phase-based EMDR and grounding protocols with between-session practice.",
         credentials: "LADC, EMDRIA Certified",
         licenseType: "LADC",
         licenseNumber: "LADC-NY-99817",
@@ -942,9 +1020,11 @@ export const seedTherapistDirectory = mutation({
       {
         displayName: "Carlos Rivera",
         email: "carlos.rivera@exampleclinic.com",
-        shortBio: "Focuses on anger management and behavioral planning for families.",
+        shortBio:
+          "Focuses on anger management and behavioral planning for families.",
         bio: "Carlos supports high-stress families and individual clients through structured behavioral techniques.",
-        treatmentApproach: "Solution-focused therapy and behavior activation with in-session practice.",
+        treatmentApproach:
+          "Solution-focused therapy and behavior activation with in-session practice.",
         credentials: "LPC, Family Therapy Fellow",
         licenseType: "LPC",
         licenseNumber: "LPC-TX-44210",
@@ -952,7 +1032,11 @@ export const seedTherapistDirectory = mutation({
         licenseExpiration: "2026-11-20",
         medicaidEnrollmentStatus: "enrolled",
         licenseStates: ["TX"],
-        specialties: ["Family therapy", "Anger management", "Behavioral activation"],
+        specialties: [
+          "Family therapy",
+          "Anger management",
+          "Behavioral activation",
+        ],
         modalities: ["Telehealth", "Group", "DBT"],
         languages: ["English", "Spanish"],
         acceptedInsurance: ["Medicaid", "UnitedHealthcare", "Cigna"],
@@ -964,7 +1048,8 @@ export const seedTherapistDirectory = mutation({
         email: "maya.patel@exampleclinic.com",
         shortBio: "Adolescent therapist using trauma-sensitive CBT methods.",
         bio: "Maya supports teenagers and families with social anxiety, bullying recovery, and school stress.",
-        treatmentApproach: "Adolescent CBT, play-informed check-ins for younger teens, caregiver sessions.",
+        treatmentApproach:
+          "Adolescent CBT, play-informed check-ins for younger teens, caregiver sessions.",
         credentials: "LMFT, Youth Focused",
         licenseType: "LMFT",
         licenseNumber: "LMFT-IL-77122",
@@ -982,9 +1067,11 @@ export const seedTherapistDirectory = mutation({
       {
         displayName: "Ethan Brooks",
         email: "ethan.brooks@exampleclinic.com",
-        shortBio: "Specializes in trauma-informed DBT and self-harm prevention.",
+        shortBio:
+          "Specializes in trauma-informed DBT and self-harm prevention.",
         bio: "Ethan combines evidence-informed DBT and behavioral skill building for emotional regulation.",
-        treatmentApproach: "DBT skills groups, individualized safety planning, and family psychoeducation.",
+        treatmentApproach:
+          "DBT skills groups, individualized safety planning, and family psychoeducation.",
         credentials: "MSW, DBT Certified",
         licenseType: "LMFT",
         licenseNumber: "LMFT-CA-33219",
@@ -1004,7 +1091,8 @@ export const seedTherapistDirectory = mutation({
         email: "nora.kim@exampleclinic.com",
         shortBio: "LGBTQ+ affirming therapist with OCD and anxiety expertise.",
         bio: "Nora supports identity-stability work and anxiety reduction through acceptance-based approaches.",
-        treatmentApproach: "ACT-informed CBT with therapist-guided habit loops and anxiety exposure.",
+        treatmentApproach:
+          "ACT-informed CBT with therapist-guided habit loops and anxiety exposure.",
         credentials: "PhD, Licensed Psychologist",
         licenseType: "Psychologist",
         licenseNumber: "PSY-WA-55344",
@@ -1022,9 +1110,11 @@ export const seedTherapistDirectory = mutation({
       {
         displayName: "Daniel Reed",
         email: "daniel.reed@exampleclinic.com",
-        shortBio: "Depression and relationship therapist using interpersonal methods.",
+        shortBio:
+          "Depression and relationship therapist using interpersonal methods.",
         bio: "Daniel helps clients with depression, emotional disconnection, and communication loops in relationships.",
-        treatmentApproach: "Interpersonal and CBT-based care with clear, session-to-session goals.",
+        treatmentApproach:
+          "Interpersonal and CBT-based care with clear, session-to-session goals.",
         credentials: "LMFT, Clinical Counselor",
         licenseType: "LMFT",
         licenseNumber: "LMFT-OR-44233",
@@ -1042,7 +1132,8 @@ export const seedTherapistDirectory = mutation({
       {
         displayName: "Sofia Alvarez",
         email: "sofia.alvarez@exampleclinic.com",
-        shortBio: "Bilingual trauma and stress therapist for new parent households.",
+        shortBio:
+          "Bilingual trauma and stress therapist for new parent households.",
         bio: "Sofia works with parents and adults navigating post-partum stress, sleep disruption, and role transitions.",
         treatmentApproach: "CBT/DBT blend with parenting-focused coping tools.",
         credentials: "LCSW, Perinatal Specialist",
@@ -1062,9 +1153,11 @@ export const seedTherapistDirectory = mutation({
       {
         displayName: "Ryan O'Neill",
         email: "ryan.oneill@exampleclinic.com",
-        shortBio: "Behavioral specialist focused on ADHD coaching and emotional support.",
+        shortBio:
+          "Behavioral specialist focused on ADHD coaching and emotional support.",
         bio: "Ryan combines ADHD-informed coaching with practical structure around routines, sleep, and interpersonal stress.",
-        treatmentApproach: "Behavioral coaching integrated with supportive CBT for adult clients.",
+        treatmentApproach:
+          "Behavioral coaching integrated with supportive CBT for adult clients.",
         credentials: "LPC, ADHD Coaching",
         licenseType: "LPC",
         licenseNumber: "LPC-NY-22111",
@@ -1082,9 +1175,11 @@ export const seedTherapistDirectory = mutation({
       {
         displayName: "Leah Chen",
         email: "leah.chen@exampleclinic.com",
-        shortBio: "EMDR and trauma specialist with strong behavioral stabilization practice.",
+        shortBio:
+          "EMDR and trauma specialist with strong behavioral stabilization practice.",
         bio: "Leah works in trauma-informed stabilization and relapse-prevention planning for adults under stress.",
-        treatmentApproach: "EMDR, cognitive framing, and behavior-based anxiety exposure.",
+        treatmentApproach:
+          "EMDR, cognitive framing, and behavior-based anxiety exposure.",
         credentials: "PsyD, EMDRIA",
         licenseType: "Psychologist",
         licenseNumber: "PSY-VA-99887",
