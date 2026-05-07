@@ -1796,6 +1796,15 @@ export default defineSchema({
     ),
     clearinghouse: v.string(), // placeholder: "office_ally_mock"
     payerName: v.optional(v.string()),
+    payerCategory: v.optional(
+      v.union(
+        v.literal("medicaid"),
+        v.literal("medicare"),
+        v.literal("commercial"),
+        v.literal("self_pay"),
+        v.literal("unknown"),
+      ),
+    ),
 
     // Stored for audit: EDI payloads (837P and 277CA).
     edi837p: v.string(),
@@ -1833,8 +1842,19 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_status", ["status", "updatedAt"])
+    .index("by_payer_status", ["payerName", "status", "updatedAt"])
     .index("by_created_at", ["createdAt"])
     .index("by_submitted_at", ["submittedAt"]),
+
+  arSnapshots: defineTable({
+    capturedAt: v.number(),
+    windowDays: v.number(),
+    snapshotJson: v.string(), // aggregated AR report payload
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_captured_at", ["capturedAt"])
+    .index("by_created_at", ["createdAt"]),
 
   claimEvents: defineTable({
     claimId: v.id("claims"),

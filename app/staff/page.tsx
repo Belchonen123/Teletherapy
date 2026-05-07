@@ -70,6 +70,11 @@ export default async function StaffPage() {
     redirect("/account");
   }
 
+  // Billing staff homepage: admins land in A/R by default.
+  if (role === "admin") {
+    redirect("/staff/billing/ar");
+  }
+
   const convex = getConvexServerClient();
   const [openAlerts, todayAppointments, panelPatients, pendingNotes, reminderFailures, schedule] =
     await Promise.all([

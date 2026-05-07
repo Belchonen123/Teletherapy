@@ -11,6 +11,7 @@
 import type * as appeals from "../appeals.js";
 import type * as appointmentManagement from "../appointmentManagement.js";
 import type * as appointments from "../appointments.js";
+import type * as ar from "../ar.js";
 import type * as auth from "../auth.js";
 import type * as authorizations from "../authorizations.js";
 import type * as availability from "../availability.js";
@@ -76,6 +77,7 @@ declare const fullApi: ApiFromModules<{
   appeals: typeof appeals;
   appointmentManagement: typeof appointmentManagement;
   appointments: typeof appointments;
+  ar: typeof ar;
   auth: typeof auth;
   authorizations: typeof authorizations;
   availability: typeof availability;

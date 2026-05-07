@@ -304,6 +304,7 @@ export const submitApprovedChargesMock = mutation({
       status: "submitted",
       clearinghouse: "office_ally_mock",
       payerName: undefined,
+      payerCategory: "unknown",
       edi837p: edi,
       edi277ca: undefined,
       submittedAt: now,

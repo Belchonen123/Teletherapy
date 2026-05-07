@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 function isStaff(role: AppRole) {
@@ -56,7 +57,7 @@ export const listDeniedClaims = query({
       new Set(
         filtered
           .flatMap((c) => c.chargeIds.map((id) => chargeById.get(String(id))?.patientId))
-          .filter((id): id is string => typeof id === "string" && id.length > 0),
+          .filter((id): id is Id<"patients"> => Boolean(id)),
       ),
     );
     const patients = await Promise.all(patientIds.map(async (id) => ({ id, row: await ctx.db.get(id) })));
