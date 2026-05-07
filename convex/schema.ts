@@ -129,6 +129,56 @@ export default defineSchema({
     .index("by_clerk_user_id", ["clerkUserId"])
     .index("by_form_type", ["clerkUserId", "formType"]),
 
+  intakeResponses: defineTable({
+    clerkUserId: v.string(),
+    patientId: v.id("patients"),
+    encryptedWhatBringsYouHere: v.optional(v.string()),
+    symptoms: v.array(v.string()),
+    priorTherapy: v.optional(
+      v.union(
+        v.literal("yes"),
+        v.literal("no"),
+        v.literal("not_sure"),
+        v.literal("prefer_not_to_say"),
+      ),
+    ),
+    encryptedPriorTherapyDetails: v.optional(v.string()),
+    encryptedCurrentMedications: v.optional(v.string()),
+    encryptedEmergencyContactName: v.optional(v.string()),
+    encryptedEmergencyContactPhone: v.optional(v.string()),
+    encryptedEmergencyContactRelationship: v.optional(v.string()),
+    therapistGenderPreference: v.union(
+      v.literal("no_preference"),
+      v.literal("woman"),
+      v.literal("man"),
+      v.literal("nonbinary"),
+      v.literal("self_describe"),
+    ),
+    encryptedTherapistGenderSelfDescribe: v.optional(v.string()),
+    preferredLanguages: v.array(v.string()),
+    specialtyInterests: v.array(v.string()),
+    encryptedClinicalSummary: v.optional(v.string()),
+    summaryStatus: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("generated"),
+        v.literal("fallback"),
+        v.literal("failed"),
+      ),
+    ),
+    intakeStep: v.number(),
+    status: v.union(v.literal("draft"), v.literal("submitted")),
+    savedForLaterAt: v.optional(v.number()),
+    submittedAt: v.optional(v.number()),
+    durationMs: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "updatedAt"])
+    .index("by_clerk_user_id", ["clerkUserId"])
+    .index("by_status", ["status", "updatedAt"])
+    .index("by_symptoms", ["status"]),
+
   screenings: defineTable({
     clerkUserId: v.string(),
     patientId: v.id("patients"),

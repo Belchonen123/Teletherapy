@@ -14,6 +14,7 @@ import type * as demoRequests from "../demoRequests.js";
 import type * as files from "../files.js";
 import type * as hello from "../hello.js";
 import type * as insurance from "../insurance.js";
+import type * as intake from "../intake.js";
 import type * as patients from "../patients.js";
 import type * as screenings from "../screenings.js";
 import type * as settings from "../settings.js";
@@ -31,6 +32,7 @@ declare const fullApi: ApiFromModules<{
   files: typeof files;
   hello: typeof hello;
   insurance: typeof insurance;
+  intake: typeof intake;
   patients: typeof patients;
   screenings: typeof screenings;
   settings: typeof settings;

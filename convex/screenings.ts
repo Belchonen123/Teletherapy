@@ -544,8 +544,16 @@ export const patientChart = query({
       .withIndex("by_patient", (q) => q.eq("patientId", args.patientId))
       .order("desc")
       .take(25);
+    const intakeResponse = patient.clerkUserId
+      ? await ctx.db
+          .query("intakeResponses")
+          .withIndex("by_clerk_user_id", (q) =>
+            q.eq("clerkUserId", patient.clerkUserId ?? ""),
+          )
+          .unique()
+      : null;
 
-    return { patient, screenings, assignments };
+    return { patient, screenings, assignments, intakeResponse };
   },
 });
 

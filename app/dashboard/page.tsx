@@ -1,5 +1,11 @@
 import { currentUser } from "@clerk/nextjs/server";
-import { ClipboardList, HeartPulse, RotateCcw, ShieldAlert } from "lucide-react";
+import {
+  ClipboardList,
+  HeartPulse,
+  MessageSquareText,
+  RotateCcw,
+  ShieldAlert,
+} from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -64,7 +70,26 @@ export default async function DashboardPage() {
           </Alert>
         ) : null}
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader>
+              <div className="mb-2 flex size-10 items-center justify-center rounded-md bg-muted text-primary">
+                <MessageSquareText className="size-5" aria-hidden="true" />
+              </div>
+              <CardTitle>Presenting concerns</CardTitle>
+              <CardDescription>
+                Share what brings you here, preferences, and matching details.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild>
+                <Link href="/patient/intake/presenting-concerns">
+                  Continue intake
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <div className="mb-2 flex size-10 items-center justify-center rounded-md bg-muted text-primary">

@@ -14,6 +14,7 @@ import {
 import { api } from "@/convex/_generated/api";
 import { type Id } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
+import { decryptField } from "@/lib/field-encryption";
 import { requireRole } from "@/lib/auth/server";
 
 function formatDate(timestamp: number) {
@@ -39,6 +40,10 @@ export default async function AdminPatientChartPage({
   if (!chart) {
     notFound();
   }
+
+  const clinicalSummary = decryptField(
+    chart.intakeResponse?.encryptedClinicalSummary,
+  );
 
   return (
     <main className="min-h-screen bg-background px-6 py-10 text-foreground">
@@ -93,6 +98,40 @@ export default async function AdminPatientChartPage({
             </CardContent>
           </Card>
         </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Presenting concerns summary</CardTitle>
+            <CardDescription>
+              AI-assisted pre-session summary from the patient intake.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm">
+            {clinicalSummary ? (
+              <div className="rounded-lg border border-border bg-muted/50 p-4 leading-6 text-muted-foreground">
+                <p className="whitespace-pre-line">{clinicalSummary}</p>
+              </div>
+            ) : (
+              <p className="text-muted-foreground">
+                No presenting concerns intake has been submitted yet.
+              </p>
+            )}
+            {chart.intakeResponse ? (
+              <div className="flex flex-wrap gap-2">
+                {chart.intakeResponse.symptoms.map((symptom) => (
+                  <Badge key={symptom} variant="secondary" className="capitalize">
+                    {symptom}
+                  </Badge>
+                ))}
+                {chart.intakeResponse.specialtyInterests.map((interest) => (
+                  <Badge key={interest} variant="secondary" className="capitalize">
+                    {interest.replace("_", " ")}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader>
