@@ -36,6 +36,9 @@ export default async function BillingArPage() {
               <Link href="/staff/billing/claims">Claims</Link>
             </Button>
             <Button asChild variant="outline">
+              <Link href="/staff/billing/scrub">Billing Bot</Link>
+            </Button>
+            <Button asChild variant="outline">
               <Link href="/staff/billing/denials">Denials</Link>
             </Button>
             <Button asChild variant="outline">
@@ -90,4 +93,3 @@ export default async function BillingArPage() {
     </main>
   );
 }
-

@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import { api } from "./_generated/api";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 
@@ -277,8 +278,20 @@ export const submitApprovedChargesMock = mutation({
   args: {
     actorClerkUserId: v.string(),
     chargeIds: v.array(v.id("charges")),
+    payerName: v.optional(v.string()),
+    payerCategory: v.optional(
+      v.union(
+        v.literal("medicaid"),
+        v.literal("medicare"),
+        v.literal("commercial"),
+        v.literal("self_pay"),
+        v.literal("unknown"),
+      ),
+    ),
     mode: v.optional(v.union(v.literal("batch"), v.literal("single"))),
     mockResult: v.optional(v.union(v.literal("accept"), v.literal("reject"))),
+    overrideScrubBlockers: v.optional(v.boolean()),
+    overrideReason: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
@@ -290,6 +303,20 @@ export const submitApprovedChargesMock = mutation({
       .filter((c) => c.row && c.row.status === "approved")
       .map((c) => c.row!);
     if (approved.length === 0) throw new ConvexError("No approved charges selected.");
+
+    // Billing Bot: scrub before submission. Block unless explicitly overridden.
+    const scrub = await ctx.runMutation(api.billingBot.runScrub, {
+      actorClerkUserId: args.actorClerkUserId,
+      chargeIds: approved.map((c) => c._id),
+      payerName: args.payerName,
+      payerCategory: args.payerCategory ?? "unknown",
+      allowAi: true,
+      overridden: Boolean(args.overrideScrubBlockers),
+      overrideReason: args.overrideReason,
+    });
+    if (scrub.blockerCount > 0 && !args.overrideScrubBlockers) {
+      throw new ConvexError(`Billing Bot found ${scrub.blockerCount} blockers. Fix before submitting (scrubRun=${scrub.runId}).`);
+    }
 
     const controlNumber = Math.floor(Math.random() * 900000000) + 100000000;
     const edi = build837PPlaceholder({
@@ -313,8 +340,8 @@ export const submitApprovedChargesMock = mutation({
       chargeIds: approved.map((c) => c._id),
       status: "submitted",
       clearinghouse: "office_ally_mock",
-      payerName: undefined,
-      payerCategory: "unknown",
+      payerName: args.payerName?.trim().slice(0, 80) || undefined,
+      payerCategory: args.payerCategory ?? "unknown",
       edi837p: edi,
       edi277ca: undefined,
       submittedAt: now,

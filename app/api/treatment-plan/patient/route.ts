@@ -12,6 +12,7 @@ export async function GET() {
 
   const client = getConvexServerClient();
   const patientId = await getActivePatientIdFromCookies();
+  if (!patientId) return Response.json({ error: "Missing patient context" }, { status: 400 });
 
   const result = await client.query(api.treatmentPlans.getActivePlanForPatientPortal, {
     actorClerkUserId: userId,
@@ -20,4 +21,3 @@ export async function GET() {
 
   return Response.json({ ok: true, result });
 }
-

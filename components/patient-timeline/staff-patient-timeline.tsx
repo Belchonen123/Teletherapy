@@ -182,7 +182,7 @@ export function StaffPatientTimeline({
                       });
                     }}
                   >
-                    <Icon className="mr-2 size-4" aria-hidden="true" />
+                    <Icon className="mr-2 size-4" aria-hidden={true} />
                     {t.label}
                   </Button>
                 );

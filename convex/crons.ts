@@ -15,4 +15,8 @@ crons.daily("treatment-plan-review-due", { hourUTC: 13, minuteUTC: 0 }, internal
 // Daily reminder: incomplete homework.
 crons.daily("homework-reminders", { hourUTC: 16, minuteUTC: 0 }, internal.homeworkInternal.sendDueHomeworkReminders);
 
+// Weekly-ish (captured daily; downstream reporting can use the latest snapshot).
+// We keep this on a daily schedule because Convex cron helpers are day/time based here.
+crons.daily("billing-scrub-weekly-impact", { hourUTC: 12, minuteUTC: 30 }, internal.billingBot.internalCaptureWeeklyReport, {});
+
 export default crons;

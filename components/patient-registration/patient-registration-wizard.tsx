@@ -367,13 +367,16 @@ export function PatientRegistrationWizard() {
         body: file,
       });
       const uploadBody = (await uploadResponse.json()) as { storageId?: string };
-      if (!uploadResponse.ok || !uploadBody.storageId) {
+      const storageId = uploadBody.storageId;
+      if (!uploadResponse.ok || !storageId) {
         throw new Error("Upload failed.");
       }
 
       setIncomeUpload((s) => ({
+        ...s,
         loading: false,
-        storageIds: [...s.storageIds, uploadBody.storageId].slice(0, 5),
+        error: undefined,
+        storageIds: [...s.storageIds, storageId].slice(0, 5),
       }));
     } catch (e) {
       setIncomeUpload((s) => ({

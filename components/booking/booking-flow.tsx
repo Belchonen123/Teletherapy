@@ -129,8 +129,7 @@ export function BookingFlow(props: {
 
           if (
             eligibility &&
-            eligibility.status !== "eligible" &&
-            eligibility.status !== "prior_auth_required"
+            eligibility.status !== "eligible"
           ) {
             throw new Error(
               eligibility.reasonText ??

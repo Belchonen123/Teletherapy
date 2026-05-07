@@ -16,6 +16,7 @@ type Assignment = {
   _id: string;
   status: "not_started" | "started" | "completed";
   assignedAt: number;
+  completedAt?: number;
   dueAt?: number;
   templateSnapshotJson: string;
   customTitle?: string;

@@ -49,6 +49,7 @@ export async function POST(request: Request) {
     patientId: (activePatientId ?? appointment.patientId) as Id<"patients">,
     email: email ?? undefined,
   });
+  if (!account) return Response.json({ error: "Billing account unavailable" }, { status: 500 });
 
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
@@ -88,4 +89,3 @@ export async function POST(request: Request) {
 
   return Response.json({ url: session.url });
 }
-

@@ -51,6 +51,7 @@ export async function POST(request: Request) {
 
   const client = getConvexServerClient();
   const patientId = await getActivePatientIdFromCookies();
+  if (!patientId) return Response.json({ error: "Missing patient context" }, { status: 400 });
   const user = await currentUser();
   const planId = parsed.data.planId as Id<"treatmentPlans">;
 
@@ -118,4 +119,3 @@ export async function POST(request: Request) {
 
   return Response.json({ ok: true });
 }
-

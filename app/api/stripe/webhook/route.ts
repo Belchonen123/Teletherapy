@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import Stripe from "stripe";
 
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { getStripeServer } from "@/lib/stripe";
 
@@ -37,10 +38,10 @@ export async function POST(req: Request) {
     if (kind && clerkUserId && patientId) {
       await convex.mutation(api.patientBilling.markPaymentSucceededByStripeSession, {
         clerkUserId,
-        patientId: patientId as unknown as string,
+        patientId: patientId as Id<"patients">,
         stripeCheckoutSessionId: session.id,
         stripePaymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : undefined,
-        appointmentId: appointmentId ? (appointmentId as unknown as string) : undefined,
+        appointmentId: appointmentId ? (appointmentId as Id<"appointments">) : undefined,
       });
     }
   }

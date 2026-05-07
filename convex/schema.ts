@@ -431,6 +431,7 @@ export default defineSchema({
     licenseType: v.optional(v.string()),
     licenseNumber: v.optional(v.string()),
     npiNumber: v.optional(v.string()),
+    taxonomyCode: v.optional(v.string()),
     licenseExpiration: v.optional(v.string()),
     clinicianLevel: v.optional(
       v.union(
@@ -1432,7 +1433,10 @@ export default defineSchema({
     signedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
-  }).index("by_therapist_status", ["therapistId", "status"]),
+  })
+    .index("by_therapist_status", ["therapistId", "status"])
+    .index("by_patient", ["patientId", "updatedAt"])
+    .index("by_patient_status", ["patientId", "status", "updatedAt"]),
 
   sessionHandoffs: defineTable({
     sessionId: v.id("sessions"),
@@ -1565,6 +1569,7 @@ export default defineSchema({
       v.literal("mandatory_report"),
       v.literal("session_recording"),
       v.literal("income_document"),
+      v.literal("superbill"),
       v.literal("other"),
     ),
     displayName: v.string(),
@@ -1864,6 +1869,55 @@ export default defineSchema({
     .index("by_created_at", ["createdAt"])
     .index("by_submitted_at", ["submittedAt"]),
 
+  billingScrubRules: defineTable({
+    payerName: v.string(), // e.g. "NY Medicaid", "Aetna"
+    status: v.union(v.literal("active"), v.literal("archived")),
+    // JSON blob describing payer-specific rules/quirks learned from denials.
+    // Keep this human-reviewable; it's editable by billing staff.
+    rulesJson: v.string(),
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_payer", ["payerName", "status", "updatedAt"])
+    .index("by_status", ["status", "updatedAt"]),
+
+  billingScrubRuns: defineTable({
+    actorClerkUserId: v.string(),
+    payerName: v.optional(v.string()),
+    payerCategory: v.optional(
+      v.union(
+        v.literal("medicaid"),
+        v.literal("medicare"),
+        v.literal("commercial"),
+        v.literal("self_pay"),
+        v.literal("unknown"),
+      ),
+    ),
+    chargeIds: v.array(v.id("charges")),
+    // "blocker" means should be fixed before submission; "warning" is advisory.
+    blockerCount: v.number(),
+    warningCount: v.number(),
+    savedRevenueCents: v.number(), // heuristic: sum of expected reimbursement for blocked charges
+    aiEnabled: v.boolean(),
+    aiModel: v.optional(v.string()),
+    findingsJson: v.string(), // array of {severity, code, message, chargeId?, suggestedFix?}
+    overridden: v.boolean(),
+    overrideReason: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_created_at", ["createdAt"])
+    .index("by_actor", ["actorClerkUserId", "createdAt"])
+    .index("by_payer", ["payerName", "createdAt"])
+    .index("by_saved_revenue", ["savedRevenueCents", "createdAt"]),
+
+  billingScrubWeeklyReports: defineTable({
+    windowStartMs: v.number(),
+    windowEndMs: v.number(),
+    reportJson: v.string(), // { totalRuns, totalBlockers, totalWarnings, savedRevenueCents, byPayer: {...} }
+    capturedAt: v.number(),
+  }).index("by_captured_at", ["capturedAt"]),
+
   arSnapshots: defineTable({
     capturedAt: v.number(),
     windowDays: v.number(),
@@ -1939,6 +1993,34 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   }).index("by_patient", ["patientId", "createdAt"]),
+
+  superbills: defineTable({
+    patientId: v.id("patients"),
+    clerkUserId: v.string(),
+    startDateIso: v.string(),
+    endDateIso: v.string(),
+    status: v.union(v.literal("pending"), v.literal("ready"), v.literal("failed")),
+    token: v.string(),
+    pdfStorageId: v.optional(v.id("_storage")),
+    fileAssetId: v.optional(v.id("fileAssets")),
+    lastEmailedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_clerk_user_id", ["clerkUserId", "createdAt"])
+    .index("by_token", ["token"])
+    .index("by_status", ["status", "updatedAt"]),
+
+  superbillDownloads: defineTable({
+    superbillId: v.id("superbills"),
+    patientId: v.id("patients"),
+    actorClerkUserId: v.string(),
+    downloadedAt: v.number(),
+  })
+    .index("by_superbill", ["superbillId", "downloadedAt"])
+    .index("by_patient", ["patientId", "downloadedAt"])
+    .index("by_downloaded_at", ["downloadedAt"]),
 
   slidingScaleProfiles: defineTable({
     patientId: v.id("patients"),

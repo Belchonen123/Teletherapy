@@ -98,7 +98,7 @@ export default async function StaffPage() {
     ]);
 
   const crisisAlerts =
-    role === "admin" || role === "supervisor"
+    role === "supervisor"
       ? await convex.query(api.crisis.listOpenAlerts, { actorClerkUserId: user.id, limit: 5 })
       : [];
 
