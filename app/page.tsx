@@ -15,6 +15,7 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DemoRequestForm } from "@/components/demo-request-form";
 import {
   Card,
   CardContent,
@@ -91,8 +92,8 @@ export default function Home() {
               </p>
             </div>
           </div>
-          <Button variant="outline" className="hidden sm:inline-flex">
-            Request a Demo
+          <Button variant="outline" className="hidden sm:inline-flex" asChild>
+            <a href="#book-demo">Request a Demo</a>
           </Button>
         </header>
 
@@ -110,9 +111,11 @@ export default function Home() {
               and virtual care in one trustworthy workflow.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button size="lg" className="soft-hover">
-                Request a Demo
-                <ArrowRight className="size-4" aria-hidden="true" />
+              <Button size="lg" className="soft-hover" asChild>
+                <a href="#book-demo">
+                  Request a Demo
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </a>
               </Button>
               <Button variant="outline" size="lg" className="soft-hover">
                 See clinic workflow
@@ -275,38 +278,44 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="scroll-fade mx-auto max-w-5xl px-6 py-20 text-center sm:px-8">
-        <Badge className="mb-5 bg-accent text-accent-foreground hover:bg-accent">
-          Less admin drag, more access to care
-        </Badge>
-        <h2 className="text-3xl font-semibold tracking-normal sm:text-4xl">
-          Bring calmer operations to your Medicaid therapy clinic.
-        </h2>
-        <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-          Request a demo and see how Teletherapy can support intake, sessions,
-          AI-powered documentation, and billing readiness without making your
-          team learn another chaotic system.
-        </p>
-        <div className="mt-8 flex justify-center">
-          <Button size="lg" className="soft-hover">
-            Request a Demo
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Button>
+      <section
+        id="book-demo"
+        className="scroll-fade mx-auto grid max-w-7xl gap-10 px-6 py-20 sm:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:px-10"
+      >
+        <div>
+          <Badge className="mb-5 bg-accent text-accent-foreground hover:bg-accent">
+            Less admin drag, more access to care
+          </Badge>
+          <h2 className="text-3xl font-semibold tracking-normal sm:text-4xl">
+            Bring calmer operations to your Medicaid therapy clinic.
+          </h2>
+          <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+            Book a demo and see how Teletherapy can support intake, sessions,
+            AI-powered documentation, and billing readiness without making your
+            team learn another chaotic system.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <ShieldCheck
+                className="size-3.5 text-primary"
+                aria-hidden="true"
+              />
+              HIPAA-minded workflows
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Bot className="size-3.5 text-primary" aria-hidden="true" />
+              AI assist, clinician controlled
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <LockKeyhole
+                className="size-3.5 text-primary"
+                aria-hidden="true"
+              />
+              Daily.co video platform
+            </span>
+          </div>
         </div>
-        <div className="mt-8 flex flex-wrap justify-center gap-3 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1">
-            <ShieldCheck className="size-3.5 text-primary" aria-hidden="true" />
-            HIPAA-minded workflows
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Bot className="size-3.5 text-primary" aria-hidden="true" />
-            AI assist, clinician controlled
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <LockKeyhole className="size-3.5 text-primary" aria-hidden="true" />
-            Daily.co video platform
-          </span>
-        </div>
+        <DemoRequestForm />
       </section>
     </main>
   );

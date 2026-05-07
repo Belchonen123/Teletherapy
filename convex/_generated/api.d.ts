@@ -9,6 +9,7 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as demoRequests from "../demoRequests.js";
 import type * as files from "../files.js";
 import type * as hello from "../hello.js";
 
@@ -20,6 +21,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  demoRequests: typeof demoRequests;
   files: typeof files;
   hello: typeof hello;
 }>;

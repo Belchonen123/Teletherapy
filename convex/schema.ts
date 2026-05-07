@@ -156,6 +156,44 @@ export default defineSchema({
     createdAt: v.number(),
   }).index("by_created_at", ["createdAt"]),
 
+  demoRequests: defineTable({
+    clinicName: v.string(),
+    contactName: v.string(),
+    email: v.string(),
+    phone: v.string(),
+    numberOfTherapists: v.number(),
+    currentEhr: v.string(),
+    biggestPainPoint: v.string(),
+    source: v.optional(v.string()),
+    userAgent: v.optional(v.string()),
+    ipHash: v.optional(v.string()),
+    status: v.union(
+      v.literal("new"),
+      v.literal("contacted"),
+      v.literal("qualified"),
+      v.literal("closed"),
+    ),
+    notificationStatus: v.union(
+      v.literal("pending"),
+      v.literal("sent"),
+      v.literal("skipped"),
+      v.literal("failed"),
+    ),
+    notificationError: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_created_at", ["createdAt"])
+    .index("by_email", ["email"])
+    .index("by_status", ["status"]),
+
+  demoRequestRateLimits: defineTable({
+    key: v.string(),
+    windowStart: v.number(),
+    count: v.number(),
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
+
   auditEvents: defineTable({
     actorId: v.string(),
     action: v.string(),

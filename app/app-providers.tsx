@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useMemo } from "react";
 import { useMutation } from "convex/react";
 
 import { api } from "@/convex/_generated/api";
+import { PostHogProvider } from "@/components/posthog-provider";
 
 const roleValues = ["patient", "therapist", "supervisor", "admin"] as const;
 
@@ -72,30 +73,36 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const clerkPublishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
   if (!clerkPublishableKey) {
-    return <ConvexLayer>{children}</ConvexLayer>;
+    return (
+      <PostHogProvider>
+        <ConvexLayer>{children}</ConvexLayer>
+      </PostHogProvider>
+    );
   }
 
   return (
-    <ClerkProvider
-      signInUrl="/sign-in"
-      signUpUrl="/sign-up"
-      afterSignOutUrl="/"
-      appearance={{
-        variables: {
-          colorPrimary: "#2f8bbd",
-          colorBackground: "#fbfdfd",
-          colorText: "#243f4a",
-          colorTextSecondary: "#5f7680",
-          borderRadius: "0.625rem",
-        },
-        elements: {
-          cardBox: "shadow-sm border border-border",
-          formButtonPrimary:
-            "bg-primary text-primary-foreground hover:bg-primary/90",
-        },
-      }}
-    >
-      <ConvexLayer>{children}</ConvexLayer>
-    </ClerkProvider>
+    <PostHogProvider>
+      <ClerkProvider
+        signInUrl="/sign-in"
+        signUpUrl="/sign-up"
+        afterSignOutUrl="/"
+        appearance={{
+          variables: {
+            colorPrimary: "#2f8bbd",
+            colorBackground: "#fbfdfd",
+            colorText: "#243f4a",
+            colorTextSecondary: "#5f7680",
+            borderRadius: "0.625rem",
+          },
+          elements: {
+            cardBox: "shadow-sm border border-border",
+            formButtonPrimary:
+              "bg-primary text-primary-foreground hover:bg-primary/90",
+          },
+        }}
+      >
+        <ConvexLayer>{children}</ConvexLayer>
+      </ClerkProvider>
+    </PostHogProvider>
   );
 }
