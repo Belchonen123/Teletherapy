@@ -1380,6 +1380,7 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_appointment", ["appointmentId", "createdAt"])
+    .index("by_session", ["sessionId", "createdAt"])
     .index("by_patient", ["patientId", "createdAt"])
     .index("by_therapist", ["therapistId", "createdAt"]),
 
@@ -1725,6 +1726,106 @@ export default defineSchema({
   })
     .index("by_supervisor", ["supervisorTherapistId", "dateIso"])
     .index("by_date", ["dateIso"]),
+
+  charges: defineTable({
+    sessionId: v.id("sessions"),
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+
+    status: v.union(
+      v.literal("draft"),
+      v.literal("approved"),
+      v.literal("submitted"),
+      v.literal("accepted"),
+      v.literal("rejected"),
+      v.literal("paid"),
+      v.literal("denied"),
+      v.literal("appealed"),
+      v.literal("written_off"),
+    ),
+
+    // Billing codes
+    cpt: v.string(),
+    icd10: v.array(v.string()),
+    modifiers: v.array(v.string()),
+    placeOfService: v.optional(v.string()),
+
+    // Prior auth linking (when applicable)
+    authorizationId: v.optional(v.id("authorizations")),
+    authorizationNumber: v.optional(v.string()),
+
+    // Amounts (placeholder; fee schedule integration comes later)
+    expectedReimbursementCents: v.optional(v.number()),
+
+    // Operational timestamps
+    dateOfServiceUtcMs: v.number(),
+    approvedAt: v.optional(v.number()),
+    submittedAt: v.optional(v.number()),
+    acceptedAt: v.optional(v.number()),
+    rejectedAt: v.optional(v.number()),
+    paidAt: v.optional(v.number()),
+    deniedAt: v.optional(v.number()),
+
+    createdByClerkUserId: v.string(),
+    approvedByClerkUserId: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status", "updatedAt"])
+    .index("by_patient", ["patientId", "dateOfServiceUtcMs"])
+    .index("by_therapist", ["therapistId", "dateOfServiceUtcMs"])
+    .index("by_session", ["sessionId"])
+    .index("by_appointment", ["appointmentId"]),
+
+  claims: defineTable({
+    // A claim may include one or more charges (batching).
+    chargeIds: v.array(v.id("charges")),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("submitted"),
+      v.literal("accepted_by_clearinghouse"),
+      v.literal("rejected_by_clearinghouse"),
+      v.literal("accepted_by_payer"),
+      v.literal("rejected_by_payer"),
+      v.literal("paid"),
+      v.literal("denied"),
+    ),
+    clearinghouse: v.string(), // placeholder: "office_ally_mock"
+    payerName: v.optional(v.string()),
+
+    // Stored for audit: EDI payloads (837P and 277CA).
+    edi837p: v.string(),
+    edi277ca: v.optional(v.string()),
+
+    // Submission metadata
+    submittedAt: v.optional(v.number()),
+    acceptedAt: v.optional(v.number()),
+    rejectedAt: v.optional(v.number()),
+    externalClaimId: v.optional(v.string()),
+    rejectionReason: v.optional(v.string()),
+
+    // Revenue cycle metrics
+    earliestDosUtcMs: v.number(),
+    daysFromDosToSubmission: v.optional(v.number()),
+
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status", "updatedAt"])
+    .index("by_created_at", ["createdAt"])
+    .index("by_submitted_at", ["submittedAt"]),
+
+  claimEvents: defineTable({
+    claimId: v.id("claims"),
+    actorClerkUserId: v.string(),
+    eventType: v.string(), // created, submitted, 277ca_received, status_updated, resubmitted
+    metadataJson: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_claim", ["claimId", "createdAt"])
+    .index("by_created_at", ["createdAt"]),
 
   mandatoryReports: defineTable({
     patientId: v.id("patients"),

@@ -15,6 +15,7 @@ import type * as authorizations from "../authorizations.js";
 import type * as availability from "../availability.js";
 import type * as billing from "../billing.js";
 import type * as bookings from "../bookings.js";
+import type * as claims from "../claims.js";
 import type * as consents from "../consents.js";
 import type * as crisis from "../crisis.js";
 import type * as crisisClassifier from "../crisisClassifier.js";
@@ -76,6 +77,7 @@ declare const fullApi: ApiFromModules<{
   availability: typeof availability;
   billing: typeof billing;
   bookings: typeof bookings;
+  claims: typeof claims;
   consents: typeof consents;
   crisis: typeof crisis;
   crisisClassifier: typeof crisisClassifier;
