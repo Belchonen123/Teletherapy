@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 
 type ChargeRow = {
   _id: Id<"charges">;
@@ -69,6 +70,8 @@ export function BillingScrubClient({
   const [busy, setBusy] = useState(false);
   const [submitBusy, setSubmitBusy] = useState(false);
   const [submitClaimId, setSubmitClaimId] = useState<Id<"claims"> | null>(null);
+  const [overrideBlockers, setOverrideBlockers] = useState(false);
+  const [overrideReason, setOverrideReason] = useState("");
   const [result, setResult] = useState<null | {
     runId: Id<"billingScrubRuns">;
     blockerCount: number;
@@ -94,6 +97,8 @@ export function BillingScrubClient({
         payerName: payerName.trim() ? payerName.trim() : undefined,
         payerCategory: "unknown",
         allowAi: true,
+        overridden: overrideBlockers,
+        overrideReason: overrideBlockers ? overrideReason.trim() : undefined,
       });
       setResult(resp);
     } finally {
@@ -111,6 +116,8 @@ export function BillingScrubClient({
         payerCategory: "unknown",
         mode: "batch",
         mockResult: "accept",
+        overrideScrubBlockers: overrideBlockers,
+        overrideReason: overrideBlockers ? overrideReason.trim() : undefined,
       });
       setSubmitClaimId(resp.claimId);
     } finally {
@@ -242,16 +249,45 @@ export function BillingScrubClient({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={onSubmit} disabled={submitBusy || result.blockerCount > 0 || selectedIds.length === 0}>
+              <Button
+                onClick={onSubmit}
+                disabled={
+                  submitBusy ||
+                  selectedIds.length === 0 ||
+                  (result.blockerCount > 0 && (!overrideBlockers || overrideReason.trim().length < 8))
+                }
+              >
                 {submitBusy ? "Submitting…" : "Submit mock claim"}
               </Button>
-              {result.blockerCount > 0 ? (
-                <p className="text-xs text-muted-foreground">Submission is blocked until blockers are fixed.</p>
-              ) : null}
+              {result.blockerCount > 0 ? <p className="text-xs text-muted-foreground">Blocked unless overridden.</p> : null}
               {submitClaimId ? (
                 <Badge variant="outline">Submitted claim: {String(submitClaimId)}</Badge>
               ) : null}
             </div>
+
+            {result.blockerCount > 0 ? (
+              <div className="rounded-md border bg-muted/40 p-3">
+                <div className="flex items-start gap-3">
+                  <Checkbox
+                    checked={overrideBlockers}
+                    onCheckedChange={(next) => setOverrideBlockers(Boolean(next))}
+                    aria-label="Override blockers"
+                  />
+                  <div className="flex-1 space-y-2">
+                    <div className="text-sm font-medium">Override blockers</div>
+                    <Textarea
+                      value={overrideReason}
+                      onChange={(e) => setOverrideReason(e.target.value)}
+                      placeholder="Required. Example: Payer confirmed modifier not needed for this plan as of 2026-05-07."
+                      className="min-h-[80px]"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Overrides are logged. Use only when you have payer confirmation or internal policy guidance.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </div>
         </>
       ) : null}
