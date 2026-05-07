@@ -43,6 +43,10 @@ function ageBadge(hours: number) {
 export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: string; initial: NoteDTO }) {
   const live = useQuery(api.structuredNotes.getNote, { actorClerkUserId: clerkUserId, noteId: initial.noteId });
   const note = (live ?? initial) as NoteDTO;
+  const supervision = useQuery(api.supervision.getReviewForNote, {
+    actorClerkUserId: clerkUserId,
+    noteId: note.noteId,
+  });
 
   const saveDraft = useMutation(api.structuredNotes.saveDraft);
   const requestReview = useMutation(api.structuredNotes.requestSupervisorReview);
@@ -89,6 +93,32 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
 
   return (
     <div className="space-y-4">
+      {supervision?.status === "pending" ? (
+        <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
+          <p className="font-semibold">Awaiting supervisor sign-off</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            This note is pending supervision review before it can be finalized.
+          </p>
+          {supervision.supervisorComments ? (
+            <div className="mt-3 rounded-md border border-border bg-background p-3">
+              <p className="text-xs font-semibold text-muted-foreground">Supervisor comments</p>
+              <p className="mt-2 whitespace-pre-wrap text-sm">{supervision.supervisorComments}</p>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {supervision?.status === "rejected" ? (
+        <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
+          <p className="font-semibold text-destructive">Revisions requested</p>
+          {supervision.supervisorComments ? (
+            <p className="mt-2 whitespace-pre-wrap text-sm">{supervision.supervisorComments}</p>
+          ) : (
+            <p className="mt-2 text-sm">Supervisor requested revisions.</p>
+          )}
+        </div>
+      ) : null}
+
       {note.aiDraft ? (
         <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm">
           <p className="font-semibold">AI draft, please review and edit</p>

@@ -419,6 +419,14 @@ export default defineSchema({
     licenseNumber: v.optional(v.string()),
     npiNumber: v.optional(v.string()),
     licenseExpiration: v.optional(v.string()),
+    clinicianLevel: v.optional(
+      v.union(
+        v.literal("associate"),
+        v.literal("licensed"),
+      ),
+    ),
+    supervisorTherapistId: v.optional(v.id("therapists")),
+    supervisionReviewWindowHours: v.optional(v.number()),
     medicaidEnrollmentStatus: v.optional(
       v.union(
         v.literal("enrolled"),
@@ -1584,6 +1592,46 @@ export default defineSchema({
     source: v.string(),
     createdAt: v.number(),
   }).index("by_created_at", ["createdAt"]),
+
+  supervisionNoteReviews: defineTable({
+    noteId: v.id("notes"),
+    noteVersionId: v.id("noteVersions"),
+    patientId: v.id("patients"),
+    sessionId: v.id("sessions"),
+    associateTherapistId: v.id("therapists"),
+    supervisorTherapistId: v.id("therapists"),
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    submittedByClerkUserId: v.string(),
+    submittedAt: v.number(),
+    // Supervisor response
+    supervisorClerkUserId: v.optional(v.string()),
+    supervisorComments: v.optional(v.string()),
+    supervisorSignedAt: v.optional(v.number()),
+    supervisorIpAddress: v.optional(v.string()),
+    // Metrics
+    timeToDecisionMs: v.optional(v.number()),
+    supervisorEdited: v.optional(v.boolean()),
+    editDeltaChars: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_note", ["noteId", "submittedAt"])
+    .index("by_supervisor_status", ["supervisorTherapistId", "status", "submittedAt"])
+    .index("by_associate", ["associateTherapistId", "submittedAt"])
+    .index("by_patient", ["patientId", "submittedAt"]),
+
+  supervisionGroupSessions: defineTable({
+    supervisorTherapistId: v.id("therapists"),
+    supervisorClerkUserId: v.string(),
+    dateIso: v.string(), // YYYY-MM-DD (local to supervisor)
+    durationMinutes: v.number(),
+    attendeesTherapistIds: v.array(v.id("therapists")),
+    notes: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_supervisor", ["supervisorTherapistId", "dateIso"])
+    .index("by_date", ["dateIso"]),
 
   demoRequests: defineTable({
     clinicName: v.string(),

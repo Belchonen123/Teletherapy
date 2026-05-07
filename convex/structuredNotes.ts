@@ -544,9 +544,22 @@ export const requestSupervisorReview = mutation({
     const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
     if (!resolved?.therapistId || resolved.therapistId !== note.therapistId) throw new ConvexError("Not authorized.");
     if (note.status !== "draft") throw new ConvexError("Note must be draft.");
+    if (!note.currentVersionId) throw new ConvexError("No note content.");
 
     const now = Date.now();
-    await ctx.db.patch(note._id, { status: "awaiting_supervisor_review", updatedAt: now });
+    // If clinician is an associate, create a supervision review record with designated supervisor.
+    const therapist = await ctx.db.get(note.therapistId);
+    const isAssociate = (therapist?.clinicianLevel ?? "licensed") === "associate";
+    if (isAssociate) {
+      if (!therapist?.supervisorTherapistId) throw new ConvexError("No designated supervisor set for this clinician.");
+      await ctx.runMutation(api.supervision._createForNote, {
+        actorClerkUserId: args.actorClerkUserId,
+        noteId: note._id,
+        noteVersionId: note.currentVersionId,
+      });
+    } else {
+      await ctx.db.patch(note._id, { status: "awaiting_supervisor_review", updatedAt: now });
+    }
     await ctx.db.insert("auditEvents", {
       actorId: args.actorClerkUserId,
       action: "note.review_requested",
@@ -571,6 +584,11 @@ export const signFinal = mutation({
     if (actor.role === "therapist") {
       const resolved = await resolveTherapistIdForActor(ctx, args.actorClerkUserId);
       if (!resolved?.therapistId || resolved.therapistId !== note.therapistId) throw new ConvexError("Not authorized.");
+      const therapist = await ctx.db.get(note.therapistId);
+      const isAssociate = (therapist?.clinicianLevel ?? "licensed") === "associate";
+      if (isAssociate) {
+        throw new ConvexError("Associate clinicians require supervisor co-signature. Submit for review instead.");
+      }
     }
 
     if (!note.currentVersionId) throw new ConvexError("No note content.");
