@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
@@ -23,6 +23,10 @@ type NoteDTO = {
   status: "draft" | "awaiting_supervisor_review" | "signed_final" | "void";
   version: number;
   fields: Record<string, string>;
+  aiDraft: { model: string | null; promptVersion: string | null } | null;
+  aiSnippets: Record<string, string[]>;
+  reviewedSections: string[];
+  requiredSections: readonly string[];
   createdAt: number;
   updatedAt: number;
   signedAt: number | null;
@@ -43,6 +47,8 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
   const requestReview = useMutation(api.structuredNotes.requestSupervisorReview);
   const signFinal = useMutation(api.structuredNotes.signFinal);
   const amend = useMutation(api.structuredNotes.amendSigned);
+  const markReviewed = useMutation(api.structuredNotes.markSectionReviewed);
+  const generateAiDraft = useAction(api.structuredNotes.generateAIDraft);
 
   const [template, setTemplate] = useState<NoteTemplateType>(note.template ?? "soap");
   const [fields, setFields] = useState<Record<string, string>>(() => ({ ...emptyFields(note.template ?? "soap"), ...(note.fields ?? {}) }));
@@ -54,6 +60,7 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
   const badge = ageBadge(ageHours);
 
   const keys = useMemo(() => Object.keys(emptyFields(template)), [template]);
+  const reviewed = useMemo(() => new Set(note.reviewedSections ?? []), [note.reviewedSections]);
 
   async function doSave() {
     setErr(null);
@@ -70,6 +77,15 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
 
   return (
     <div className="space-y-4">
+      {note.aiDraft ? (
+        <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm">
+          <p className="font-semibold">AI draft, please review and edit</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Drafted from transcript using {note.aiDraft.model ?? "Claude"}. Every section must be reviewed before signing.
+          </p>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card p-3">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Badge variant="secondary">{templateLabel(template)}</Badge>
@@ -87,13 +103,48 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
           <Button size="sm" variant={template === "birp" ? "default" : "outline"} onClick={() => setTemplate("birp")}>
             BIRP
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || note.status === "signed_final"}
+            onClick={async () => {
+              setErr(null);
+              setBusy(true);
+              try {
+                await generateAiDraft({ actorClerkUserId: clerkUserId, noteId: note.noteId });
+              } catch (e) {
+                setErr(e instanceof Error ? e.message : "Could not generate AI draft.");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Generate AI draft
+          </Button>
         </div>
       </div>
 
       <div className="grid gap-4">
         {keys.map((k) => (
           <div key={k} className="rounded-md border p-4">
-            <p className="text-sm font-semibold">{sectionLabel(k)}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold">{sectionLabel(k)}</p>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={reviewed.has(k)}
+                  onChange={(e) =>
+                    void markReviewed({
+                      actorClerkUserId: clerkUserId,
+                      noteId: note.noteId,
+                      section: k,
+                      reviewed: e.target.checked,
+                    })
+                  }
+                />
+                Reviewed
+              </label>
+            </div>
             <Textarea
               className="mt-2"
               rows={5}
@@ -101,6 +152,18 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
               onChange={(e) => setFields((f) => ({ ...f, [k]: e.target.value }))}
               placeholder={`${sectionLabel(k)}…`}
             />
+            {note.aiDraft && note.aiSnippets?.[k]?.length ? (
+              <div className="mt-3 rounded-md border bg-muted/30 p-3">
+                <p className="text-xs font-semibold text-muted-foreground">Source snippets</p>
+                <div className="mt-2 space-y-2">
+                  {note.aiSnippets[k].map((s, idx) => (
+                    <p key={idx} className="text-xs text-muted-foreground">
+                      “{s}”
+                    </p>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         ))}
       </div>
@@ -148,4 +211,3 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
     </div>
   );
 }
-

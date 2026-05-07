@@ -1165,6 +1165,7 @@ export default defineSchema({
     lastEditedByClerkUserId: v.optional(v.string()),
     signedByClerkUserId: v.optional(v.string()),
     signedAt: v.optional(v.number()),
+    lastAiDraftVersionId: v.optional(v.id("noteVersions")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -1183,6 +1184,10 @@ export default defineSchema({
     fieldsJson: v.string(),
     // Optional rich-text (markdown) fields as JSON, kept minimal.
     richTextJson: v.optional(v.string()),
+    origin: v.optional(v.union(v.literal("human"), v.literal("ai"))),
+    aiModel: v.optional(v.string()),
+    aiPromptVersion: v.optional(v.string()),
+    aiSourceSnippetsJson: v.optional(v.string()),
     version: v.number(),
     createdByClerkUserId: v.string(),
     createdAt: v.number(),
@@ -1196,6 +1201,19 @@ export default defineSchema({
     .index("by_session", ["sessionId", "createdAt"])
     .index("by_patient", ["patientId", "createdAt"])
     .index("by_therapist", ["therapistId", "createdAt"]),
+
+  noteReviewStates: defineTable({
+    noteId: v.id("notes"),
+    noteVersionId: v.id("noteVersions"),
+    template: v.union(v.literal("soap"), v.literal("dap"), v.literal("birp")),
+    reviewedSections: v.array(v.string()),
+    // If current version was generated from AI, keep pointer for quality metrics.
+    aiDraftVersionId: v.optional(v.id("noteVersions")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_note", ["noteId", "updatedAt"])
+    .index("by_note_version", ["noteId", "noteVersionId"]),
 
   therapistPatientAssignments: defineTable({
     therapistId: v.id("therapists"),

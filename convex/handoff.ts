@@ -301,7 +301,10 @@ export const generateRecapDraft = action({
       appointmentId: session.appointmentId,
       internalJobKey: process.env.CONVEX_INTERNAL_JOB_KEY,
     });
-    const raw = (segments ?? []).map((s) => (s.editedText ?? s.text).trim()).filter(Boolean).slice(-80);
+    const raw = (segments ?? [])
+      .map((s: { editedText?: string | undefined; text: string }) => (s.editedText ?? s.text).trim())
+      .filter(Boolean)
+      .slice(-80);
     const transcript = raw.join("\n").slice(0, 12_000);
 
     const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -341,6 +344,8 @@ export const generateRecapDraft = action({
     return { draft: text.slice(0, 4000) };
   },
 });
+
+// AI draft for structured notes is implemented in convex/structuredNotes.ts.
 
 export const markRecapSent = mutation({
   args: { actorClerkUserId: v.string(), sessionId: v.id("sessions"), recapFinal: v.string() },
