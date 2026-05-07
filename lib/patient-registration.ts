@@ -88,13 +88,16 @@ export const patientRegistrationSchema = z.object({
     .string()
     .trim()
     .regex(postalCodeRegex, "Enter a valid ZIP code."),
+  // Sliding scale (optional; stored separately and used only for self-pay/sliding-scale paths).
+  householdSize: z.optional(z.number().int().min(1).max(12)),
+  annualIncomeDollars: z.optional(z.number().int().min(0).max(5_000_000)),
   isMinor: z.optional(z.boolean()),
   guardianConsentState: z.optional(z.string().trim().max(120)),
 });
 
 export const patientRegistrationSaveSchema = z.object({
   data: patientRegistrationSchema.partial(),
-  registrationStep: z.number().int().min(0).max(4),
+  registrationStep: z.number().int().min(0).max(5),
   completed: z.boolean(),
   savedForLater: z.boolean(),
 });
@@ -115,5 +118,7 @@ export function emptyPatientRegistration(): PatientRegistrationDraft {
     addressLine2: "",
     city: "",
     postalCode: "",
+    householdSize: undefined,
+    annualIncomeDollars: undefined,
   };
 }

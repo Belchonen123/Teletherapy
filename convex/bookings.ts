@@ -166,6 +166,10 @@ export const book = mutation({
       primaryInsurance?.coverageStatus === "insured" && Boolean(primaryInsurance.confirmedAt);
 
     let copayCents: number | undefined = undefined;
+    let selfPayFeeCents: number | undefined = undefined;
+    let selfPayMode: "self_pay" | "sliding_scale" | undefined = undefined;
+    let selfPayStandardFeeCents: number | undefined = undefined;
+    let slidingScaleDiscountCents: number | undefined = undefined;
     let authorizationId: Id<"authorizations"> | undefined = undefined;
     let authorizationNumber: string | undefined = undefined;
     if (requiresEligibility) {
@@ -239,6 +243,33 @@ export const book = mutation({
       }
     }
 
+    // Self-pay + sliding scale: compute fee at booking time (no eligibility call).
+    if (!requiresEligibility && primaryInsurance) {
+      if (primaryInsurance.coverageStatus === "self_pay") {
+        selfPayMode = "self_pay";
+        selfPayStandardFeeCents = 12_000;
+        selfPayFeeCents = 12_000;
+      }
+      if (primaryInsurance.coverageStatus === "sliding_scale") {
+        selfPayMode = "sliding_scale";
+        selfPayStandardFeeCents = 12_000;
+        const profile = await ctx.db
+          .query("slidingScaleProfiles")
+          .withIndex("by_patient", (q) => q.eq("patientId", resolved.patientId).gte("updatedAt", 0))
+          .order("desc")
+          .take(1);
+        const row = profile[0] ?? null;
+        selfPayFeeCents =
+          typeof row?.staffOverrideFeeCents === "number"
+            ? Math.max(0, Math.floor(row.staffOverrideFeeCents))
+            : 12_000;
+        slidingScaleDiscountCents =
+          selfPayStandardFeeCents !== undefined
+            ? Math.max(0, selfPayStandardFeeCents - selfPayFeeCents)
+            : undefined;
+      }
+    }
+
     const availabilityItems = await ctx.db
       .query("therapistAvailability")
       .withIndex("by_therapist", (q) => q.eq("therapistId", args.therapistId))
@@ -291,7 +322,10 @@ export const book = mutation({
       eligibilityCheckId: args.eligibilityCheckId,
       authorizationId,
       authorizationNumber,
-      copayCents,
+      copayCents: copayCents ?? selfPayFeeCents,
+      selfPayMode,
+      selfPayStandardFeeCents,
+      slidingScaleDiscountCents,
       confirmationEmailStatus: "pending",
       confirmationSmsStatus: "pending",
       createdAt: now,

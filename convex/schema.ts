@@ -607,6 +607,12 @@ export default defineSchema({
     authorizationId: v.optional(v.id("authorizations")),
     authorizationNumber: v.optional(v.string()),
     copayCents: v.optional(v.number()),
+    // Self-pay / sliding-scale bookkeeping for receipts + grant reporting.
+    selfPayStandardFeeCents: v.optional(v.number()),
+    slidingScaleDiscountCents: v.optional(v.number()),
+    selfPayMode: v.optional(
+      v.union(v.literal("self_pay"), v.literal("sliding_scale")),
+    ),
     confirmationEmailStatus: v.optional(
       v.union(
         v.literal("pending"),
@@ -1558,6 +1564,7 @@ export default defineSchema({
       v.literal("treatment_plan"),
       v.literal("mandatory_report"),
       v.literal("session_recording"),
+      v.literal("income_document"),
       v.literal("other"),
     ),
     displayName: v.string(),
@@ -1762,6 +1769,14 @@ export default defineSchema({
     patientOwesCents: v.optional(v.number()),
     patientPaidCents: v.optional(v.number()),
     patientWriteOffCents: v.optional(v.number()),
+    revenueCategory: v.optional(
+      v.union(
+        v.literal("insurance"),
+        v.literal("self_pay"),
+        v.literal("sliding_scale_adjustment"),
+      ),
+    ),
+    slidingScaleDiscountCents: v.optional(v.number()),
 
     // Operational timestamps
     dateOfServiceUtcMs: v.number(),
@@ -1924,6 +1939,38 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   }).index("by_patient", ["patientId", "createdAt"]),
+
+  slidingScaleProfiles: defineTable({
+    patientId: v.id("patients"),
+    clerkUserId: v.string(),
+    householdSize: v.number(),
+    annualIncomeCents: v.number(),
+    // Optional docs in file storage (paystub, W-2, tax return).
+    incomeDocFileAssetIds: v.array(v.id("fileAssets")),
+    verificationStatus: v.union(
+      v.literal("not_provided"),
+      v.literal("pending_review"),
+      v.literal("verified"),
+      v.literal("expired"),
+      v.literal("denied"),
+    ),
+    verifiedAt: v.optional(v.number()),
+    recertDueAt: v.optional(v.number()),
+    staffOverrideFeeCents: v.optional(v.number()),
+    staffOverrideReason: v.optional(v.string()),
+    staffOverrideByClerkUserId: v.optional(v.string()),
+    updatedAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "updatedAt"])
+    .index("by_clerk_user_id", ["clerkUserId", "updatedAt"])
+    .index("by_status_recert", ["verificationStatus", "recertDueAt"]),
+
+  slidingScaleTiers: defineTable({
+    key: v.union(v.literal("default")),
+    tiersJson: v.string(), // array of { householdSize, maxIncomeCents, feeCents }
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
 
   claimEvents: defineTable({
     claimId: v.id("claims"),

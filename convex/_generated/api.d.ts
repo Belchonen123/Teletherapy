@@ -56,6 +56,7 @@ import type * as screenings from "../screenings.js";
 import type * as series from "../series.js";
 import type * as sessionTools from "../sessionTools.js";
 import type * as settings from "../settings.js";
+import type * as slidingScale from "../slidingScale.js";
 import type * as staffAppointments from "../staffAppointments.js";
 import type * as staffSchedule from "../staffSchedule.js";
 import type * as structuredNotes from "../structuredNotes.js";
@@ -123,6 +124,7 @@ declare const fullApi: ApiFromModules<{
   series: typeof series;
   sessionTools: typeof sessionTools;
   settings: typeof settings;
+  slidingScale: typeof slidingScale;
   staffAppointments: typeof staffAppointments;
   staffSchedule: typeof staffSchedule;
   structuredNotes: typeof structuredNotes;

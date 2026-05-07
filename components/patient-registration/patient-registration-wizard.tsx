@@ -15,6 +15,7 @@ import { z } from "zod";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -61,6 +62,13 @@ const steps = [
       "Address helps with eligibility, Medicaid rules, and matching you to appropriate services.",
     encouragement: "Last set of details. You are almost done.",
   },
+  {
+    key: "fees",
+    title: "Self-pay fee options (optional)",
+    description:
+      "If you are self-pay or requesting a sliding scale, this helps the clinic apply the right fee.",
+    encouragement: "Optional, but it can make billing simpler later.",
+  },
 ] as const;
 
 const stepSchemas = [
@@ -79,9 +87,11 @@ const stepSchemas = [
     stateOfResidence: true,
     postalCode: true,
   }),
+  patientRegistrationSchema.pick({ householdSize: true, annualIncomeDollars: true }),
 ];
 
 type FieldErrors = Partial<Record<keyof PatientRegistrationDraft, string>>;
+type UploadState = { loading: boolean; error?: string; storageIds: string[] };
 
 function textValue(value: string | undefined) {
   return value ?? "";
@@ -150,6 +160,7 @@ export function PatientRegistrationWizard() {
     message: string;
   } | null>(null);
   const [completed, setCompleted] = useState(false);
+  const [incomeUpload, setIncomeUpload] = useState<UploadState>({ loading: false, storageIds: [] });
 
   const progress = useMemo(
     () => Math.round(((step + 1) / steps.length) * 100),
@@ -307,6 +318,28 @@ export function PatientRegistrationWizard() {
       }
 
       await save({ nextStep: step, completed: true });
+
+      // If the patient provided self-pay income info, store it in the sliding-scale profile.
+      // This is optional and used only when coverage is self-pay/sliding-scale.
+      if (
+        typeof draft.householdSize === "number" ||
+        typeof draft.annualIncomeDollars === "number" ||
+        incomeUpload.storageIds.length > 0
+      ) {
+        try {
+          await fetch("/api/sliding-scale", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              householdSize: typeof draft.householdSize === "number" ? draft.householdSize : 1,
+              annualIncomeDollars: typeof draft.annualIncomeDollars === "number" ? draft.annualIncomeDollars : 0,
+              incomeDocStorageIds: incomeUpload.storageIds,
+            }),
+          });
+        } catch {
+          // Do not block registration completion on optional billing intake.
+        }
+      }
       return;
     }
 
@@ -317,6 +350,38 @@ export function PatientRegistrationWizard() {
 
   async function saveForLater() {
     await save({ nextStep: step, savedForLater: true });
+  }
+
+  async function uploadIncomeDoc(file: File) {
+    setIncomeUpload((s) => ({ ...s, loading: true, error: undefined }));
+    try {
+      const uploadUrlResponse = await fetch("/api/sliding-scale/upload-url", { method: "POST" });
+      const uploadUrlBody = (await uploadUrlResponse.json()) as { uploadUrl?: string; error?: string };
+      if (!uploadUrlResponse.ok || !uploadUrlBody.uploadUrl) {
+        throw new Error(uploadUrlBody.error ?? "Could not prepare upload.");
+      }
+
+      const uploadResponse = await fetch(uploadUrlBody.uploadUrl, {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      const uploadBody = (await uploadResponse.json()) as { storageId?: string };
+      if (!uploadResponse.ok || !uploadBody.storageId) {
+        throw new Error("Upload failed.");
+      }
+
+      setIncomeUpload((s) => ({
+        loading: false,
+        storageIds: [...s.storageIds, uploadBody.storageId].slice(0, 5),
+      }));
+    } catch (e) {
+      setIncomeUpload((s) => ({
+        ...s,
+        loading: false,
+        error: e instanceof Error ? e.message : "Upload failed.",
+      }));
+    }
   }
 
   if (loading) {
@@ -529,6 +594,84 @@ export function PatientRegistrationWizard() {
                   autoComplete="postal-code"
                   onChange={updateField}
                 />
+              </div>
+            ) : null}
+
+            {step === 4 ? (
+              <div className="grid gap-4">
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid gap-2">
+                    <Label htmlFor="patient-registration-household">Household size</Label>
+                    <Input
+                      id="patient-registration-household"
+                      type="number"
+                      min={1}
+                      max={12}
+                      value={draft.householdSize ?? ""}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          householdSize: e.target.value ? Number(e.target.value) : undefined,
+                        }))
+                      }
+                    />
+                    <p className="text-xs text-muted-foreground">Optional. Used only for sliding scale fee tiers.</p>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="patient-registration-income">Annual household income (USD)</Label>
+                    <Input
+                      id="patient-registration-income"
+                      type="number"
+                      min={0}
+                      step={1000}
+                      value={draft.annualIncomeDollars ?? ""}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          annualIncomeDollars: e.target.value ? Number(e.target.value) : undefined,
+                        }))
+                      }
+                    />
+                    <p className="text-xs text-muted-foreground">Optional. You can leave this blank.</p>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-border bg-muted/20 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-medium">Upload income documentation (optional)</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Paystub, W-2, or tax return. Only used to confirm sliding scale eligibility.
+                      </p>
+                    </div>
+                    {incomeUpload.storageIds.length ? (
+                      <Badge variant="secondary">{incomeUpload.storageIds.length} uploaded</Badge>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-3 grid gap-2">
+                    <input
+                      type="file"
+                      accept="application/pdf,image/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void uploadIncomeDoc(file);
+                        e.target.value = "";
+                      }}
+                    />
+                    {incomeUpload.loading ? (
+                      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Uploading...
+                      </p>
+                    ) : null}
+                    {incomeUpload.error ? (
+                      <p className="text-xs text-destructive" role="alert">
+                        {incomeUpload.error}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
               </div>
             ) : null}
 

@@ -170,6 +170,13 @@ export const createDraftChargeFromSession = mutation({
     const modifiers = sel?.modifier95 ? ["95"] : [];
     const pos = sel?.pos ?? (appt.modality === "telehealth" ? "10" : undefined);
 
+    const revenueCategory =
+      appt.selfPayMode === "sliding_scale"
+        ? ("sliding_scale_adjustment" as const)
+        : appt.selfPayMode === "self_pay"
+          ? ("self_pay" as const)
+          : ("insurance" as const);
+
     const now = Date.now();
     const chargeId = await ctx.db.insert("charges", {
       sessionId: session._id,
@@ -185,12 +192,15 @@ export const createDraftChargeFromSession = mutation({
       authorizationNumber: appt.authorizationNumber,
       expectedReimbursementCents: undefined,
       dateOfServiceUtcMs: appt.startsAt,
+      revenueCategory,
+      slidingScaleDiscountCents: appt.slidingScaleDiscountCents,
       approvedAt: undefined,
       submittedAt: undefined,
       acceptedAt: undefined,
       rejectedAt: undefined,
       paidAt: undefined,
       deniedAt: undefined,
+      writtenOffAt: undefined,
       createdByClerkUserId: args.actorClerkUserId,
       approvedByClerkUserId: undefined,
       createdAt: now,
