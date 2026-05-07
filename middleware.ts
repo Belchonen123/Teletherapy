@@ -8,6 +8,8 @@ const isProtectedRoute = createRouteMatcher([
   "/account(.*)",
   "/settings(.*)",
   "/patient/register(.*)",
+  "/patient/insurance(.*)",
+  "/patient/consents(.*)",
   "/dashboard(.*)",
   "/staff/dashboard(.*)",
   "/mfa-required(.*)",
@@ -69,7 +71,11 @@ function getEffectiveRole(req: NextRequest, claims: unknown) {
 
 export default clerkMiddleware(async (auth, req) => {
   if (isProtectedRoute(req)) {
-    await auth.protect();
+    const authResult = await auth();
+
+    if (!authResult.userId) {
+      return NextResponse.redirect(new URL("/sign-in", req.url));
+    }
   }
 
   for (const route of protectedRoleRoutes) {
@@ -86,8 +92,7 @@ export default clerkMiddleware(async (auth, req) => {
     const authResult = await auth();
 
     if (!authResult.userId) {
-      await auth.protect();
-      return;
+      return NextResponse.redirect(new URL("/sign-in", req.url));
     }
 
     const role = getEffectiveRole(req, authResult.sessionClaims);

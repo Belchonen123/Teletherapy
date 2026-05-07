@@ -69,6 +69,66 @@ export default defineSchema({
     .index("by_clerk_user_id", ["clerkUserId"])
     .index("by_requested_at", ["requestedAt"]),
 
+  patientInsurance: defineTable({
+    clerkUserId: v.string(),
+    patientId: v.id("patients"),
+    coverageStatus: v.union(
+      v.literal("insured"),
+      v.literal("self_pay"),
+      v.literal("sliding_scale"),
+      v.literal("no_insurance"),
+    ),
+    coverageOrder: v.union(v.literal("primary"), v.literal("secondary")),
+    encryptedMemberId: v.optional(v.string()),
+    encryptedGroupNumber: v.optional(v.string()),
+    encryptedPlanName: v.optional(v.string()),
+    encryptedPayer: v.optional(v.string()),
+    frontStorageId: v.optional(v.id("_storage")),
+    backStorageId: v.optional(v.id("_storage")),
+    frontFileAssetId: v.optional(v.id("fileAssets")),
+    backFileAssetId: v.optional(v.id("fileAssets")),
+    ocrTextPreview: v.optional(v.string()),
+    confirmedAt: v.optional(v.number()),
+    retentionPolicy: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId"])
+    .index("by_clerk_user_id", ["clerkUserId"])
+    .index("by_coverage_order", ["clerkUserId", "coverageOrder"]),
+
+  patientConsents: defineTable({
+    clerkUserId: v.string(),
+    patientId: v.id("patients"),
+    formType: v.union(
+      v.literal("hipaa_acknowledgment"),
+      v.literal("telehealth_informed_consent"),
+      v.literal("release_of_information"),
+      v.literal("financial_responsibility"),
+    ),
+    formVersion: v.string(),
+    title: v.string(),
+    status: v.union(v.literal("signed"), v.literal("skipped")),
+    pdfStorageId: v.optional(v.id("_storage")),
+    fileAssetId: v.optional(v.id("fileAssets")),
+    signedName: v.optional(v.string()),
+    signedAt: v.optional(v.number()),
+    skippedAt: v.optional(v.number()),
+    ipAddress: v.optional(v.string()),
+    emailDeliveryStatus: v.union(
+      v.literal("pending"),
+      v.literal("sent"),
+      v.literal("skipped"),
+      v.literal("failed"),
+    ),
+    emailDeliveryError: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId"])
+    .index("by_clerk_user_id", ["clerkUserId"])
+    .index("by_form_type", ["clerkUserId", "formType"]),
+
   clerkWebhookEvents: defineTable({
     eventId: v.string(),
     eventType: v.string(),
