@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 declare global {
@@ -113,6 +115,10 @@ export function SessionHandoffClient({
   const generateRecap = useAction(api.handoff.generateRecapDraft);
   const sendRecap = useAction(api.handoff.sendRecapToPatient);
   const createProposal = useMutation(api.recurring.createProposalByTherapist);
+  const homeworkLibrary = useQuery(api.homework.listLibrary, {
+    actorClerkUserId: clerkUserId,
+  });
+  const assignHomework = useMutation(api.homework.assignToPatient);
 
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -138,6 +144,9 @@ export function SessionHandoffClient({
       0,
   );
   const [homework, setHomework] = useState(data.handoff?.homework ?? "");
+  const [homeworkTemplateKey, setHomeworkTemplateKey] = useState<string>("cbt_thought_record");
+  const [homeworkDueDays, setHomeworkDueDays] = useState<number>(7);
+  const [homeworkCadenceDays, setHomeworkCadenceDays] = useState<number>(2);
   const [cadence, setCadence] = useState<"weekly" | "biweekly">(
     data.handoff?.cadence ?? "weekly",
   );
@@ -392,6 +401,88 @@ export function SessionHandoffClient({
 
         <div className="rounded-md border p-4">
           <p className="text-sm font-semibold">Homework (optional)</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_120px_120px_auto] sm:items-end">
+            <div className="grid gap-2">
+              <Label htmlFor="homeworkTemplate">Library</Label>
+              <select
+                id="homeworkTemplate"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                value={homeworkTemplateKey}
+                onChange={(e) => setHomeworkTemplateKey(e.target.value)}
+              >
+                {(homeworkLibrary ?? []).map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="homeworkDueDays">Due (days)</Label>
+              <Input
+                id="homeworkDueDays"
+                type="number"
+                min={1}
+                max={30}
+                value={homeworkDueDays}
+                onChange={(e) => setHomeworkDueDays(Number(e.target.value))}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="homeworkCadenceDays">Remind (days)</Label>
+              <Input
+                id="homeworkCadenceDays"
+                type="number"
+                min={1}
+                max={14}
+                value={homeworkCadenceDays}
+                onChange={(e) => setHomeworkCadenceDays(Number(e.target.value))}
+              />
+            </div>
+            <div>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !(homeworkLibrary ?? []).length}
+                onClick={async () => {
+                  setError(null);
+                  setBusy(true);
+                  try {
+                    const dueAt =
+                      Date.now() + Math.max(1, homeworkDueDays) * 24 * 60 * 60 * 1000;
+                    await assignHomework({
+                      actorClerkUserId: clerkUserId,
+                      patientId: data.patientId,
+                      templateKey: homeworkTemplateKey,
+                      dueAt,
+                      reminderCadenceDays: Math.max(1, homeworkCadenceDays),
+                      appointmentId: data.appointmentId,
+                      sessionId: data.sessionId,
+                    });
+                    setFlags((f) => ({ ...f, homeworkAssigned: true }));
+                    const selected = (homeworkLibrary ?? []).find(
+                      (t) => t.key === homeworkTemplateKey,
+                    );
+                    if (selected && !homework.trim()) {
+                      setHomework(`Assigned: ${selected.title}`);
+                    }
+                    setSavedAt(Date.now());
+                  } catch (e) {
+                    setError(
+                      e instanceof Error ? e.message : "Could not assign homework.",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {busy ? (
+                  <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+                ) : null}
+                Assign
+              </Button>
+            </div>
+          </div>
           <Textarea
             className="mt-3"
             rows={4}

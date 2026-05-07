@@ -12,4 +12,7 @@ crons.daily("handoff-incomplete-reminders", { hourUTC: 14, minuteUTC: 0 }, inter
 // Daily reminder: treatment plans due for 90-day review.
 crons.daily("treatment-plan-review-due", { hourUTC: 13, minuteUTC: 0 }, internal.treatmentPlans.internalPingReviewTasks);
 
+// Daily reminder: incomplete homework.
+crons.daily("homework-reminders", { hourUTC: 16, minuteUTC: 0 }, internal.homeworkInternal.sendDueHomeworkReminders);
+
 export default crons;

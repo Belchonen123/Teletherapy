@@ -11,6 +11,8 @@ import {
   ReceiptText,
   Settings,
   ShieldCheck,
+  Sparkles,
+  Film,
   Video,
 } from "lucide-react";
 import Link from "next/link";
@@ -48,12 +50,28 @@ const patientTasks = [
     label: "Review homework",
     detail: "Therapist-assigned exercises and progress check-ins.",
     status: "None yet",
-    href: "/account",
+    href: "/patient/homework",
     icon: FileText,
   },
 ];
 
 const workspaceCards = [
+  {
+    title: "Find a therapist",
+    description:
+      "Search the clinic directory by specialty, language, insurance fit, and availability.",
+    href: "/patient/find-care",
+    icon: Users,
+    action: "Search directory",
+  },
+  {
+    title: "My matches",
+    description:
+      "See ranked therapist suggestions based on your intake responses.",
+    href: "/patient/matches",
+    icon: Sparkles,
+    action: "View matches",
+  },
   {
     title: "Intake center",
     description:
@@ -85,6 +103,14 @@ const workspaceCards = [
     href: "/account",
     icon: ReceiptText,
     action: "Review billing",
+  },
+  {
+    title: "Session recordings",
+    description:
+      "When both you and your clinician consent, recordings appear here for a limited time.",
+    href: "/patient/recordings",
+    icon: Film,
+    action: "Open library",
   },
 ];
 

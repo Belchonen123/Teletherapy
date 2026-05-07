@@ -1463,6 +1463,93 @@ export default defineSchema({
     .index("by_owner", ["ownerType", "ownerId"])
     .index("by_file_kind", ["fileKind"]),
 
+  homeworkTemplates: defineTable({
+    key: v.string(), // stable key (e.g., "cbt_thought_record")
+    title: v.string(),
+    modality: v.union(
+      v.literal("CBT"),
+      v.literal("DBT"),
+      v.literal("Mindfulness"),
+      v.literal("BehavioralActivation"),
+      v.literal("Sleep"),
+      v.literal("Custom"),
+    ),
+    description: v.string(),
+    // JSON payload to keep template structure flexible.
+    // Example: { fields: [{ id, label, placeholder }] }
+    templateJson: v.string(),
+    isCustom: v.boolean(),
+    createdByTherapistId: v.optional(v.id("therapists")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_modality", ["modality", "updatedAt"])
+    .index("by_custom", ["isCustom", "updatedAt"]),
+
+  homeworkAssignments: defineTable({
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    appointmentId: v.optional(v.id("appointments")),
+    sessionId: v.optional(v.id("sessions")),
+    assignedByClerkUserId: v.string(),
+    // Copy of template at assignment-time so future template edits don't change the record.
+    templateKey: v.optional(v.string()),
+    templateSnapshotJson: v.string(),
+    customTitle: v.optional(v.string()),
+    instructions: v.optional(v.string()),
+    status: v.union(v.literal("not_started"), v.literal("started"), v.literal("completed")),
+    assignedAt: v.number(),
+    dueAt: v.optional(v.number()),
+    startedAt: v.optional(v.number()),
+    completedAt: v.optional(v.number()),
+    reminderCadenceDays: v.number(), // default 2
+    lastReminderSentAt: v.optional(v.number()),
+    aiSummaryStatus: v.optional(v.union(v.literal("pending"), v.literal("generated"), v.literal("failed"))),
+    aiSummary: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient_status", ["patientId", "status", "updatedAt"])
+    .index("by_patient", ["patientId", "updatedAt"])
+    .index("by_therapist", ["therapistId", "updatedAt"])
+    .index("by_session", ["sessionId", "createdAt"])
+    .index("by_due_status", ["status", "dueAt"]),
+
+  homeworkEntries: defineTable({
+    assignmentId: v.id("homeworkAssignments"),
+    patientId: v.id("patients"),
+    actorClerkUserId: v.string(),
+    kind: v.union(v.literal("response"), v.literal("journal"), v.literal("status_change")),
+    payloadJson: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_assignment", ["assignmentId", "createdAt"])
+    .index("by_patient", ["patientId", "createdAt"]),
+
+  homeworkReminderDeliveries: defineTable({
+    assignmentId: v.id("homeworkAssignments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    channel: v.union(v.literal("sms"), v.literal("email"), v.literal("push")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("sent"),
+      v.literal("skipped"),
+      v.literal("failed"),
+    ),
+    scheduledFor: v.number(),
+    sentAt: v.optional(v.number()),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_assignment_channel", ["assignmentId", "channel", "scheduledFor"])
+    .index("by_patient_status_scheduled", ["patientId", "status", "scheduledFor"])
+    .index("by_therapist_status_scheduled", ["therapistId", "status", "scheduledFor"])
+    .index("by_status_scheduled", ["status", "scheduledFor"]),
+
   connectionChecks: defineTable({
     message: v.string(),
     source: v.string(),
