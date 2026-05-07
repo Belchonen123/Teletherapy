@@ -106,15 +106,61 @@ export const getDayForTherapist = query({
     const billableMinutes = appts.reduce((sum, a) => sum + (a.durationMinutes ?? Math.round((a.endsAt - a.startsAt) / 60000)), 0);
     const pendingNotesCount = pendingNotes.length;
 
+    const authIds = Array.from(new Set(appts.map((a) => a.authorizationId).filter(Boolean))) as Array<Id<"authorizations">>;
+    const authRows = await Promise.all(authIds.map(async (id) => ({ id, row: await ctx.db.get(id) })));
+    const authById = new Map(authRows.filter((a) => a.row).map((a) => [a.id, a.row!]));
+
+    async function getUnitsRemainingForAppointment(a: (typeof appts)[number]) {
+      if (!a.authorizationId) return null;
+      const auth = authById.get(a.authorizationId);
+      if (!auth) return null;
+
+      const dateIso = DateTime.fromMillis(a.startsAt, { zone: "utc" }).toISODate();
+      if (!dateIso) return null;
+      if (dateIso < auth.startDateIso || dateIso > auth.endDateIso) return null;
+      if (auth.status !== "approved" && auth.status !== "partial_approved") return null;
+
+      const cap =
+        auth.status === "partial_approved" && typeof auth.partialApprovedUnits === "number"
+          ? auth.partialApprovedUnits
+          : auth.authorizedUnits;
+
+      const startUtc = DateTime.fromISO(auth.startDateIso, { zone: "utc" }).startOf("day").toMillis();
+      const endUtcExclusive = DateTime.fromISO(auth.endDateIso, { zone: "utc" }).plus({ days: 1 }).startOf("day").toMillis();
+
+      const used = await ctx.db
+        .query("appointments")
+        .withIndex("by_patient", (q) => q.eq("patientId", a.patientId))
+        .filter((q) => q.gte(q.field("startsAt"), startUtc))
+        .filter((q) => q.lt(q.field("startsAt"), endUtcExclusive))
+        .filter((q) => q.eq(q.field("visitType"), a.visitType))
+        .filter((q) => q.eq(q.field("authorizationId"), a.authorizationId))
+        .filter((q) => q.or(q.eq(q.field("status"), "scheduled"), q.eq(q.field("status"), "completed")))
+        .collect();
+
+      const remaining = Math.max(0, cap - used.length);
+      const daysToEnd = DateTime.fromISO(auth.endDateIso, { zone: "utc" }).diff(DateTime.fromISO(dateIso, { zone: "utc" }), "days").days;
+      const expiringSoon = daysToEnd <= 14;
+
+      return {
+        cap,
+        used: used.length,
+        remaining,
+        endDateIso: auth.endDateIso,
+        expiringSoon,
+      };
+    }
+
     return {
       therapistId: resolved.therapistId,
       therapistTimezone: tz,
       dayIso: dayLocal.toISODate(),
-      appointments: appts.map((a) => {
+      appointments: await Promise.all(appts.map(async (a) => {
         const p = patientById.get(a.patientId);
         const pred = predByApptId.get(a._id);
         const noShowProbability = pred ? pred.probability : null;
         const noShowRisk = typeof noShowProbability === "number" && noShowProbability >= 0.4 ? "high" : "normal";
+        const authUnits = await getUnitsRemainingForAppointment(a);
         return {
           appointmentId: a._id,
           patientId: a.patientId,
@@ -128,8 +174,13 @@ export const getDayForTherapist = query({
           noShowRisk,
           noShowRationale: pred ? pred.rationale : null,
           pendingNotesForAppointment: pendingByAppointmentId.get(String(a._id)) ?? 0,
+          authorizationId: a.authorizationId ?? null,
+          authorizationNumber: a.authorizationNumber ?? null,
+          authorizationUnitsRemaining: authUnits?.remaining ?? null,
+          authorizationExpiringSoon: authUnits?.expiringSoon ?? null,
+          authorizationEndsOn: authUnits?.endDateIso ?? null,
         };
-      }),
+      })),
       totals: {
         totalSessions,
         billableMinutes,

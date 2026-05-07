@@ -604,6 +604,8 @@ export default defineSchema({
     ),
     bookedByClerkUserId: v.optional(v.string()),
     eligibilityCheckId: v.optional(v.id("eligibilityChecks")),
+    authorizationId: v.optional(v.id("authorizations")),
+    authorizationNumber: v.optional(v.string()),
     copayCents: v.optional(v.number()),
     confirmationEmailStatus: v.optional(
       v.union(
@@ -647,6 +649,58 @@ export default defineSchema({
     .index("by_therapist", ["therapistId", "startsAt"])
     .index("by_status", ["status"])
     .index("by_series", ["seriesId", "startsAt"]),
+
+  authorizations: defineTable({
+    patientId: v.id("patients"),
+    payerName: v.string(),
+    // Visit/service types covered by this authorization.
+    serviceTypes: v.array(
+      v.union(
+        v.literal("initial"),
+        v.literal("individual"),
+        v.literal("family"),
+        v.literal("group"),
+      ),
+    ),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("requested"),
+      v.literal("submitted"),
+      v.literal("approved"),
+      v.literal("partial_approved"),
+      v.literal("denied"),
+      v.literal("expired"),
+      v.literal("cancelled"),
+    ),
+    authorizedUnits: v.number(),
+    startDateIso: v.string(), // YYYY-MM-DD (payer effective start)
+    endDateIso: v.string(), // YYYY-MM-DD (payer effective end)
+    authorizationNumber: v.optional(v.string()),
+    clinicalJustification: v.optional(v.string()),
+    denialReason: v.optional(v.string()),
+    partialApprovedUnits: v.optional(v.number()),
+    requestedAt: v.optional(v.number()),
+    submittedAt: v.optional(v.number()),
+    decidedAt: v.optional(v.number()),
+    parentAuthorizationId: v.optional(v.id("authorizations")),
+    createdByClerkUserId: v.string(),
+    updatedByClerkUserId: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "endDateIso"])
+    .index("by_status_end", ["status", "endDateIso"])
+    .index("by_created_at", ["createdAt"]),
+
+  authorizationEvents: defineTable({
+    authorizationId: v.id("authorizations"),
+    actorClerkUserId: v.string(),
+    eventType: v.string(), // created, updated, submitted, approved, denied, reauth_started
+    metadataJson: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_authorization", ["authorizationId", "createdAt"])
+    .index("by_created_at", ["createdAt"]),
 
   appointmentEvents: defineTable({
     appointmentId: v.id("appointments"),

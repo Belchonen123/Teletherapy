@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, type MutationCtx } from "./_generated/server";
 import { resolvePatientIdForActor } from "./patientAccess";
 import { DateTime } from "luxon";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { api } from "./_generated/api";
 
 async function audit(
@@ -166,6 +166,8 @@ export const book = mutation({
       primaryInsurance?.coverageStatus === "insured" && Boolean(primaryInsurance.confirmedAt);
 
     let copayCents: number | undefined = undefined;
+    let authorizationId: Id<"authorizations"> | undefined = undefined;
+    let authorizationNumber: string | undefined = undefined;
     if (requiresEligibility) {
       if (!args.eligibilityCheckId) {
         throw new ConvexError("Eligibility check required. Please refresh and try again.");
@@ -177,17 +179,64 @@ export const book = mutation({
       if (Date.now() > check.expiresAt) {
         throw new ConvexError("Eligibility check expired. Please refresh and try again.");
       }
-      if (check.status !== "eligible") {
+
+      if (check.status === "eligible") {
+        copayCents = check.copayCents ?? undefined;
+      } else if (check.status === "prior_auth_required") {
+        // Allow booking only if an active authorization exists with units remaining.
+        const dateIso = DateTime.fromMillis(startsAt, { zone: "utc" }).toISODate();
+        if (!dateIso) throw new ConvexError("Invalid appointment date.");
+
+        const auths = await ctx.db
+          .query("authorizations")
+          .withIndex("by_patient", (q) => q.eq("patientId", resolved.patientId))
+          .collect();
+
+        const active = auths
+          .filter((a) => (a.status === "approved" || a.status === "partial_approved"))
+          .filter((a) => a.startDateIso <= dateIso && a.endDateIso >= dateIso)
+          .filter((a) => (a.serviceTypes ?? []).includes(args.visitType));
+
+        if (active.length === 0) {
+          throw new ConvexError(check.reasonText ?? "Prior authorization required before booking.");
+        }
+
+        // Prefer the auth with the latest end date.
+        active.sort((a, b) => (a.endDateIso > b.endDateIso ? -1 : a.endDateIso < b.endDateIso ? 1 : 0));
+        const chosen = active[0]!;
+        const cap =
+          chosen.status === "partial_approved" && typeof chosen.partialApprovedUnits === "number"
+            ? chosen.partialApprovedUnits
+            : chosen.authorizedUnits;
+
+        const startUtc = DateTime.fromISO(chosen.startDateIso, { zone: "utc" }).startOf("day").toMillis();
+        const endUtcExclusive = DateTime.fromISO(chosen.endDateIso, { zone: "utc" }).plus({ days: 1 }).startOf("day").toMillis();
+        const used = await ctx.db
+          .query("appointments")
+          .withIndex("by_patient", (q) => q.eq("patientId", resolved.patientId))
+          .filter((q) => q.gte(q.field("startsAt"), startUtc))
+          .filter((q) => q.lt(q.field("startsAt"), endUtcExclusive))
+          .filter((q) => q.eq(q.field("visitType"), args.visitType))
+          .filter((q) => q.eq(q.field("authorizationId"), chosen._id))
+          .filter((q) => q.or(q.eq(q.field("status"), "scheduled"), q.eq(q.field("status"), "completed")))
+          .collect();
+
+        if (used.length >= cap) {
+          throw new ConvexError("Prior authorization has no units remaining for this service type.");
+        }
+
+        authorizationId = chosen._id;
+        authorizationNumber = chosen.authorizationNumber ?? undefined;
+      } else {
         const reason =
           check.reasonText ??
-          (check.status === "prior_auth_required"
-            ? "Prior authorization required."
-            : check.status === "secondary_only"
-              ? "Secondary-only coverage."
-              : "Eligibility failed.");
+          (check.status === "secondary_only"
+            ? "Secondary-only coverage."
+            : check.status === "ineligible"
+              ? "Eligibility failed."
+              : "Eligibility check error.");
         throw new ConvexError(reason);
       }
-      copayCents = check.copayCents ?? undefined;
     }
 
     const availabilityItems = await ctx.db
@@ -240,6 +289,8 @@ export const book = mutation({
       visitType: args.visitType,
       bookedByClerkUserId: args.actorClerkUserId,
       eligibilityCheckId: args.eligibilityCheckId,
+      authorizationId,
+      authorizationNumber,
       copayCents,
       confirmationEmailStatus: "pending",
       confirmationSmsStatus: "pending",

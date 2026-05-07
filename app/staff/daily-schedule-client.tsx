@@ -52,6 +52,11 @@ type Schedule = NonNullable<
       noShowRisk: string;
       noShowRationale: string | null;
       pendingNotesForAppointment: number;
+      authorizationId?: Id<"authorizations"> | null;
+      authorizationNumber?: string | null;
+      authorizationUnitsRemaining?: number | null;
+      authorizationExpiringSoon?: boolean | null;
+      authorizationEndsOn?: string | null;
     }>;
     totals: {
       totalSessions: number;
@@ -466,6 +471,20 @@ function ScheduleRow({
 
   const color = visitColor(appointment.visitType, crisis);
   const time = formatLocalTime(appointment.startsAt, zone);
+  const authBadge =
+    typeof appointment.authorizationUnitsRemaining === "number"
+      ? appointment.authorizationUnitsRemaining === 0
+        ? { variant: "destructive" as const, label: "Auth units: 0" }
+        : appointment.authorizationExpiringSoon
+          ? {
+              variant: "secondary" as const,
+              label: `Auth units: ${appointment.authorizationUnitsRemaining}`,
+            }
+          : {
+              variant: "outline" as const,
+              label: `Auth units: ${appointment.authorizationUnitsRemaining}`,
+            }
+      : null;
 
   return (
     <button
@@ -486,10 +505,10 @@ function ScheduleRow({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold">
-            {time} · <span className="truncate">{appointment.patientDisplayName}</span>
+            {time} | <span className="truncate">{appointment.patientDisplayName}</span>
           </p>
           <p className="mt-1 text-xs opacity-80">
-            {appointment.visitType} · {appointment.modality === "in_person" ? "In-person" : "Telehealth"}
+            {appointment.visitType} | {appointment.modality === "in_person" ? "In-person" : "Telehealth"}
           </p>
           {appointment.noShowRisk === "high" ? (
             <p className="mt-1 text-xs text-destructive">
@@ -501,6 +520,11 @@ function ScheduleRow({
         </div>
 
         <div className="flex items-center gap-2">
+          {authBadge ? (
+            <Badge variant={authBadge.variant} className="whitespace-nowrap">
+              {authBadge.label}
+            </Badge>
+          ) : null}
           <Badge variant={appointment.runningLateAt ? "destructive" : "secondary"} className="whitespace-nowrap">
             {appointment.runningLateAt ? "Running late" : "On time"}
           </Badge>

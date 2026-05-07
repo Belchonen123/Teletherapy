@@ -127,7 +127,11 @@ export function BookingFlow(props: {
             targetPatientId: props.targetPatientId,
           });
 
-          if (eligibility && eligibility.status !== "eligible") {
+          if (
+            eligibility &&
+            eligibility.status !== "eligible" &&
+            eligibility.status !== "prior_auth_required"
+          ) {
             throw new Error(
               eligibility.reasonText ??
                 (eligibility.status === "prior_auth_required"
@@ -225,7 +229,13 @@ export function BookingFlow(props: {
             <Badge variant="secondary">Copay estimate: {copayLabel}</Badge>
             {latestEligibility ? (
               <Badge
-                variant={latestEligibility.status === "eligible" ? "outline" : "destructive"}
+                variant={
+                  latestEligibility.status === "eligible"
+                    ? "outline"
+                    : latestEligibility.status === "prior_auth_required"
+                      ? "secondary"
+                      : "destructive"
+                }
               >
                 Eligibility: {latestEligibility.status.replaceAll("_", " ")}
               </Badge>
