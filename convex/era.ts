@@ -314,6 +314,20 @@ export const ingest835 = mutation({
       // Auto-post to charges by claim linkage (batch).
       const claimChargeIds: Id<"charges">[] = claim ? (claim.chargeIds as Id<"charges">[]) : [];
 
+      // Patient responsibility (coinsurance/deductible) can be billed to the patient after ERA.
+      // We store it on charges (split evenly for now) so statements can be generated.
+      if (claim && typeof clp.patientRespCents === "number" && clp.patientRespCents > 0 && claimChargeIds.length) {
+        const each = Math.ceil(clp.patientRespCents / claimChargeIds.length);
+        for (const chargeId of claimChargeIds) {
+          const charge = await ctx.db.get(chargeId);
+          if (!charge) continue;
+          await ctx.db.patch(chargeId, {
+            patientOwesCents: (charge.patientOwesCents ?? 0) + each,
+            updatedAt: receivedAt,
+          });
+        }
+      }
+
       // If there are no service lines, treat as claim-level paid and split across charges evenly (placeholder).
       const services = clp.services.length ? clp.services : [];
       if (services.length === 0 && claimChargeIds.length) {

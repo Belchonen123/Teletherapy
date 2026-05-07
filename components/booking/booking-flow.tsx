@@ -201,6 +201,26 @@ export function BookingFlow(props: {
             body: JSON.stringify({ appointmentId: result.appointmentId }),
           });
 
+          // Copay collection at booking (Stripe Checkout). If it fails to start, booking still stands.
+          if (eligibility?.copayCents && eligibility.copayCents > 0) {
+            try {
+              const resp = await fetch("/api/payments/copay/checkout", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ appointmentId: result.appointmentId }),
+              });
+              if (resp.ok) {
+                const json = (await resp.json()) as { url?: string };
+                if (json.url) {
+                  window.location.href = json.url;
+                  return;
+                }
+              }
+            } catch {
+              // ignore
+            }
+          }
+
           // Redirect client-side for now (server action version can come later).
           window.location.href = `/patient/appointments/${result.appointmentId}/confirmed`;
         } catch (caught) {

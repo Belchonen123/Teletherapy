@@ -65,13 +65,13 @@ export default async function BookingConfirmedPage({
           <CardHeader>
             <CardTitle>Appointment details</CardTitle>
             <CardDescription>
-              {appointment.therapistDisplayName} · {appointment.visitType} · {appointment.modality}
+              {appointment.therapistDisplayName} | {appointment.visitType} | {appointment.modality}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-muted-foreground">
             <p className="inline-flex items-center gap-2">
               <Clock className="size-4" aria-hidden="true" />
-              {start.toFormat("cccc, LLL d")} · {start.toFormat("h:mm a")} - {end.toFormat("h:mm a")}
+              {start.toFormat("cccc, LLL d")} | {start.toFormat("h:mm a")} - {end.toFormat("h:mm a")}
             </p>
             <p>
               Copay estimate:{" "}
@@ -116,4 +116,3 @@ export default async function BookingConfirmedPage({
     </main>
   );
 }
-

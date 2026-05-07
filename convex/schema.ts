@@ -1759,6 +1759,9 @@ export default defineSchema({
 
     // Amounts (placeholder; fee schedule integration comes later)
     expectedReimbursementCents: v.optional(v.number()),
+    patientOwesCents: v.optional(v.number()),
+    patientPaidCents: v.optional(v.number()),
+    patientWriteOffCents: v.optional(v.number()),
 
     // Operational timestamps
     dateOfServiceUtcMs: v.number(),
@@ -1855,6 +1858,72 @@ export default defineSchema({
   })
     .index("by_captured_at", ["capturedAt"])
     .index("by_created_at", ["createdAt"]),
+
+  billingAccounts: defineTable({
+    clerkUserId: v.string(),
+    stripeCustomerId: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_clerk_user_id", ["clerkUserId"]),
+
+  patientStatements: defineTable({
+    patientId: v.id("patients"),
+    clerkUserId: v.string(),
+    status: v.union(v.literal("open"), v.literal("paid"), v.literal("void")),
+    totalDueCents: v.number(),
+    dueDateIso: v.optional(v.string()),
+    payToken: v.string(),
+    lastSentAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_token", ["payToken"])
+    .index("by_status", ["status", "updatedAt"]),
+
+  patientStatementItems: defineTable({
+    statementId: v.id("patientStatements"),
+    chargeId: v.optional(v.id("charges")),
+    description: v.string(),
+    amountCents: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_statement", ["statementId", "createdAt"])
+    .index("by_charge", ["chargeId", "createdAt"]),
+
+  patientPayments: defineTable({
+    patientId: v.id("patients"),
+    clerkUserId: v.string(),
+    statementId: v.optional(v.id("patientStatements")),
+    appointmentId: v.optional(v.id("appointments")),
+    kind: v.union(v.literal("copay"), v.literal("statement"), v.literal("payment_plan")),
+    amountCents: v.number(),
+    status: v.union(v.literal("pending"), v.literal("succeeded"), v.literal("failed"), v.literal("refunded")),
+    stripeCheckoutSessionId: v.optional(v.string()),
+    stripePaymentIntentId: v.optional(v.string()),
+    failureReason: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    succeededAt: v.optional(v.number()),
+  })
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_status", ["status", "updatedAt"])
+    .index("by_stripe_session", ["stripeCheckoutSessionId"]),
+
+  paymentPlans: defineTable({
+    patientId: v.id("patients"),
+    clerkUserId: v.string(),
+    status: v.union(v.literal("active"), v.literal("paused"), v.literal("completed"), v.literal("cancelled")),
+    totalCents: v.number(),
+    installmentCents: v.number(),
+    intervalDays: v.number(),
+    stripeCustomerId: v.optional(v.string()),
+    stripePaymentMethodId: v.optional(v.string()),
+    nextChargeAt: v.optional(v.number()),
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_patient", ["patientId", "createdAt"]),
 
   claimEvents: defineTable({
     claimId: v.id("claims"),

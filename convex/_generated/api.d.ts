@@ -44,6 +44,7 @@ import type * as noShowPredictions from "../noShowPredictions.js";
 import type * as notes from "../notes.js";
 import type * as patientAccess from "../patientAccess.js";
 import type * as patientAppointments from "../patientAppointments.js";
+import type * as patientBilling from "../patientBilling.js";
 import type * as patientTimeline from "../patientTimeline.js";
 import type * as patients from "../patients.js";
 import type * as policies from "../policies.js";
@@ -110,6 +111,7 @@ declare const fullApi: ApiFromModules<{
   notes: typeof notes;
   patientAccess: typeof patientAccess;
   patientAppointments: typeof patientAppointments;
+  patientBilling: typeof patientBilling;
   patientTimeline: typeof patientTimeline;
   patients: typeof patients;
   policies: typeof policies;
