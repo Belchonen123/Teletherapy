@@ -452,6 +452,8 @@ export default defineSchema({
     pendingBioReviewedBy: v.optional(v.string()),
     pendingBioReviewedAt: v.optional(v.number()),
     status: v.union(v.literal("active"), v.literal("inactive")),
+    timezone: v.optional(v.string()),
+    bufferMinutes: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -459,11 +461,100 @@ export default defineSchema({
     .index("by_email", ["email"])
     .index("by_clerk_user_id", ["clerkUserId"]),
 
+  therapistAvailability: defineTable({
+    therapistId: v.id("therapists"),
+    timezone: v.string(),
+    kind: v.union(
+      v.literal("weekly_rule"),
+      v.literal("one_off_block"),
+      v.literal("vacation_block"),
+    ),
+    status: v.union(
+      v.literal("available"),
+      v.literal("blocked"),
+      v.literal("in_person_only"),
+    ),
+    visitTypes: v.optional(
+      v.array(
+        v.union(
+          v.literal("initial"),
+          v.literal("individual"),
+          v.literal("family"),
+          v.literal("group"),
+        ),
+      ),
+    ),
+    // For weekly rules: 0=Sunday ... 6=Saturday, local minutes from midnight.
+    weekday: v.optional(v.number()),
+    startMinuteLocal: v.optional(v.number()),
+    endMinuteLocal: v.optional(v.number()),
+    // For one-off blocks and vacations: local date range in ISO (YYYY-MM-DD).
+    startDateLocal: v.optional(v.string()),
+    endDateLocal: v.optional(v.string()),
+    // For one-off blocks: local wall-clock range on that date.
+    startTimeLocal: v.optional(v.string()),
+    endTimeLocal: v.optional(v.string()),
+    note: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_therapist", ["therapistId"])
+    .index("by_kind", ["therapistId", "kind"]),
+
+  therapistMatchCaches: defineTable({
+    clerkUserId: v.string(),
+    patientId: v.id("patients"),
+    hardConstraints: v.object({
+      stateOfResidence: v.optional(v.string()),
+      insurance: v.optional(v.string()),
+      acceptingNewPatientsOnly: v.boolean(),
+    }),
+    model: v.optional(v.string()),
+    matches: v.array(
+      v.object({
+        therapistId: v.id("therapists"),
+        score: v.number(),
+        explanation: v.string(),
+      }),
+    ),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId"])
+    .index("by_clerk_user_id", ["clerkUserId"])
+    .index("by_expires_at", ["expiresAt"]),
+
+  therapistMatchOverrides: defineTable({
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    staffClerkUserId: v.string(),
+    reason: v.optional(v.string()),
+    active: v.boolean(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient_active", ["patientId", "active"])
+    .index("by_staff", ["staffClerkUserId"]),
+
+  therapistMatchSelections: defineTable({
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    clerkUserId: v.string(),
+    source: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_therapist", ["therapistId", "createdAt"]),
+
   appointments: defineTable({
     patientId: v.id("patients"),
     therapistId: v.id("therapists"),
     startsAt: v.number(),
     endsAt: v.number(),
+    durationMinutes: v.optional(v.number()),
+    seriesId: v.optional(v.string()),
+    seriesIndex: v.optional(v.number()),
     modality: v.optional(
       v.union(v.literal("telehealth"), v.literal("in_person")),
     ),
@@ -479,12 +570,259 @@ export default defineSchema({
       v.literal("family"),
       v.literal("group"),
     ),
+    bookedByClerkUserId: v.optional(v.string()),
+    eligibilityCheckId: v.optional(v.id("eligibilityChecks")),
+    copayCents: v.optional(v.number()),
+    confirmationEmailStatus: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("sent"),
+        v.literal("skipped"),
+        v.literal("failed"),
+      ),
+    ),
+    confirmationSmsStatus: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("sent"),
+        v.literal("skipped"),
+        v.literal("failed"),
+      ),
+    ),
+    cancelledAt: v.optional(v.number()),
+    cancelledByClerkUserId: v.optional(v.string()),
+    cancellationReason: v.optional(
+      v.union(
+        v.literal("feeling_better"),
+        v.literal("scheduling_conflict"),
+        v.literal("too_expensive"),
+        v.literal("not_a_fit"),
+        v.literal("other"),
+      ),
+    ),
+    cancellationNote: v.optional(v.string()),
+    rescheduledFromAppointmentId: v.optional(v.id("appointments")),
+    rescheduledAt: v.optional(v.number()),
+    policyOverrideByClerkUserId: v.optional(v.string()),
+    policyOverrideReason: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_patient", ["patientId", "startsAt"])
     .index("by_therapist", ["therapistId", "startsAt"])
-    .index("by_status", ["status"]),
+    .index("by_status", ["status"])
+    .index("by_series", ["seriesId", "startsAt"]),
+
+  appointmentEvents: defineTable({
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    actorClerkUserId: v.string(),
+    eventType: v.union(
+      v.literal("cancelled"),
+      v.literal("rescheduled"),
+      v.literal("no_show_marked"),
+      v.literal("late_cancel"),
+      v.literal("same_day_reschedule"),
+      v.literal("policy_override"),
+    ),
+    reason: v.optional(
+      v.union(
+        v.literal("feeling_better"),
+        v.literal("scheduling_conflict"),
+        v.literal("too_expensive"),
+        v.literal("not_a_fit"),
+        v.literal("other"),
+      ),
+    ),
+    note: v.optional(v.string()),
+    metadata: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_therapist", ["therapistId", "createdAt"])
+    .index("by_appointment", ["appointmentId", "createdAt"])
+    .index("by_event_type", ["eventType", "createdAt"]),
+
+  patientAppointmentStats: defineTable({
+    patientId: v.id("patients"),
+    noShowCount: v.number(),
+    lateCancelCount: v.number(),
+    sameDayRescheduleCount: v.number(),
+    lastFiveOutcomes: v.array(
+      v.union(
+        v.literal("kept"),
+        v.literal("cancelled"),
+        v.literal("late_cancel"),
+        v.literal("no_show"),
+        v.literal("rescheduled"),
+      ),
+    ),
+    updatedAt: v.number(),
+  }).index("by_patient", ["patientId"]),
+
+  waitlistEntries: defineTable({
+    patientId: v.id("patients"),
+    clerkUserId: v.string(),
+    therapistId: v.optional(v.id("therapists")), // If omitted, match any therapist meeting criteria.
+    criteria: v.object({
+      state: v.optional(v.string()),
+      specialties: v.array(v.string()),
+      languages: v.array(v.string()),
+      insurance: v.array(v.string()),
+      visitType: v.optional(
+        v.union(
+          v.literal("initial"),
+          v.literal("individual"),
+          v.literal("family"),
+          v.literal("group"),
+        ),
+      ),
+      modality: v.optional(v.union(v.literal("telehealth"), v.literal("in_person"))),
+    }),
+    priority: v.number(), // Lower = higher priority.
+    status: v.union(
+      v.literal("active"),
+      v.literal("offered"),
+      v.literal("booked"),
+      v.literal("cancelled"),
+    ),
+    note: v.optional(v.string()),
+    offeredAt: v.optional(v.number()),
+    fulfilledAt: v.optional(v.number()),
+    cancelledAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient_status", ["patientId", "status", "createdAt"])
+    .index("by_therapist_status_priority", ["therapistId", "status", "priority", "createdAt"])
+    .index("by_status_priority", ["status", "priority", "createdAt"])
+    .index("by_clerk_user_id", ["clerkUserId", "createdAt"]),
+
+  waitlistOffers: defineTable({
+    entryId: v.id("waitlistEntries"),
+    patientId: v.id("patients"),
+    clerkUserId: v.string(),
+    therapistId: v.id("therapists"),
+    slotStartsAt: v.number(),
+    slotEndsAt: v.number(),
+    visitType: v.optional(
+      v.union(
+        v.literal("initial"),
+        v.literal("individual"),
+        v.literal("family"),
+        v.literal("group"),
+      ),
+    ),
+    modality: v.optional(v.union(v.literal("telehealth"), v.literal("in_person"))),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("declined"),
+      v.literal("expired"),
+      v.literal("cancelled"),
+    ),
+    // One slot can have multiple sequential offers. This increments as we roll down the waitlist.
+    offerSequence: v.number(),
+    expiresAt: v.number(),
+    respondedAt: v.optional(v.number()),
+    appointmentId: v.optional(v.id("appointments")),
+    delivery: v.optional(
+      v.object({
+        emailStatus: v.optional(v.string()),
+        smsStatus: v.optional(v.string()),
+        pushStatus: v.optional(v.string()),
+        lastError: v.optional(v.string()),
+      }),
+    ),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient_status", ["patientId", "status", "expiresAt"])
+    .index("by_slot", ["therapistId", "slotStartsAt"])
+    .index("by_entry", ["entryId", "createdAt"])
+    .index("by_status_expires", ["status", "expiresAt"]),
+
+  practicePolicies: defineTable({
+    key: v.union(v.literal("default")),
+    cancelNoticeHours: v.number(),
+    sameDayThresholdHours: v.number(),
+    lateCancelFeeCents: v.number(),
+    noShowFeeCents: v.number(),
+    allowTherapistOverride: v.boolean(),
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
+
+  appointmentSeries: defineTable({
+    seriesId: v.string(),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    timezone: v.string(),
+    weekday: v.number(), // 0..6 local
+    timeLocal: v.string(), // HH:mm local
+    weeks: v.number(),
+    durationMinutes: v.number(),
+    visitType: v.union(
+      v.literal("initial"),
+      v.literal("individual"),
+      v.literal("family"),
+      v.literal("group"),
+    ),
+    modality: v.union(v.literal("telehealth"), v.literal("in_person")),
+    holidayPolicy: v.union(v.literal("skip"), v.literal("offer_alternative")),
+    status: v.union(v.literal("active"), v.literal("cancelled"), v.literal("completed")),
+    proposedByTherapist: v.boolean(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    cancelledAt: v.optional(v.number()),
+  })
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_therapist", ["therapistId", "createdAt"])
+    .index("by_series_id", ["seriesId"]),
+
+  recurringSeriesProposals: defineTable({
+    proposalId: v.string(),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    createdByClerkUserId: v.string(),
+    timezone: v.string(),
+    weekday: v.number(),
+    timeLocal: v.string(),
+    weeks: v.number(),
+    durationMinutes: v.number(),
+    visitType: v.union(
+      v.literal("initial"),
+      v.literal("individual"),
+      v.literal("family"),
+      v.literal("group"),
+    ),
+    modality: v.union(v.literal("telehealth"), v.literal("in_person")),
+    holidayPolicy: v.union(v.literal("skip"), v.literal("offer_alternative")),
+    status: v.union(v.literal("pending"), v.literal("accepted"), v.literal("declined"), v.literal("expired")),
+    message: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    respondedAt: v.optional(v.number()),
+  })
+    .index("by_patient_status", ["patientId", "status"])
+    .index("by_therapist_status", ["therapistId", "status"])
+    .index("by_proposal_id", ["proposalId"]),
+
+  eligibilityChecks: defineTable({
+    patientId: v.id("patients"),
+    clerkUserId: v.string(),
+    status: v.union(
+      v.literal("unknown"),
+      v.literal("eligible"),
+      v.literal("ineligible"),
+      v.literal("error"),
+    ),
+    copayCents: v.optional(v.number()),
+    checkedAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "checkedAt"])
+    .index("by_clerk_user_id", ["clerkUserId", "checkedAt"]),
 
   sessions: defineTable({
     appointmentId: v.id("appointments"),
