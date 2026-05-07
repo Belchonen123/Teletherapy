@@ -10,6 +10,8 @@ export const settingsPatchSchema = z.object({
   appointmentReminders: z.boolean().optional(),
   billingNotifications: z.boolean().optional(),
   productUpdates: z.boolean().optional(),
+  quietHoursStartLocal: z.string().max(10).optional(),
+  quietHoursEndLocal: z.string().max(10).optional(),
   emergencyContactName: z.string().max(120).optional(),
   emergencyContactPhone: z.string().max(40).optional(),
   emergencyContactRelationship: z.string().max(80).optional(),

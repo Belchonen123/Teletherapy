@@ -223,6 +223,9 @@ export const book = mutation({
       contextMode: resolved.mode,
     });
 
+    // Schedule appointment reminders (24h/1h/10m/start and high-risk cadence).
+    await ctx.scheduler.runAfter(0, api.reminders.scheduleForAppointment, { appointmentId });
+
     return { appointmentId };
   },
 });

@@ -255,6 +255,9 @@ export const rescheduleByPatient = mutation({
       confirmationSmsStatus: "pending",
     });
 
+    // Schedule reminders for the new appointment.
+    await ctx.scheduler.runAfter(0, api.reminders.scheduleForAppointment, { appointmentId: newId });
+
     return { newAppointmentId: newId };
   },
 });

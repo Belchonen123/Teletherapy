@@ -61,6 +61,8 @@ export type SettingsSnapshot = {
   appointmentReminders: boolean;
   billingNotifications: boolean;
   productUpdates: boolean;
+  quietHoursStartLocal: string;
+  quietHoursEndLocal: string;
   emergencyContactName: string;
   emergencyContactPhone: string;
   emergencyContactRelationship: string;
@@ -479,6 +481,41 @@ export function SettingsClient({
                     setSettings({ ...settings, appointmentReminders: checked })
                   }
                 />
+
+                <div className="grid gap-4 rounded-lg border border-border p-4">
+                  <div>
+                    <Label className="text-sm font-medium">Quiet hours (SMS)</Label>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      We will not send SMS reminders before 8am or after 9pm in your selected timezone.
+                    </p>
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <FormRow label="Quiet hours start">
+                      <Input
+                        value={settings.quietHoursStartLocal}
+                        onChange={(event) =>
+                          setSettings({
+                            ...settings,
+                            quietHoursStartLocal: event.target.value,
+                          })
+                        }
+                        placeholder="21:00"
+                      />
+                    </FormRow>
+                    <FormRow label="Quiet hours end">
+                      <Input
+                        value={settings.quietHoursEndLocal}
+                        onChange={(event) =>
+                          setSettings({
+                            ...settings,
+                            quietHoursEndLocal: event.target.value,
+                          })
+                        }
+                        placeholder="08:00"
+                      />
+                    </FormRow>
+                  </div>
+                </div>
                 <ToggleRow
                   label="Billing notifications"
                   description="Eligibility, claim, and payment workflow notices."
@@ -505,6 +542,8 @@ export function SettingsClient({
                       appointmentReminders: settings.appointmentReminders,
                       billingNotifications: settings.billingNotifications,
                       productUpdates: settings.productUpdates,
+                      quietHoursStartLocal: settings.quietHoursStartLocal,
+                      quietHoursEndLocal: settings.quietHoursEndLocal,
                     })
                   }
                 >

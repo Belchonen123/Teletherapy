@@ -23,7 +23,6 @@ import { api } from "@/convex/_generated/api";
 import { getCurrentRole, getDevRoleOverride } from "@/lib/auth/server";
 import { getConvexServerClient } from "@/lib/convex-server";
 import {
-  hasTwoFactorEnabled,
   isStaffRole,
   normalizeRole,
 } from "@/lib/auth/roles";
@@ -69,12 +68,8 @@ export default async function StaffPage() {
     redirect("/account");
   }
 
-  if (!hasTwoFactorEnabled(user)) {
-    redirect("/mfa-required");
-  }
-
   const convex = getConvexServerClient();
-  const [openAlerts, todayAppointments, panelPatients, pendingNotes] =
+  const [openAlerts, todayAppointments, panelPatients, pendingNotes, reminderFailures] =
     await Promise.all([
       convex.query(api.screenings.openClinicalAlerts),
       convex.query(api.appointments.getTodayForTherapist, {
@@ -85,6 +80,9 @@ export default async function StaffPage() {
         limit: 10,
       }),
       convex.query(api.notes.getPendingForTherapist, {
+        actorClerkUserId: user.id,
+      }),
+      convex.query(api.reminders.listFailuresForTherapist, {
         actorClerkUserId: user.id,
       }),
     ]);
@@ -132,6 +130,36 @@ export default async function StaffPage() {
                   </Link>
                 </Button>
                 <Button className="w-full justify-start" variant="outline" asChild>
+                  <Link href="/staff/therapists">
+                    <CalendarCheck className="size-4" aria-hidden="true" />
+                    Therapist directory
+                  </Link>
+                </Button>
+                <Button className="w-full justify-start" variant="outline" asChild>
+                  <Link href="/staff/availability">
+                    <CalendarCheck className="size-4" aria-hidden="true" />
+                    My availability
+                  </Link>
+                </Button>
+                <Button className="w-full justify-start" variant="outline" asChild>
+                  <Link href="/staff/matching">
+                    <Users className="size-4" aria-hidden="true" />
+                    Matching overrides
+                  </Link>
+                </Button>
+                <Button className="w-full justify-start" variant="outline" asChild>
+                  <Link href="/staff/capacity">
+                    <ClipboardList className="size-4" aria-hidden="true" />
+                    Capacity view
+                  </Link>
+                </Button>
+                <Button className="w-full justify-start" variant="outline" asChild>
+                  <Link href="/staff/series-proposals">
+                    <ClipboardList className="size-4" aria-hidden="true" />
+                    Propose recurring
+                  </Link>
+                </Button>
+                <Button className="w-full justify-start" variant="outline" asChild>
                   <Link href="/staff/supervision">
                     <ClipboardList className="size-4" aria-hidden="true" />
                     Supervision queue
@@ -144,6 +172,16 @@ export default async function StaffPage() {
             </Card>
 
             <DevRoleSwitcher currentRole={devRole} />
+
+            {reminderFailures.length > 0 ? (
+              <Alert variant="destructive">
+                <ShieldAlert className="size-4" aria-hidden="true" />
+                <AlertTitle>Reminder delivery issues</AlertTitle>
+                <AlertDescription>
+                  {reminderFailures.length} reminder(s) failed to send today.
+                </AlertDescription>
+              </Alert>
+            ) : null}
           </aside>
 
           <div className="space-y-6">

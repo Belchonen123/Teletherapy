@@ -49,6 +49,8 @@ export default async function SettingsPage({
     appointmentReminders: boolean;
     billingNotifications: boolean;
     productUpdates: boolean;
+    quietHoursStartLocal?: string;
+    quietHoursEndLocal?: string;
   };
   const initialSettings: SettingsSnapshot = {
     preferredName:
@@ -63,6 +65,8 @@ export default async function SettingsPage({
     appointmentReminders: settings.appointmentReminders,
     billingNotifications: settings.billingNotifications,
     productUpdates: settings.productUpdates,
+    quietHoursStartLocal: settings.quietHoursStartLocal ?? "21:00",
+    quietHoursEndLocal: settings.quietHoursEndLocal ?? "08:00",
     emergencyContactName: settings.emergencyContactName ?? "",
     emergencyContactPhone: settings.emergencyContactPhone ?? "",
     emergencyContactRelationship: settings.emergencyContactRelationship ?? "",

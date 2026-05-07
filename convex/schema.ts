@@ -45,6 +45,9 @@ export default defineSchema({
     licenseState: v.optional(v.string()),
     licenseExpiresAt: v.optional(v.string()),
     npiNumber: v.optional(v.string()),
+    expoPushToken: v.optional(v.string()),
+    quietHoursStartLocal: v.optional(v.string()), // "HH:mm" (default 21:00)
+    quietHoursEndLocal: v.optional(v.string()), // "HH:mm" (default 08:00)
     deletionRequestedAt: v.optional(v.number()),
     deletionReason: v.optional(v.string()),
     deletionStatus: v.optional(
@@ -57,7 +60,9 @@ export default defineSchema({
     ),
     createdAt: v.number(),
     updatedAt: v.number(),
-  }).index("by_clerk_user_id", ["clerkUserId"]),
+  })
+    .index("by_clerk_user_id", ["clerkUserId"])
+    .index("by_phone", ["phone"]),
 
   dataExportRequests: defineTable({
     clerkUserId: v.string(),
@@ -605,6 +610,8 @@ export default defineSchema({
     rescheduledAt: v.optional(v.number()),
     policyOverrideByClerkUserId: v.optional(v.string()),
     policyOverrideReason: v.optional(v.string()),
+    patientConfirmedAt: v.optional(v.number()),
+    patientConfirmationSource: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -625,6 +632,9 @@ export default defineSchema({
       v.literal("late_cancel"),
       v.literal("same_day_reschedule"),
       v.literal("policy_override"),
+      v.literal("patient_confirmed"),
+      v.literal("patient_requested_reschedule"),
+      v.literal("reminder_sent"),
     ),
     reason: v.optional(
       v.union(
@@ -752,6 +762,29 @@ export default defineSchema({
     allowTherapistOverride: v.boolean(),
     updatedAt: v.number(),
   }).index("by_key", ["key"]),
+
+  notificationDeliveries: defineTable({
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    kind: v.string(), // e.g., "24h", "1h", "start", "join_10m", "risk_extra"
+    channel: v.union(v.literal("sms"), v.literal("email"), v.literal("push")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("sent"),
+      v.literal("skipped"),
+      v.literal("failed"),
+    ),
+    scheduledFor: v.number(),
+    sentAt: v.optional(v.number()),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_appointment_kind_channel", ["appointmentId", "kind", "channel"])
+    .index("by_therapist_status_scheduled", ["therapistId", "status", "scheduledFor"])
+    .index("by_patient_status_scheduled", ["patientId", "status", "scheduledFor"])
+    .index("by_status_scheduled", ["status", "scheduledFor"]),
 
   appointmentSeries: defineTable({
     seriesId: v.string(),

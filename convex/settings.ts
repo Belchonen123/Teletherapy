@@ -18,6 +18,8 @@ const settingsPatch = v.object({
   appointmentReminders: v.optional(v.boolean()),
   billingNotifications: v.optional(v.boolean()),
   productUpdates: v.optional(v.boolean()),
+  quietHoursStartLocal: v.optional(v.string()),
+  quietHoursEndLocal: v.optional(v.string()),
   emergencyContactName: v.optional(v.string()),
   emergencyContactPhone: v.optional(v.string()),
   emergencyContactRelationship: v.optional(v.string()),
@@ -47,11 +49,14 @@ function defaultSettings(clerkUserId: string) {
 
   return {
     clerkUserId,
+    timezone: undefined,
     notificationEmail: true,
     notificationSms: false,
     appointmentReminders: true,
     billingNotifications: true,
     productUpdates: false,
+    quietHoursStartLocal: "21:00",
+    quietHoursEndLocal: "08:00",
     deletionStatus: "not_requested" as const,
     createdAt: now,
     updatedAt: now,
