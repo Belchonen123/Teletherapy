@@ -828,6 +828,7 @@ export default defineSchema({
     weekday: v.number(), // 0..6 local
     timeLocal: v.string(), // HH:mm local
     weeks: v.number(),
+    intervalWeeks: v.optional(v.number()), // 1=weekly (default), 2=biweekly, etc.
     durationMinutes: v.number(),
     visitType: v.union(
       v.literal("initial"),
@@ -856,6 +857,7 @@ export default defineSchema({
     weekday: v.number(),
     timeLocal: v.string(),
     weeks: v.number(),
+    intervalWeeks: v.optional(v.number()), // 1=weekly (default), 2=biweekly, etc.
     durationMinutes: v.number(),
     visitType: v.union(
       v.literal("initial"),
@@ -1178,6 +1180,42 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   }).index("by_therapist_status", ["therapistId", "status"]),
+
+  sessionHandoffs: defineTable({
+    sessionId: v.id("sessions"),
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    status: v.union(v.literal("in_progress"), v.literal("completed")),
+
+    // Checklist state
+    noteDrafted: v.boolean(),
+    billingCaptured: v.boolean(),
+    nextVisitScheduled: v.boolean(),
+    homeworkAssigned: v.boolean(),
+    recapSent: v.boolean(),
+
+    // Handoff data
+    noteDraft: v.optional(v.string()),
+    homework: v.optional(v.string()),
+    billingCptCode: v.optional(v.string()),
+    billingUnitsOrMinutes: v.optional(v.number()),
+    recapDraft: v.optional(v.string()),
+    recapFinal: v.optional(v.string()),
+
+    // Booking proposal (optional)
+    cadence: v.optional(v.union(v.literal("weekly"), v.literal("biweekly"))),
+    proposedRecurringId: v.optional(v.string()), // recurringSeriesProposals.proposalId
+
+    startedAt: v.number(),
+    completedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_session", ["sessionId"])
+    .index("by_therapist_status", ["therapistId", "status", "updatedAt"])
+    .index("by_status", ["status", "updatedAt"])
+    .index("by_patient", ["patientId", "updatedAt"]),
 
   fileAssets: defineTable({
     ownerType: v.union(
