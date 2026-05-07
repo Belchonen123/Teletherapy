@@ -1,0 +1,88 @@
+import { currentUser } from "@clerk/nextjs/server";
+import { ClipboardList, HeartPulse, RotateCcw } from "lucide-react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
+export default async function DashboardPage() {
+  const user = await currentUser();
+
+  if (!user) {
+    redirect("/sign-in");
+  }
+
+  return (
+    <main className="min-h-screen bg-background px-4 py-6 text-foreground sm:px-6">
+      <section className="mx-auto max-w-6xl space-y-6">
+        <div className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <Badge className="mb-3 bg-accent text-accent-foreground hover:bg-accent">
+              Patient dashboard
+            </Badge>
+            <h1 className="text-3xl font-semibold tracking-normal sm:text-4xl">
+              Your care tasks
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+              Intake, screenings, and follow-up tasks live here so the clinic
+              can keep your care moving without making you repeat yourself.
+            </p>
+          </div>
+          <Button asChild variant="outline">
+            <Link href="/account">Account home</Link>
+          </Button>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <div className="mb-2 flex size-10 items-center justify-center rounded-md bg-muted text-primary">
+                <ClipboardList className="size-5" aria-hidden="true" />
+              </div>
+              <CardTitle>PHQ-9 depression screening</CardTitle>
+              <CardDescription>
+                A short check-in about the last two weeks. You can take it now
+                or re-administer it later when your clinic asks for an updated
+                score.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild>
+                <Link href="/patient/screenings/phq9">
+                  <RotateCcw className="size-4" aria-hidden="true" />
+                  Take PHQ-9
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="mb-2 flex size-10 items-center justify-center rounded-md bg-muted text-primary">
+                <HeartPulse className="size-5" aria-hidden="true" />
+              </div>
+              <CardTitle>Clinical follow-up</CardTitle>
+              <CardDescription>
+                Screenings are time-stamped and saved to your chart so your care
+                team can compare progress over time.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild variant="outline">
+                <Link href="/patient/register">Continue intake</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+    </main>
+  );
+}

@@ -129,6 +129,60 @@ export default defineSchema({
     .index("by_clerk_user_id", ["clerkUserId"])
     .index("by_form_type", ["clerkUserId", "formType"]),
 
+  screenings: defineTable({
+    clerkUserId: v.string(),
+    patientId: v.id("patients"),
+    screeningType: v.literal("phq9"),
+    responses: v.array(
+      v.object({
+        questionId: v.string(),
+        score: v.number(),
+      }),
+    ),
+    totalScore: v.number(),
+    severity: v.union(
+      v.literal("minimal"),
+      v.literal("mild"),
+      v.literal("moderate"),
+      v.literal("moderately_severe"),
+      v.literal("severe"),
+    ),
+    interpretation: v.string(),
+    q9Score: v.number(),
+    highRisk: v.boolean(),
+    completedAt: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "completedAt"])
+    .index("by_clerk_user_id", ["clerkUserId", "completedAt"])
+    .index("by_severity", ["severity", "completedAt"])
+    .index("by_high_risk", ["highRisk", "completedAt"]),
+
+  clinicalAlerts: defineTable({
+    clerkUserId: v.string(),
+    patientId: v.id("patients"),
+    screeningId: v.optional(v.id("screenings")),
+    alertType: v.literal("phq9_q9_positive"),
+    severity: v.union(v.literal("high"), v.literal("urgent")),
+    status: v.union(
+      v.literal("open"),
+      v.literal("acknowledged"),
+      v.literal("resolved"),
+    ),
+    message: v.string(),
+    q9Score: v.number(),
+    totalScore: v.optional(v.number()),
+    triggeredAt: v.number(),
+    acknowledgedAt: v.optional(v.number()),
+    resolvedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "triggeredAt"])
+    .index("by_status", ["status", "triggeredAt"])
+    .index("by_clerk_user_id", ["clerkUserId", "triggeredAt"]),
+
   clerkWebhookEvents: defineTable({
     eventId: v.string(),
     eventType: v.string(),
