@@ -1,6 +1,7 @@
 import { CalendarPlus, ListChecks, Search } from "lucide-react";
 import Link from "next/link";
 
+import { AddTherapistDialog } from "@/components/staff/add-therapist-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -111,12 +112,15 @@ export default async function StaffTherapistsPage() {
           <CardHeader>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle>Therapist directory</CardTitle>
-              <Button asChild variant="outline">
-                <Link href="/patient/find-care">
-                  <Search className="mr-2 size-4" aria-hidden="true" />
-                  Browse patient directory
-                </Link>
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <AddTherapistDialog canCreate={role === "admin" || role === "supervisor"} />
+                <Button asChild variant="outline">
+                  <Link href="/patient/find-care">
+                    <Search className="mr-2 size-4" aria-hidden="true" />
+                    Browse patient directory
+                  </Link>
+                </Button>
+              </div>
             </div>
           </CardHeader>
           <CardContent>

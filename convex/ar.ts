@@ -22,6 +22,13 @@ function isStaff(role: AppRole) {
   return role === "therapist" || role === "supervisor" || role === "admin";
 }
 
+const appRole = v.union(
+  v.literal("patient"),
+  v.literal("therapist"),
+  v.literal("supervisor"),
+  v.literal("admin"),
+);
+
 async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
   return await ctx.db
     .query("appUsers")
@@ -187,12 +194,14 @@ async function computeArSummary(ctx: QueryCtx, timelyFilingRiskDays: number) {
 export const getSummary = query({
   args: {
     actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
     timelyFilingRiskDays: v.optional(v.number()), // highlight claims older than this
   },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return null;
-    if (!isStaff(actor.role as AppRole))
+    const effectiveRole = (args.devRole ?? actor.role) as AppRole;
+    if (!isStaff(effectiveRole))
       throw new ConvexError("Not authorized.");
 
     const timelyRiskDays = Math.max(
@@ -206,6 +215,7 @@ export const getSummary = query({
 export const listClaimsForCell = query({
   args: {
     actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
     payerName: v.string(),
     bucket: v.union(
       v.literal("0_30"),
@@ -218,7 +228,8 @@ export const listClaimsForCell = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    if (!isStaff(actor.role as AppRole))
+    const effectiveRole = (args.devRole ?? actor.role) as AppRole;
+    if (!isStaff(effectiveRole))
       throw new ConvexError("Not authorized.");
 
     const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 50)));

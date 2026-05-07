@@ -871,6 +871,69 @@ export const updateAdminComplianceFields = mutation({
   },
 });
 
+export const createTherapistProfile = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    displayName: v.string(),
+    email: v.string(),
+    shortBio: v.optional(v.string()),
+    bio: v.optional(v.string()),
+    credentials: v.optional(v.string()),
+    treatmentApproach: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const actor = await getAppUser(ctx, args.actorClerkUserId);
+
+    if (!actor || actor.deletedAt) {
+      throw new ConvexError("Authentication required.");
+    }
+
+    if (actor.role !== "admin" && actor.role !== "supervisor") {
+      throw new ConvexError("Only supervisors or admins can add therapists.");
+    }
+
+    const displayName = args.displayName.trim();
+    const email = args.email.trim().toLowerCase();
+
+    if (!displayName) {
+      throw new ConvexError("Display name is required.");
+    }
+
+    if (!email || !email.includes("@")) {
+      throw new ConvexError("A valid email is required.");
+    }
+
+    const existing = await ctx.db
+      .query("therapists")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .unique();
+
+    if (existing) {
+      return { therapistId: existing._id, created: false as const };
+    }
+
+    const now = Date.now();
+    const therapistId = await ctx.db.insert("therapists", {
+      displayName,
+      email,
+      shortBio: args.shortBio?.trim() || undefined,
+      bio: args.bio?.trim() || undefined,
+      credentials: args.credentials?.trim() || undefined,
+      treatmentApproach: args.treatmentApproach?.trim() || undefined,
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await audit(ctx, args.actorClerkUserId, "therapist.created", therapistId, {
+      email,
+      displayName,
+    });
+
+    return { therapistId, created: true as const };
+  },
+});
+
 export const setProfilePhotoAsset = mutation({
   args: {
     actorClerkUserId: v.string(),

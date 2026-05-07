@@ -5,7 +5,7 @@ import { BarChart3, Download, ShieldAlert, TrendingUp } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
-import { getCurrentRole } from "@/lib/auth/server";
+import { getCurrentRole, getDevRoleOverride } from "@/lib/auth/server";
 import { isStaffRole } from "@/lib/auth/roles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,11 +16,13 @@ export default async function BillingArPage() {
   const user = await currentUser();
   if (!user) redirect("/staff/sign-in");
   const role = await getCurrentRole();
+  const devRole = await getDevRoleOverride();
   if (!role || !isStaffRole(role)) redirect("/account");
 
   const convex = getConvexServerClient();
   const summary = await convex.query(api.ar.getSummary, {
     actorClerkUserId: user.id,
+    devRole,
   });
 
   return (
