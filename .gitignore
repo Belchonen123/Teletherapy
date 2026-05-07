@@ -30,6 +30,11 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 .codex-dev-*.log
+.codex-start-*.log
+.codex-start-*.err.log
+.devserver*.log
+CODE_REVIEW_EXPORT.md
+/logs/
 
 # env files (can opt-in for committing if needed)
 .env*
