@@ -56,4 +56,12 @@ crons.daily(
   {},
 );
 
+// Daily follow-up for prior auth packets with no response after 7 days.
+crons.daily(
+  "prior-auth-followup",
+  { hourUTC: 15, minuteUTC: 30 },
+  internal.authorizationBot.internalFollowUpNoResponse,
+  {},
+);
+
 export default crons;

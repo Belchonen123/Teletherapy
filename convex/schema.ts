@@ -1793,6 +1793,7 @@ export default defineSchema({
       v.literal("session_recording"),
       v.literal("income_document"),
       v.literal("superbill"),
+      v.literal("prior_auth_packet"),
       v.literal("credentialing_cv"),
       v.literal("credentialing_license"),
       v.literal("credentialing_malpractice"),
@@ -1806,6 +1807,67 @@ export default defineSchema({
   })
     .index("by_owner", ["ownerType", "ownerId"])
     .index("by_file_kind", ["fileKind"]),
+
+  priorAuthPackets: defineTable({
+    authorizationId: v.id("authorizations"),
+    patientId: v.id("patients"),
+    payerName: v.string(),
+    state: v.string(),
+    submissionChannel: v.union(
+      v.literal("fax"),
+      v.literal("portal"),
+      v.literal("manual"),
+    ),
+    payerPortalUrl: v.optional(v.union(v.string(), v.null())),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("submitted"),
+      v.literal("decided"),
+    ),
+    aiUsed: v.boolean(),
+    promptVersion: v.string(),
+    encryptedMedicalNecessityDraft: v.optional(v.string()),
+    pdfStorageId: v.optional(v.union(v.id("_storage"), v.null())),
+    packetFileAssetId: v.optional(v.union(v.id("fileAssets"), v.null())),
+    pdfError: v.optional(v.union(v.string(), v.null())),
+    submissionReference: v.optional(v.union(v.string(), v.null())),
+    submittedAt: v.optional(v.union(v.number(), v.null())),
+    decidedAt: v.optional(v.union(v.number(), v.null())),
+    outcome: v.optional(
+      v.union(
+        v.literal("approved"),
+        v.literal("denied"),
+        v.literal("partial"),
+        v.null(),
+      ),
+    ),
+    denialReason: v.optional(v.union(v.string(), v.null())),
+    lastFollowUpAt: v.optional(v.union(v.number(), v.null())),
+    createdByClerkUserId: v.string(),
+    updatedByClerkUserId: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_created_at", ["createdAt"])
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_authorization", ["authorizationId", "createdAt"])
+    .index("by_status_updatedAt", ["status", "updatedAt"])
+    .index("by_payer_outcome", ["payerName", "outcome", "decidedAt"]),
+
+  priorAuthPacketEvents: defineTable({
+    packetId: v.id("priorAuthPackets"),
+    actorClerkUserId: v.string(),
+    eventType: v.union(
+      v.literal("submitted"),
+      v.literal("decided"),
+      v.literal("follow_up_sent"),
+      v.literal("note"),
+    ),
+    note: v.optional(v.union(v.string(), v.null())),
+    createdAt: v.number(),
+  })
+    .index("by_packet", ["packetId", "createdAt"])
+    .index("by_created_at", ["createdAt"]),
 
   providerCredentialingProfiles: defineTable({
     therapistId: v.id("therapists"),

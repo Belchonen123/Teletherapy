@@ -41,6 +41,11 @@ export default async function StaffAuthBillingPage() {
           <Button asChild variant="outline">
             <Link href="/staff">Back to dashboard</Link>
           </Button>
+          <Button asChild variant="outline">
+            <Link href="/staff/billing/authorizations/bot">
+              Authorization Bot
+            </Link>
+          </Button>
         </div>
 
         <Card className="p-4">

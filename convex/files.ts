@@ -24,6 +24,7 @@ export const attachStoredFile = mutation({
       v.literal("treatment_plan"),
       v.literal("mandatory_report"),
       v.literal("session_recording"),
+      v.literal("prior_auth_packet"),
       v.literal("credentialing_cv"),
       v.literal("credentialing_license"),
       v.literal("credentialing_malpractice"),
