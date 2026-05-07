@@ -6,6 +6,20 @@ sets up the application shell, shared UI system, backend folder, and repository
 hygiene needed before building patient, provider, scheduling, documentation, and
 session workflows.
 
+## PHI And HIPAA Notice
+
+This codebase is intended for workflows that may handle protected health
+information (PHI). Do not use it with real patient data until the HIPAA launch
+blockers in `compliance/checklist.md` are complete, including signed BAAs,
+vendor scope review, production backup verification, access controls, audit log
+coverage, and breach response procedures.
+
+Contributors with access to PHI, production systems, production backups, or
+customer clinical environments must complete the required confidentiality,
+workforce, or BAA process before access. Keep PHI out of commits, issues, pull
+requests, local seeds, logs, analytics, support tickets, screenshots, and AI
+prompts unless a covered workflow is explicitly approved.
+
 ## Stack
 
 - Next.js 15 with the App Router
@@ -42,9 +56,20 @@ public/      Static assets
 
 ## Compliance Baseline
 
-This scaffold is built for privacy-first development. Future features should
-keep PHI out of logs, enforce authorization in server-side code, document data
-retention decisions, and use environment variables for every secret.
+This scaffold is built for privacy-first development. Compliance is tracked as a
+first-class repo area in `compliance/`, including:
+
+- HIPAA readiness checklist: `compliance/checklist.md`
+- Vendor inventory and BAA status: `compliance/vendors.md`
+- Backups, point-in-time recovery planning, RTO, and RPO:
+  `compliance/backups-and-recovery.md`
+- Breach response runbook: `compliance/breach-response.md`
+- Retention policy placeholder: `compliance/retention-policy.md`
+- Data Processing Agreement template: `compliance/dpa-template.md`
+
+Future features should keep PHI out of logs, enforce authorization in
+server-side code, document retention decisions, and use environment variables
+for every secret.
 
 ## Convex
 
@@ -77,7 +102,8 @@ recordings, and other clinical documents.
 
 ## Compliance Checklist
 
-See `docs/compliance-checklist.md`.
+See `compliance/checklist.md`. The older `docs/compliance-checklist.md` now
+points to the compliance folder.
 
 ## Authentication
 
