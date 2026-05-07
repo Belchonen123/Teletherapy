@@ -1570,6 +1570,11 @@ export default defineSchema({
       v.literal("session_recording"),
       v.literal("income_document"),
       v.literal("superbill"),
+      v.literal("credentialing_cv"),
+      v.literal("credentialing_license"),
+      v.literal("credentialing_malpractice"),
+      v.literal("credentialing_w9"),
+      v.literal("credentialing_packet"),
       v.literal("other"),
     ),
     displayName: v.string(),
@@ -1578,6 +1583,128 @@ export default defineSchema({
   })
     .index("by_owner", ["ownerType", "ownerId"])
     .index("by_file_kind", ["fileKind"]),
+
+  providerCredentialingProfiles: defineTable({
+    therapistId: v.id("therapists"),
+    // Documents (stored as fileAssets so they can be securely downloaded via Convex storage).
+    cvFileAssetId: v.optional(v.id("fileAssets")),
+    w9FileAssetId: v.optional(v.id("fileAssets")),
+    licenseFileAssetId: v.optional(v.id("fileAssets")),
+    malpracticeFileAssetId: v.optional(v.id("fileAssets")),
+    // Metadata that credentialing workflows often require.
+    caqhId: v.optional(v.string()),
+    caqhAttestationDueAt: v.optional(v.number()),
+    malpracticePolicyNumber: v.optional(v.string()),
+    malpracticeCarrier: v.optional(v.string()),
+    updatedByClerkUserId: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_therapist", ["therapistId", "updatedAt"])
+    .index("by_updated_at", ["updatedAt"]),
+
+  providerCredentialingDeadlines: defineTable({
+    therapistId: v.id("therapists"),
+    kind: v.union(
+      v.literal("license_expiration"),
+      v.literal("caqh_attestation"),
+      v.literal("malpractice_renewal"),
+      v.literal("medicaid_revalidation"),
+      v.literal("panel_recredentialing"),
+      v.literal("custom"),
+    ),
+    stateCode: v.optional(v.string()), // state-specific requirements
+    payerName: v.optional(v.string()), // for payer-specific windows
+    title: v.string(),
+    dueAt: v.number(),
+    status: v.union(v.literal("open"), v.literal("completed"), v.literal("dismissed")),
+    completedAt: v.optional(v.number()),
+    completedByClerkUserId: v.optional(v.string()),
+    // JSON array of levels already notified: [90,60,30,7,1]
+    notifiedLevelsJson: v.string(),
+    lastNotifiedAt: v.optional(v.number()),
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_due", ["status", "dueAt"])
+    .index("by_therapist_due", ["therapistId", "status", "dueAt"])
+    .index("by_payer_due", ["payerName", "status", "dueAt"]),
+
+  providerPayerCredentials: defineTable({
+    therapistId: v.id("therapists"),
+    payerName: v.string(),
+    stateCode: v.optional(v.string()),
+    status: v.union(
+      v.literal("not_started"),
+      v.literal("submitted"),
+      v.literal("in_review"),
+      v.literal("awaiting_documentation"),
+      v.literal("approved"),
+      v.literal("denied"),
+      v.literal("expired"),
+    ),
+    effectiveAt: v.optional(v.number()),
+    expiresAt: v.optional(v.number()),
+    notes: v.optional(v.string()),
+    updatedByClerkUserId: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_payer", ["payerName", "status", "updatedAt"])
+    .index("by_therapist", ["therapistId", "payerName"])
+    .index("by_status", ["status", "updatedAt"]),
+
+  credentialingApplications: defineTable({
+    therapistId: v.id("therapists"),
+    payerName: v.string(),
+    stateCode: v.optional(v.string()),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("submitted"),
+      v.literal("in_review"),
+      v.literal("approved"),
+      v.literal("denied"),
+      v.literal("awaiting_documentation"),
+    ),
+    portalUrl: v.optional(v.string()),
+    submittedAt: v.optional(v.number()),
+    decidedAt: v.optional(v.number()),
+    lastTouchedAt: v.number(),
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_therapist", ["therapistId", "updatedAt"])
+    .index("by_payer", ["payerName", "status", "updatedAt"])
+    .index("by_status", ["status", "updatedAt"])
+    .index("by_updated_at", ["updatedAt"]),
+
+  credentialingApplicationEvents: defineTable({
+    applicationId: v.id("credentialingApplications"),
+    therapistId: v.id("therapists"),
+    actorClerkUserId: v.string(),
+    eventType: v.string(), // status_changed, note_added, autofill_started, packet_generated, etc.
+    metadataJson: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_application", ["applicationId", "createdAt"])
+    .index("by_therapist", ["therapistId", "createdAt"])
+    .index("by_created_at", ["createdAt"]),
+
+  credentialingPackets: defineTable({
+    therapistId: v.id("therapists"),
+    payerName: v.optional(v.string()),
+    status: v.union(v.literal("pending"), v.literal("ready"), v.literal("failed")),
+    token: v.string(),
+    fileAssetId: v.optional(v.id("fileAssets")),
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_therapist", ["therapistId", "createdAt"])
+    .index("by_token", ["token"])
+    .index("by_status", ["status", "updatedAt"]),
 
   homeworkTemplates: defineTable({
     key: v.string(), // stable key (e.g., "cbt_thought_record")

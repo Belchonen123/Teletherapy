@@ -19,4 +19,7 @@ crons.daily("homework-reminders", { hourUTC: 16, minuteUTC: 0 }, internal.homewo
 // We keep this on a daily schedule because Convex cron helpers are day/time based here.
 crons.daily("billing-scrub-weekly-impact", { hourUTC: 12, minuteUTC: 30 }, internal.billingBot.internalCaptureWeeklyReport, {});
 
+// Daily credentialing deadline monitoring + escalation reminders.
+crons.daily("credentialing-deadline-monitor", { hourUTC: 11, minuteUTC: 30 }, internal.credentialing.internalDailyDeadlineCheck, {});
+
 export default crons;

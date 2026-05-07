@@ -20,6 +20,7 @@ import type * as billingBot from "../billingBot.js";
 import type * as bookings from "../bookings.js";
 import type * as claims from "../claims.js";
 import type * as consents from "../consents.js";
+import type * as credentialing from "../credentialing.js";
 import type * as crisis from "../crisis.js";
 import type * as crisisClassifier from "../crisisClassifier.js";
 import type * as crons from "../crons.js";
@@ -90,6 +91,7 @@ declare const fullApi: ApiFromModules<{
   bookings: typeof bookings;
   claims: typeof claims;
   consents: typeof consents;
+  credentialing: typeof credentialing;
   crisis: typeof crisis;
   crisisClassifier: typeof crisisClassifier;
   crons: typeof crons;

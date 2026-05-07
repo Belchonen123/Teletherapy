@@ -100,8 +100,11 @@ async function summarizeDenialsForPayer(ctx: QueryCtx | MutationCtx, payerName: 
 }
 
 function deterministicScrub(args: {
+  payerName: string | null;
+  credentialsByTherapist: Map<string, { status: string; expiresAt?: number | null } | null>;
   charges: Array<{
     _id: Id<"charges">;
+    therapistId: Id<"therapists">;
     cpt: string;
     icd10: string[];
     modifiers: string[];
@@ -175,6 +178,25 @@ function deterministicScrub(args: {
         message: `Date of service is ${daysSinceDos} days old (approaching ${timelyFilingDays}). Prioritize submission.`,
         chargeId: cid,
       });
+    }
+
+    if (args.payerName) {
+      const cred = args.credentialsByTherapist.get(String(c.therapistId)) ?? null;
+      if (!cred || cred.status !== "approved") {
+        findings.push({
+          severity: "blocker",
+          code: "PROVIDER_NOT_CREDENTIALED",
+          message: `Provider is not credentialed/approved for payer "${args.payerName}". This will likely block billing.`,
+          chargeId: cid,
+        });
+      } else if (typeof cred.expiresAt === "number" && cred.expiresAt < now) {
+        findings.push({
+          severity: "blocker",
+          code: "PROVIDER_CREDENTIAL_EXPIRED",
+          message: `Provider credential for payer "${args.payerName}" is expired.`,
+          chargeId: cid,
+        });
+      }
     }
   }
 
@@ -337,10 +359,31 @@ export const runScrub = mutation({
     const payerRules = payerName ? await loadPayerRules(ctx, payerName) : null;
     const denialSummary = payerName ? await summarizeDenialsForPayer(ctx, payerName) : null;
 
+    const credentialsByTherapist = new Map<string, { status: string; expiresAt?: number | null } | null>();
+    if (payerName) {
+      const therapistIds = Array.from(new Set(approved.map((c) => c.therapistId)));
+      const creds = await Promise.all(
+        therapistIds.map(async (tid) => {
+          const row = await ctx.db
+            .query("providerPayerCredentials")
+            .withIndex("by_therapist", (q) => q.eq("therapistId", tid).eq("payerName", payerName))
+            .unique();
+          return { tid: String(tid), row };
+        }),
+      );
+      creds.forEach((c) =>
+        credentialsByTherapist.set(
+          c.tid,
+          c.row ? { status: c.row.status, expiresAt: c.row.expiresAt ?? null } : null,
+        ),
+      );
+    }
+
     const chargeInput = approved.map((c) => {
       const appt = apptByCharge.get(String(c._id));
       return {
         _id: c._id,
+        therapistId: c.therapistId,
         cpt: c.cpt,
         icd10: c.icd10 ?? [],
         modifiers: c.modifiers ?? [],
@@ -353,7 +396,7 @@ export const runScrub = mutation({
     });
 
     const findings: ScrubFinding[] = [];
-    findings.push(...deterministicScrub({ charges: chargeInput }));
+    findings.push(...deterministicScrub({ payerName, credentialsByTherapist, charges: chargeInput }));
 
     let aiEnabled = false;
     let aiModel: string | undefined;

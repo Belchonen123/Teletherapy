@@ -322,6 +322,14 @@ export const listForDirectory = query({
   },
 });
 
+// Internal helper for system automation (credentialing reminders, packets, etc.)
+export const getByIdInternal = query({
+  args: { therapistId: v.id("therapists") },
+  handler: async (ctx, args) => {
+    return await ctx.db.get(args.therapistId);
+  },
+});
+
 export const listForManagement = query({
   args: {
     actorClerkUserId: v.string(),
