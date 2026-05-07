@@ -132,7 +132,7 @@ export default defineSchema({
   screenings: defineTable({
     clerkUserId: v.string(),
     patientId: v.id("patients"),
-    screeningType: v.literal("phq9"),
+    screeningType: v.union(v.literal("phq9"), v.literal("gad7")),
     responses: v.array(
       v.object({
         questionId: v.string(),
@@ -150,14 +150,38 @@ export default defineSchema({
     interpretation: v.string(),
     q9Score: v.number(),
     highRisk: v.boolean(),
+    durationMs: v.optional(v.number()),
+    assignmentId: v.optional(v.id("screeningAssignments")),
     completedAt: v.number(),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_patient", ["patientId", "completedAt"])
     .index("by_clerk_user_id", ["clerkUserId", "completedAt"])
+    .index("by_type", ["screeningType", "completedAt"])
+    .index("by_patient_type", ["patientId", "screeningType", "completedAt"])
     .index("by_severity", ["severity", "completedAt"])
     .index("by_high_risk", ["highRisk", "completedAt"]),
+
+  screeningAssignments: defineTable({
+    patientId: v.id("patients"),
+    patientClerkUserId: v.optional(v.string()),
+    screeningType: v.union(v.literal("phq9"), v.literal("gad7")),
+    assignedByClerkUserId: v.string(),
+    status: v.union(
+      v.literal("assigned"),
+      v.literal("completed"),
+      v.literal("cancelled"),
+    ),
+    reason: v.optional(v.string()),
+    assignedAt: v.number(),
+    completedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "assignedAt"])
+    .index("by_patient_status", ["patientId", "status", "assignedAt"])
+    .index("by_assigned_by", ["assignedByClerkUserId", "assignedAt"]),
 
   clinicalAlerts: defineTable({
     clerkUserId: v.string(),

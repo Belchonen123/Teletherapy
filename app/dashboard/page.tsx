@@ -69,15 +69,18 @@ export default async function DashboardPage() {
               <div className="mb-2 flex size-10 items-center justify-center rounded-md bg-muted text-primary">
                 <HeartPulse className="size-5" aria-hidden="true" />
               </div>
-              <CardTitle>Clinical follow-up</CardTitle>
+              <CardTitle>GAD-7 anxiety screening</CardTitle>
               <CardDescription>
-                Screenings are time-stamped and saved to your chart so your care
-                team can compare progress over time.
+                A standalone anxiety check-in that can also be included in the
+                broader intake battery.
               </CardDescription>
             </CardHeader>
             <CardContent>
               <Button asChild variant="outline">
-                <Link href="/patient/register">Continue intake</Link>
+                <Link href="/patient/screenings/gad7">
+                  <RotateCcw className="size-4" aria-hidden="true" />
+                  Take GAD-7
+                </Link>
               </Button>
             </CardContent>
           </Card>
