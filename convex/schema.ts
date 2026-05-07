@@ -1255,6 +1255,48 @@ export default defineSchema({
     .index("by_patient", ["patientId", "createdAt"])
     .index("by_therapist", ["therapistId", "createdAt"]),
 
+  billingCodeSelections: defineTable({
+    appointmentId: v.id("appointments"),
+    sessionId: v.optional(v.id("sessions")),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    selectedByClerkUserId: v.string(),
+    selectedByRole: v.union(v.literal("therapist"), v.literal("billing_staff"), v.literal("supervisor"), v.literal("admin")),
+    // Primary CPT + modifiers/POS
+    cpt: v.string(),
+    modifier95: v.boolean(),
+    pos: v.union(v.literal("02"), v.literal("10")),
+    // Add-ons (starter set)
+    addOn90785: v.boolean(),
+    addOn99354: v.boolean(),
+    // Context
+    modality: v.union(v.literal("telehealth"), v.literal("in_person")),
+    visitType: v.union(v.literal("initial"), v.literal("individual"), v.literal("family"), v.literal("group")),
+    minutes: v.number(),
+    participantCount: v.number(),
+    medicaidState: v.optional(v.string()),
+    // Denial risk flags shown at selection time (non-PHI).
+    denialRiskFlags: v.array(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_appointment", ["appointmentId", "createdAt"])
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_therapist", ["therapistId", "createdAt"]),
+
+  billingClaimEvents: defineTable({
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    eventType: v.union(v.literal("submitted"), v.literal("paid"), v.literal("denied")),
+    cpt: v.optional(v.string()),
+    modifier95: v.optional(v.boolean()),
+    pos: v.optional(v.string()),
+    denialReason: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_appointment", ["appointmentId", "createdAt"])
+    .index("by_event_type", ["eventType", "createdAt"]),
+
   therapistPatientAssignments: defineTable({
     therapistId: v.id("therapists"),
     patientId: v.id("patients"),
@@ -1302,6 +1344,11 @@ export default defineSchema({
     homework: v.optional(v.string()),
     billingCptCode: v.optional(v.string()),
     billingUnitsOrMinutes: v.optional(v.number()),
+    billingModifier95: v.optional(v.boolean()),
+    billingPosCode: v.optional(v.union(v.literal("02"), v.literal("10"))),
+    billingAddOn90785: v.optional(v.boolean()),
+    billingAddOn99354: v.optional(v.boolean()),
+    billingDenialRiskFlags: v.optional(v.array(v.string())),
     recapDraft: v.optional(v.string()),
     recapFinal: v.optional(v.string()),
 
@@ -1319,6 +1366,80 @@ export default defineSchema({
     .index("by_status", ["status", "updatedAt"])
     .index("by_patient", ["patientId", "updatedAt"]),
 
+  treatmentPlans: defineTable({
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    status: v.union(v.literal("draft"), v.literal("active"), v.literal("superseded")),
+    version: v.number(),
+    title: v.string(),
+    summary: v.optional(v.string()),
+    diagnoses: v.optional(v.array(v.string())), // ICD-10 strings (e.g., "F41.1")
+    effectiveAt: v.optional(v.number()),
+    nextReviewDueAt: v.optional(v.number()),
+    lastReviewedAt: v.optional(v.number()),
+    requiresPatientAcknowledgment: v.boolean(),
+    patientAcknowledgedAt: v.optional(v.number()),
+    patientAcknowledgmentPdfStorageId: v.optional(v.id("_storage")),
+    patientAcknowledgmentFileAssetId: v.optional(v.id("fileAssets")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_patient_status", ["patientId", "status", "updatedAt"])
+    .index("by_therapist_status", ["therapistId", "status", "updatedAt"]),
+
+  treatmentPlanGoals: defineTable({
+    planId: v.id("treatmentPlans"),
+    patientId: v.id("patients"),
+    title: v.string(),
+    measure: v.optional(v.string()), // e.g., "PHQ-9 score", "panic attacks/week"
+    baseline: v.optional(v.string()),
+    target: v.optional(v.string()),
+    targetDate: v.optional(v.number()),
+    modalities: v.optional(v.array(v.string())), // e.g., ["CBT"]
+    frequency: v.optional(v.string()), // human label (weekly, biweekly, etc.)
+    status: v.union(
+      v.literal("in_progress"),
+      v.literal("achieved"),
+      v.literal("modified"),
+      v.literal("discontinued"),
+    ),
+    statusReason: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_plan", ["planId", "createdAt"])
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_plan_status", ["planId", "status", "updatedAt"]),
+
+  treatmentGoalProgressEvents: defineTable({
+    goalId: v.id("treatmentPlanGoals"),
+    planId: v.id("treatmentPlans"),
+    patientId: v.id("patients"),
+    actorClerkUserId: v.string(),
+    kind: v.union(v.literal("note"), v.literal("status_change"), v.literal("screening_snapshot")),
+    narrative: v.optional(v.string()),
+    screeningType: v.optional(v.string()), // e.g. "phq9", "gad7"
+    screeningScore: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_goal", ["goalId", "createdAt"])
+    .index("by_plan", ["planId", "createdAt"])
+    .index("by_patient", ["patientId", "createdAt"]),
+
+  treatmentPlanReviewTasks: defineTable({
+    planId: v.id("treatmentPlans"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    dueAt: v.number(),
+    status: v.union(v.literal("pending"), v.literal("done"), v.literal("dismissed")),
+    completedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_therapist_status_due", ["therapistId", "status", "dueAt"])
+    .index("by_plan", ["planId", "createdAt"]),
+
   fileAssets: defineTable({
     ownerType: v.union(
       v.literal("patient"),
@@ -1331,6 +1452,7 @@ export default defineSchema({
     fileKind: v.union(
       v.literal("insurance_card"),
       v.literal("signed_consent"),
+      v.literal("treatment_plan"),
       v.literal("session_recording"),
       v.literal("other"),
     ),
