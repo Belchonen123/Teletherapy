@@ -6,6 +6,7 @@ import { appRoles, type AppRole } from "@/lib/auth/roles";
 
 const isProtectedRoute = createRouteMatcher([
   "/account(.*)",
+  "/settings(.*)",
   "/dashboard(.*)",
   "/staff/dashboard(.*)",
   "/mfa-required(.*)",

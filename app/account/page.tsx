@@ -1,9 +1,11 @@
 import { UserButton, UserProfile } from "@clerk/nextjs";
 import { currentUser } from "@clerk/nextjs/server";
+import { Settings } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { DevRoleSwitcher } from "@/components/dev-role-switcher";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { getDevRoleOverride } from "@/lib/auth/server";
 import { normalizeRole } from "@/lib/auth/roles";
 
@@ -33,7 +35,15 @@ export default async function AccountPage() {
               passkeys, MFA, and sign-out.
             </p>
           </div>
-          <UserButton />
+          <div className="flex items-center gap-3">
+            <Button asChild variant="outline">
+              <a href="/settings">
+                <Settings className="h-4 w-4" />
+                Settings
+              </a>
+            </Button>
+            <UserButton />
+          </div>
         </header>
         <div className="mb-6">
           <DevRoleSwitcher currentRole={devRole} />

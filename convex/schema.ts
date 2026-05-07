@@ -26,6 +26,49 @@ export default defineSchema({
     .index("by_role", ["role"])
     .index("by_email", ["email"]),
 
+  userSettings: defineTable({
+    clerkUserId: v.string(),
+    preferredName: v.optional(v.string()),
+    phone: v.optional(v.string()),
+    timezone: v.optional(v.string()),
+    pronouns: v.optional(v.string()),
+    notificationEmail: v.boolean(),
+    notificationSms: v.boolean(),
+    appointmentReminders: v.boolean(),
+    billingNotifications: v.boolean(),
+    productUpdates: v.boolean(),
+    emergencyContactName: v.optional(v.string()),
+    emergencyContactPhone: v.optional(v.string()),
+    emergencyContactRelationship: v.optional(v.string()),
+    licenseType: v.optional(v.string()),
+    licenseNumber: v.optional(v.string()),
+    licenseState: v.optional(v.string()),
+    licenseExpiresAt: v.optional(v.string()),
+    npiNumber: v.optional(v.string()),
+    deletionRequestedAt: v.optional(v.number()),
+    deletionReason: v.optional(v.string()),
+    deletionStatus: v.optional(
+      v.union(
+        v.literal("not_requested"),
+        v.literal("pending_retention_review"),
+        v.literal("approved_for_limited_deletion"),
+        v.literal("denied_retention_required"),
+      ),
+    ),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_clerk_user_id", ["clerkUserId"]),
+
+  dataExportRequests: defineTable({
+    clerkUserId: v.string(),
+    status: v.union(v.literal("completed"), v.literal("failed")),
+    requestedAt: v.number(),
+    completedAt: v.optional(v.number()),
+    metadata: v.optional(v.string()),
+  })
+    .index("by_clerk_user_id", ["clerkUserId"])
+    .index("by_requested_at", ["requestedAt"]),
+
   clerkWebhookEvents: defineTable({
     eventId: v.string(),
     eventType: v.string(),
