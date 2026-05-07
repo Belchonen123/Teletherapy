@@ -59,6 +59,11 @@ export default defineSchema({
       ),
     ),
     therapistToolsPanelCollapsed: v.optional(v.boolean()),
+    // Default note template per visit type (can be overridden per session).
+    noteTemplateInitial: v.optional(v.union(v.literal("soap"), v.literal("dap"), v.literal("birp"))),
+    noteTemplateIndividual: v.optional(v.union(v.literal("soap"), v.literal("dap"), v.literal("birp"))),
+    noteTemplateFamily: v.optional(v.union(v.literal("soap"), v.literal("dap"), v.literal("birp"))),
+    noteTemplateGroup: v.optional(v.union(v.literal("soap"), v.literal("dap"), v.literal("birp"))),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -1143,13 +1148,52 @@ export default defineSchema({
       v.literal("treatment_plan"),
       v.literal("discharge"),
     ),
-    status: v.union(v.literal("draft"), v.literal("signed"), v.literal("void")),
-    body: v.string(),
+    // Note template type used for structured content.
+    template: v.optional(v.union(v.literal("soap"), v.literal("dap"), v.literal("birp"))),
+    // Workflow status.
+    status: v.union(
+      v.literal("draft"),
+      v.literal("awaiting_supervisor_review"),
+      v.literal("signed_final"),
+      v.literal("void"),
+    ),
+    // Current version pointer (immutable versions are stored in noteVersions).
+    currentVersionId: v.optional(v.id("noteVersions")),
+    // Legacy/freeform body (kept for backwards compatibility).
+    body: v.optional(v.string()),
+    createdByClerkUserId: v.optional(v.string()),
+    lastEditedByClerkUserId: v.optional(v.string()),
+    signedByClerkUserId: v.optional(v.string()),
     signedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_session", ["sessionId"])
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_therapist", ["therapistId", "createdAt"])
+    .index("by_therapist_status", ["therapistId", "status", "updatedAt"]),
+
+  noteVersions: defineTable({
+    noteId: v.id("notes"),
+    sessionId: v.id("sessions"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    template: v.union(v.literal("soap"), v.literal("dap"), v.literal("birp")),
+    // Structured fields as plain strings for portability.
+    fieldsJson: v.string(),
+    // Optional rich-text (markdown) fields as JSON, kept minimal.
+    richTextJson: v.optional(v.string()),
+    version: v.number(),
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+    // Amendment tracking
+    amendedFromVersionId: v.optional(v.id("noteVersions")),
+    amendmentReason: v.optional(v.string()),
+    signedAt: v.optional(v.number()),
+    signedByClerkUserId: v.optional(v.string()),
+  })
+    .index("by_note", ["noteId", "version"])
+    .index("by_session", ["sessionId", "createdAt"])
     .index("by_patient", ["patientId", "createdAt"])
     .index("by_therapist", ["therapistId", "createdAt"]),
 

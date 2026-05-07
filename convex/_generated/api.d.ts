@@ -45,6 +45,7 @@ import type * as sessionTools from "../sessionTools.js";
 import type * as settings from "../settings.js";
 import type * as staffAppointments from "../staffAppointments.js";
 import type * as staffSchedule from "../staffSchedule.js";
+import type * as structuredNotes from "../structuredNotes.js";
 import type * as therapistPatients from "../therapistPatients.js";
 import type * as therapists from "../therapists.js";
 import type * as transcripts from "../transcripts.js";
@@ -96,6 +97,7 @@ declare const fullApi: ApiFromModules<{
   settings: typeof settings;
   staffAppointments: typeof staffAppointments;
   staffSchedule: typeof staffSchedule;
+  structuredNotes: typeof structuredNotes;
   therapistPatients: typeof therapistPatients;
   therapists: typeof therapists;
   transcripts: typeof transcripts;

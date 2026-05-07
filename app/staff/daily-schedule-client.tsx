@@ -17,6 +17,7 @@ import {
   closestCenter,
   useSensor,
   useSensors,
+  type DragEndEvent,
 } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -34,7 +35,30 @@ import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
 type Schedule = NonNullable<
-  Awaited<ReturnType<typeof api.staffSchedule.getDayForTherapist>>
+  {
+    therapistId: Id<"therapists">;
+    therapistTimezone: string;
+    dayIso: string | null;
+    appointments: Array<{
+      appointmentId: Id<"appointments">;
+      patientId: Id<"patients">;
+      patientDisplayName: string;
+      startsAt: number;
+      endsAt: number;
+      visitType: "initial" | "individual" | "family" | "group";
+      modality: "telehealth" | "in_person";
+      runningLateAt: number | null;
+      noShowProbability: number | null;
+      noShowRisk: string;
+      noShowRationale: string | null;
+      pendingNotesForAppointment: number;
+    }>;
+    totals: {
+      totalSessions: number;
+      billableMinutes: number;
+      pendingNotesCount: number;
+    };
+  }
 >;
 
 type Appointment = Schedule["appointments"][number];
@@ -70,14 +94,12 @@ export function DailyScheduleClient({
   crisisPatientIds: string[];
 }) {
   const schedule =
-    useQuery(api.staffSchedule.getDayForTherapist, {
+    ((useQuery(api.staffSchedule.getDayForTherapist, {
       actorClerkUserId: clerkUserId,
-      dayIso: initial.dayIso,
-    }) ?? initial;
+      dayIso: initial.dayIso ?? undefined,
+    }) as Schedule | null) ?? initial);
 
-  const [selectedId, setSelectedId] = useState<Id<"appointments"> | null>(
-    schedule.appointments[0]?.appointmentId ?? null,
-  );
+  const [selectedId, setSelectedId] = useState<Id<"appointments"> | null>(schedule.appointments[0]?.appointmentId ?? null);
   const selected =
     schedule.appointments.find((a) => a.appointmentId === selectedId) ?? null;
 
@@ -87,6 +109,9 @@ export function DailyScheduleClient({
       ? { actorClerkUserId: clerkUserId, appointmentId: selectedId }
       : "skip",
   );
+
+  const waiting = useQuery(api.video.listWaitingForTherapist, { actorClerkUserId: clerkUserId }) ?? [];
+  const admitFromWaitingRoom = useMutation(api.video.admitFromWaitingRoom);
 
   const markRunningLate = useMutation(api.reminders.markRunningLate);
   const rescheduleWithinDay = useMutation(api.staffSchedule.rescheduleWithinDay);
@@ -112,14 +137,16 @@ export function DailyScheduleClient({
 
   const sortableIds = schedule.appointments.map((a) => a.appointmentId);
 
-  async function onDragEnd(event: { active: { id: string }; over: { id: string } | null }) {
+  async function onDragEnd(event: DragEndEvent) {
     const { active, over } = event;
-    if (!active?.id || !over?.id) return;
-    if (active.id === over.id) return;
+    const activeId = String(active?.id ?? "");
+    const overId = String(over?.id ?? "");
+    if (!activeId || !overId) return;
+    if (activeId === overId) return;
 
     // Drag reorder within list => snap to the target item's start time.
-    const dragged = schedule.appointments.find((a) => a.appointmentId === active.id);
-    const target = schedule.appointments.find((a) => a.appointmentId === over.id);
+    const dragged = schedule.appointments.find((a) => String(a.appointmentId) === activeId);
+    const target = schedule.appointments.find((a) => String(a.appointmentId) === overId);
     if (!dragged || !target) return;
 
     try {
@@ -140,9 +167,81 @@ export function DailyScheduleClient({
 
   const billableHours = Math.round((schedule.totals.billableMinutes / 60) * 10) / 10;
 
+  const [chimed, setChimed] = useState(false);
+  useEffect(() => {
+    if (!waiting.length) {
+      setChimed(false);
+      return;
+    }
+    if (chimed) return;
+
+    // Subtle in-app chime (therapist can always mute system audio).
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 660;
+      gain.gain.value = 0.02;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => {
+        try {
+          osc.stop();
+          ctx.close();
+        } catch {}
+      }, 180);
+      setChimed(true);
+    } catch {}
+  }, [waiting.length, chimed]);
+
   return (
     <div className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="space-y-4">
+        {waiting.length ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <PlayCircle className="size-5" aria-hidden="true" />
+                Patients Waiting
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {waiting.map((w) => (
+                <div key={w.sessionId} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">{w.patientDisplayName}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Scheduled: {formatLocalTime(w.startsAt, schedule.therapistTimezone)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        void admitFromWaitingRoom({
+                          actorClerkUserId: clerkUserId,
+                          sessionId: w.sessionId,
+                        })
+                      }
+                    >
+                      Admit
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setSelectedId(w.appointmentId)}>
+                      Open
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        ) : null}
+
         <Card>
           <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -248,7 +347,7 @@ export function DailyScheduleClient({
                       </a>
                     </Button>
                     <Button asChild variant="outline" className="justify-start">
-                      <a href={`/staff/notes?appointment=${selected.appointmentId}`}>
+                      <a href={`/staff/notes`}>
                         <ClipboardPenLine className="mr-2 size-4" aria-hidden="true" />
                         View notes
                       </a>
