@@ -225,6 +225,8 @@ export const book = mutation({
 
     // Schedule appointment reminders (24h/1h/10m/start and high-risk cadence).
     await ctx.scheduler.runAfter(0, api.reminders.scheduleForAppointment, { appointmentId });
+    // Compute no-show prediction (ops-only).
+    await ctx.scheduler.runAfter(0, api.noShowPredictions.computeForAppointment, { appointmentId });
 
     return { appointmentId };
   },
@@ -263,6 +265,12 @@ export const cancelAppointment = mutation({
       startsAt: appt.startsAt,
       endsAt: appt.endsAt,
       previousOfferSequence: -1,
+    });
+
+    await ctx.scheduler.runAfter(0, api.noShowPredictions.recordOutcome, {
+      appointmentId: appt._id,
+      outcome: "cancelled",
+      occurredAt: now,
     });
   },
 });

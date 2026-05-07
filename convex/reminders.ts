@@ -88,6 +88,8 @@ export const scheduleForAppointment = mutation({
     if (!appt) return;
     if (appt.status !== "scheduled") return;
 
+    const now = Date.now();
+
     const patient = await ctx.db.get(appt.patientId);
     if (!patient) return;
 
@@ -128,8 +130,26 @@ export const scheduleForAppointment = mutation({
       { kind: "start", at: appt.startsAt },
     ];
 
-    if (highRisk) {
+    const prediction = await ctx.db
+      .query("appointmentNoShowPredictions")
+      .withIndex("by_appointment", (q) => q.eq("appointmentId", appt._id))
+      .order("desc")
+      .take(1);
+    const predictedP =
+      prediction[0]?.expiresAt && prediction[0].expiresAt > now
+        ? (prediction[0].probability ?? null)
+        : null;
+    const predictedHighRisk = typeof predictedP === "number" && predictedP >= 0.4;
+
+    if (highRisk || predictedHighRisk) {
       schedule.push({ kind: "risk_extra", at: appt.startsAt - 2 * 60 * 60 * 1000 });
+
+      // Optional: front-desk phone call for high-risk patients, handled via Retell.
+      if (process.env.RETELL_API_KEY && process.env.RETELL_PHONE_NUMBER && (settings?.notificationSms ?? false)) {
+        await ctx.scheduler.runAt(Math.max(Date.now() + 60_000, appt.startsAt - 3 * 60 * 60 * 1000), api.reminders.triggerHighRiskCall, {
+          appointmentId: appt._id,
+        });
+      }
     }
 
     for (const item of schedule) {
@@ -147,6 +167,91 @@ export const scheduleForAppointment = mutation({
         joinUrl,
       });
     }
+  },
+});
+
+export const triggerHighRiskCall = action({
+  args: { appointmentId: v.id("appointments") },
+  handler: async (ctx, args) => {
+    const appt = await ctx.runQuery(api.reminders.reminderPayload, {
+      appointmentId: args.appointmentId,
+      kind: "risk_call",
+      timezone: "utc",
+      joinUrl: undefined,
+    });
+    if (!appt) return;
+    if (!appt.phone) return;
+
+    const apiKey = process.env.RETELL_API_KEY;
+    const fromNumber = process.env.RETELL_PHONE_NUMBER;
+    if (!apiKey || !fromNumber) return;
+
+    const agentId = process.env.RETELL_FRONTDESK_AGENT_ID;
+    if (!agentId) return;
+
+    // See Retell docs: POST https://api.retellai.com/v2/create-phone-call
+    const payload = {
+      from_number: fromNumber,
+      to_number: appt.phone,
+      override_agent_id: agentId,
+      metadata: {
+        appointmentId: String(appt.appointmentId),
+        kind: "high_risk_noshow",
+      },
+    };
+
+    try {
+      const resp = await fetch("https://api.retellai.com/v2/create-phone-call", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      await ctx.runMutation(api.reminders.recordCallAttempt, {
+        appointmentId: appt.appointmentId as Id<"appointments">,
+        patientId: appt.patientId as Id<"patients">,
+        therapistId: appt.therapistId as Id<"therapists">,
+        ok: resp.ok,
+        status: resp.status,
+      });
+    } catch (err) {
+      await ctx.runMutation(api.reminders.recordCallAttempt, {
+        appointmentId: appt.appointmentId as Id<"appointments">,
+        patientId: appt.patientId as Id<"patients">,
+        therapistId: appt.therapistId as Id<"therapists">,
+        ok: false,
+        status: 0,
+        error: err instanceof Error ? err.message : "call_failed",
+      });
+    }
+  },
+});
+
+export const recordCallAttempt = mutation({
+  args: {
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    ok: v.boolean(),
+    status: v.number(),
+    error: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    await ctx.db.insert("auditEvents", {
+      actorId: "system",
+      action: "noshow.call_attempt",
+      resourceType: "appointment",
+      resourceId: args.appointmentId,
+      metadata: JSON.stringify({
+        ok: args.ok,
+        status: args.status,
+        error: args.error ?? null,
+      }),
+      createdAt: Date.now(),
+    });
   },
 });
 

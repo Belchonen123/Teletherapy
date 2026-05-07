@@ -2,6 +2,7 @@ import { v } from "convex/values";
 
 import { type Id } from "./_generated/dataModel";
 import { type QueryCtx, query } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
 
 async function resolveTherapistIdForClerkUser(
   ctx: QueryCtx,
@@ -79,8 +80,43 @@ export const getTodayForTherapist = query({
         .map((row) => [row.patientId, row.patient!]),
     );
 
+    const patientStats = await Promise.all(
+      patientIds.map(async (patientId) => ({
+        patientId,
+        stats: await ctx.db
+          .query("patientAppointmentStats")
+          .withIndex("by_patient", (q) => q.eq("patientId", patientId))
+          .unique(),
+      })),
+    );
+    const statsByPatientId = new Map(patientStats.map((row) => [row.patientId, row.stats]));
+
+    type PredictionDoc = Doc<"appointmentNoShowPredictions">;
+    const predictions: Array<PredictionDoc | null> = await Promise.all(
+      appointments.map(async (appointment) => {
+        const rows = await ctx.db
+          .query("appointmentNoShowPredictions")
+          .withIndex("by_appointment", (q) => q.eq("appointmentId", appointment._id))
+          .order("desc")
+          .take(1);
+        const pred = rows[0];
+        if (!pred) return null;
+        if (pred.expiresAt < Date.now()) return null;
+        return pred;
+      }),
+    );
+    const predByApptId = new Map<Id<"appointments">, PredictionDoc>(
+      predictions.filter((pred): pred is PredictionDoc => Boolean(pred)).map((pred) => [pred.appointmentId, pred]),
+    );
+
     return appointments.map((appointment) => {
       const patient = patientById.get(appointment.patientId);
+      const stats = statsByPatientId.get(appointment.patientId);
+      const lastFive = stats?.lastFiveOutcomes ?? [];
+      const missed = lastFive.filter((v) => v === "no_show" || v === "late_cancel").length;
+      const pred = predByApptId.get(appointment._id);
+      const noShowProbability: number | null = pred ? pred.probability : null;
+      const noShowRisk = typeof noShowProbability === "number" && noShowProbability >= 0.4 ? "high" : "normal";
       return {
         appointmentId: appointment._id,
         patientId: appointment.patientId,
@@ -89,6 +125,16 @@ export const getTodayForTherapist = query({
         scheduledEnd: appointment.endsAt,
         modality: appointment.modality ?? "telehealth",
         status: appointment.status,
+        noShowCount: stats?.noShowCount ?? 0,
+        lateCancelCount: stats?.lateCancelCount ?? 0,
+        missedRecent: missed,
+        missedRecentLabel:
+          missed > 0
+            ? `Missed ${missed} of last ${Math.max(1, lastFive.length)}`
+            : "No recent misses",
+        noShowProbability,
+        noShowRisk,
+        noShowRationale: pred ? pred.rationale : null,
       };
     });
   },

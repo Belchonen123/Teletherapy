@@ -371,6 +371,7 @@ export const acceptOffer = mutation({
 
     // Schedule reminders for the booked appointment.
     await ctx.scheduler.runAfter(0, api.reminders.scheduleForAppointment, { appointmentId });
+    await ctx.scheduler.runAfter(0, api.noShowPredictions.computeForAppointment, { appointmentId });
 
     const now = Date.now();
     await ctx.db.patch(offer._id, {

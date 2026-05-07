@@ -10,6 +10,7 @@ type AppointmentEventType =
   | "cancelled"
   | "rescheduled"
   | "no_show_marked"
+  | "kept"
   | "late_cancel"
   | "same_day_reschedule"
   | "policy_override";
@@ -162,6 +163,12 @@ export const cancelByPatient = mutation({
       endsAt: appt.endsAt,
       previousOfferSequence: -1,
     });
+
+    await ctx.scheduler.runAfter(0, api.noShowPredictions.recordOutcome, {
+      appointmentId: appt._id,
+      outcome: "cancelled",
+      occurredAt: now,
+    });
   },
 });
 
@@ -257,6 +264,7 @@ export const rescheduleByPatient = mutation({
 
     // Schedule reminders for the new appointment.
     await ctx.scheduler.runAfter(0, api.reminders.scheduleForAppointment, { appointmentId: newId });
+    await ctx.scheduler.runAfter(0, api.noShowPredictions.computeForAppointment, { appointmentId: newId });
 
     return { newAppointmentId: newId };
   },
@@ -322,6 +330,42 @@ export const markNoShow = mutation({
       updatedAt: now,
     });
 
+    await ctx.scheduler.runAfter(0, api.noShowPredictions.recordOutcome, {
+      appointmentId: appt._id,
+      outcome: "no_show",
+      occurredAt: now,
+    });
+
     // Stripe no-show fees will be triggered here once Stripe integration exists.
+  },
+});
+
+export const markKept = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    appointmentId: v.id("appointments"),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const actor = await ctx.db
+      .query("appUsers")
+      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .unique();
+    if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
+    if (actor.role === "patient") throw new ConvexError("Not authorized.");
+
+    const appt = await ctx.db.get(args.appointmentId);
+    if (!appt) throw new ConvexError("Appointment not found.");
+    if (appt.status !== "scheduled") return;
+
+    const now = Date.now();
+    await ctx.db.patch(appt._id, { status: "completed", updatedAt: now });
+    await audit(ctx, args.actorClerkUserId, "kept", appt, { note: args.note });
+
+    await ctx.scheduler.runAfter(0, api.noShowPredictions.recordOutcome, {
+      appointmentId: appt._id,
+      outcome: "kept",
+      occurredAt: now,
+    });
   },
 });

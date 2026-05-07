@@ -629,6 +629,7 @@ export default defineSchema({
       v.literal("cancelled"),
       v.literal("rescheduled"),
       v.literal("no_show_marked"),
+      v.literal("kept"),
       v.literal("late_cancel"),
       v.literal("same_day_reschedule"),
       v.literal("policy_override"),
@@ -785,6 +786,37 @@ export default defineSchema({
     .index("by_therapist_status_scheduled", ["therapistId", "status", "scheduledFor"])
     .index("by_patient_status_scheduled", ["patientId", "status", "scheduledFor"])
     .index("by_status_scheduled", ["status", "scheduledFor"]),
+
+  appointmentNoShowPredictions: defineTable({
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    probability: v.number(), // 0..1
+    model: v.string(),
+    promptVersion: v.string(),
+    rationale: v.string(), // ops-only; must not include PHI
+    features: v.optional(v.string()), // JSON string snapshot (no PHI)
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    expiresAt: v.number(),
+  })
+    .index("by_appointment", ["appointmentId", "createdAt"])
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_therapist", ["therapistId", "createdAt"])
+    .index("by_expires_at", ["expiresAt"]),
+
+  appointmentNoShowOutcomes: defineTable({
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    predictedProbability: v.optional(v.number()),
+    outcome: v.union(v.literal("kept"), v.literal("no_show"), v.literal("cancelled")),
+    occurredAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_appointment", ["appointmentId"])
+    .index("by_occurred_at", ["occurredAt"])
+    .index("by_outcome", ["outcome", "occurredAt"]),
 
   appointmentSeries: defineTable({
     seriesId: v.string(),

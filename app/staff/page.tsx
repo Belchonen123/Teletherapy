@@ -280,6 +280,15 @@ export default async function StaffPage() {
                                 appointment.scheduledEnd,
                               )}
                             </p>
+                            {appointment.noShowRisk === "high" ? (
+                              <p className="text-xs text-destructive">
+                                High no-show risk
+                                {typeof appointment.noShowProbability === "number"
+                                  ? ` (${Math.round(appointment.noShowProbability * 100)}%)`
+                                  : ""}
+                                {appointment.noShowRationale ? ` - ${appointment.noShowRationale}` : ""}
+                              </p>
+                            ) : null}
                             <p className="text-sm text-muted-foreground">
                               {shortPatientName(appointment.patientDisplayName)}{" "}
                               · {appointment.modality === "in_person"
