@@ -79,10 +79,25 @@ export default defineSchema({
     .index("by_clerk_user_id", ["clerkUserId"]),
 
   patients: defineTable({
+    clerkUserId: v.optional(v.string()),
     displayName: v.string(),
     dateOfBirth: v.optional(v.string()),
     email: v.optional(v.string()),
     phone: v.optional(v.string()),
+    encryptedFirstName: v.optional(v.string()),
+    encryptedLastName: v.optional(v.string()),
+    encryptedPreferredName: v.optional(v.string()),
+    encryptedDateOfBirth: v.optional(v.string()),
+    encryptedEmail: v.optional(v.string()),
+    encryptedPhone: v.optional(v.string()),
+    encryptedAddressLine1: v.optional(v.string()),
+    encryptedAddressLine2: v.optional(v.string()),
+    encryptedCity: v.optional(v.string()),
+    encryptedStateOfResidence: v.optional(v.string()),
+    encryptedPostalCode: v.optional(v.string()),
+    registrationStep: v.optional(v.number()),
+    registrationCompletedAt: v.optional(v.number()),
+    savedForLaterAt: v.optional(v.number()),
     status: v.union(
       v.literal("intake"),
       v.literal("active"),
@@ -92,6 +107,7 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
+    .index("by_clerk_user_id", ["clerkUserId"])
     .index("by_status", ["status"])
     .index("by_display_name", ["displayName"]),
 
