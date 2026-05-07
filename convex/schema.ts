@@ -612,6 +612,7 @@ export default defineSchema({
     policyOverrideReason: v.optional(v.string()),
     patientConfirmedAt: v.optional(v.number()),
     patientConfirmationSource: v.optional(v.string()),
+    runningLateAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })

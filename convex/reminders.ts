@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { DateTime } from "luxon";
 
 import { action, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -65,6 +65,10 @@ function makeWarmReminder(args: {
 
   if (args.kind === "risk_extra") {
     return `Hi ${args.patientName} — just checking in about your ${time} session with ${args.therapistName}. Reply YES to confirm, or RESCHEDULE if you need to move it.`;
+  }
+
+  if (args.kind === "running_late") {
+    return `Hi ${args.patientName} — quick update: ${args.therapistName} is running a bit late for your ${time} session. Thanks for your patience.`;
   }
 
   if (args.kind === "24h") {
@@ -255,6 +259,99 @@ export const recordCallAttempt = mutation({
   },
 });
 
+export const markRunningLate = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    appointmentId: v.id("appointments"),
+    runningLate: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const actor = await getAppUser(ctx, args.actorClerkUserId);
+    if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
+    if (actor.role === "patient") throw new ConvexError("Not authorized.");
+
+    const appt = await ctx.db.get(args.appointmentId);
+    if (!appt) throw new ConvexError("Appointment not found.");
+    if (appt.status !== "scheduled") return;
+
+    const now = Date.now();
+    await ctx.db.patch(appt._id, {
+      runningLateAt: args.runningLate ? now : undefined,
+      updatedAt: now,
+    });
+
+    await ctx.db.insert("appointmentEvents", {
+      appointmentId: appt._id,
+      patientId: appt.patientId,
+      therapistId: appt.therapistId,
+      actorClerkUserId: args.actorClerkUserId,
+      eventType: "reminder_sent",
+      note: args.runningLate ? "running_late_on" : "running_late_off",
+      createdAt: now,
+    });
+
+    if (args.runningLate) {
+      await ctx.scheduler.runAfter(0, api.reminders.sendRunningLateNotification, {
+        appointmentId: appt._id,
+      });
+    }
+  },
+});
+
+export const sendRunningLateNotification = action({
+  args: { appointmentId: v.id("appointments") },
+  handler: async (ctx, args) => {
+    const appt = await ctx.runQuery(api.reminders.reminderPayload, {
+      appointmentId: args.appointmentId,
+      kind: "running_late",
+      timezone: "America/New_York",
+      joinUrl: undefined,
+    });
+    if (!appt) return;
+
+    const message = makeWarmReminder({
+      kind: "running_late",
+      patientName: appt.patientName,
+      therapistName: appt.therapistName,
+      startUtcMs: appt.startUtcMs,
+      zone: appt.timezone,
+      joinUrl: null,
+    });
+
+    // Reuse the reminder sender by calling sendScheduledReminder with channel allow flags.
+    await ctx.runAction(api.reminders.sendOneOffReminder, {
+      appointmentId: args.appointmentId,
+      kind: "running_late",
+      message,
+    });
+  },
+});
+
+export const sendOneOffReminder = action({
+  args: { appointmentId: v.id("appointments"), kind: v.string(), message: v.string() },
+  handler: async (ctx, args) => {
+    const payload = await ctx.runQuery(api.reminders.reminderPayload, {
+      appointmentId: args.appointmentId,
+      kind: args.kind,
+      timezone: "utc",
+      joinUrl: undefined,
+    });
+    if (!payload) return;
+
+    // Send immediately, but still respect quiet hours for SMS.
+    await ctx.runAction(api.reminders.sendScheduledReminder, {
+      appointmentId: args.appointmentId,
+      kind: args.kind,
+      timezone: payload.timezone,
+      quietStart: payload.quietStart,
+      quietEnd: payload.quietEnd,
+      allowEmail: payload.allowEmail,
+      allowSms: payload.allowSms,
+      joinUrl: undefined,
+    });
+  },
+});
+
 export const reminderPayload = query({
   args: {
     appointmentId: v.id("appointments"),
@@ -287,7 +384,12 @@ export const reminderPayload = query({
       patientName: (appUser?.firstName?.trim() || patient.displayName || "there").split(/\s+/)[0] ?? "there",
       therapistName: therapist.displayName ?? "your therapist",
       startUtcMs: appt.startsAt,
-      timezone: args.timezone,
+      timezone: settings?.timezone ?? args.timezone,
+      quietStart: normalizeTime(settings?.quietHoursStartLocal, "21:00"),
+      quietEnd: normalizeTime(settings?.quietHoursEndLocal, "08:00"),
+      allowEmail: settings?.notificationEmail ?? true,
+      allowSms: settings?.notificationSms ?? true,
+      allowReminders: settings?.appointmentReminders ?? true,
       email: appUser?.email ?? null,
       phone: settings?.phone ?? null,
       expoPushToken: settings?.expoPushToken ?? null,
@@ -365,6 +467,7 @@ export const sendScheduledReminder = action({
       joinUrl: args.joinUrl,
     });
     if (!payload) return;
+    if (!payload.allowReminders) return;
 
     const message = makeWarmReminder({
       kind: payload.kind,
@@ -380,7 +483,7 @@ export const sendScheduledReminder = action({
     let lastError: string | undefined;
 
     // Email
-    if (args.allowEmail && payload.email && process.env.RESEND_API_KEY) {
+    if (args.allowEmail && payload.allowEmail && payload.email && process.env.RESEND_API_KEY) {
       try {
         const { Resend } = await import("resend");
         const resend = new Resend(process.env.RESEND_API_KEY);
@@ -405,7 +508,7 @@ export const sendScheduledReminder = action({
       whenUtcMs: Date.now(),
     });
 
-    if (args.allowSms && payload.phone && !quiet) {
+    if (args.allowSms && payload.allowSms && payload.phone && !quiet) {
       const sid = process.env.TWILIO_ACCOUNT_SID;
       const token = process.env.TWILIO_AUTH_TOKEN;
       const from = process.env.TWILIO_PHONE_NUMBER;

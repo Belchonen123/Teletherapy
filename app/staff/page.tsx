@@ -14,6 +14,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { recordClinicalContact } from "@/app/actions/clinical-alerts";
+import { DailyScheduleClient } from "@/app/staff/daily-schedule-client";
 import { DevRoleSwitcher } from "@/components/dev-role-switcher";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -69,7 +70,7 @@ export default async function StaffPage() {
   }
 
   const convex = getConvexServerClient();
-  const [openAlerts, todayAppointments, panelPatients, pendingNotes, reminderFailures] =
+  const [openAlerts, todayAppointments, panelPatients, pendingNotes, reminderFailures, schedule] =
     await Promise.all([
       convex.query(api.screenings.openClinicalAlerts),
       convex.query(api.appointments.getTodayForTherapist, {
@@ -85,7 +86,22 @@ export default async function StaffPage() {
       convex.query(api.reminders.listFailuresForTherapist, {
         actorClerkUserId: user.id,
       }),
+      convex.query(api.staffSchedule.getDayForTherapist, {
+        actorClerkUserId: user.id,
+      }),
     ]);
+
+  if (schedule) {
+    return (
+      <main className="min-h-screen bg-background px-4 py-6 text-foreground sm:px-6">
+        <DailyScheduleClient
+          clerkUserId={user.id}
+          initial={schedule}
+          crisisPatientIds={openAlerts.map((a) => String(a.patientId))}
+        />
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-background text-foreground">
