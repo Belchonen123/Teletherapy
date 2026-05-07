@@ -39,10 +39,12 @@ function bucketLabel(bucket: string) {
 
 export function ArAgingClient(props: {
   clerkUserId: string;
+  devRole?: "patient" | "therapist" | "supervisor" | "admin";
   initial: ArSummary | null;
 }) {
   const live = useQuery(api.ar.getSummary, {
     actorClerkUserId: props.clerkUserId,
+    devRole: props.devRole,
   }) as ArSummary | null | undefined;
   const summary = (live ??
     (props.initial as ArSummary | null)) as ArSummary | null;
@@ -56,6 +58,7 @@ export function ArAgingClient(props: {
     drill
       ? {
           actorClerkUserId: props.clerkUserId,
+          devRole: props.devRole,
           payerName: drill.payer,
           bucket: drill.bucket,
           limit: 50,

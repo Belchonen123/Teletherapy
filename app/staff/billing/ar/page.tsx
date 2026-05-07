@@ -106,7 +106,7 @@ export default async function BillingArPage() {
           </Card>
         </div>
 
-        <ArAgingClient clerkUserId={user.id} initial={summary} />
+        <ArAgingClient clerkUserId={user.id} devRole={devRole} initial={summary} />
       </section>
     </main>
   );
