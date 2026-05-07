@@ -18,6 +18,7 @@ import type * as crisis from "../crisis.js";
 import type * as crisisClassifier from "../crisisClassifier.js";
 import type * as crons from "../crons.js";
 import type * as demoRequests from "../demoRequests.js";
+import type * as diagnoses from "../diagnoses.js";
 import type * as eligibility from "../eligibility.js";
 import type * as feedback from "../feedback.js";
 import type * as files from "../files.js";
@@ -70,6 +71,7 @@ declare const fullApi: ApiFromModules<{
   crisisClassifier: typeof crisisClassifier;
   crons: typeof crons;
   demoRequests: typeof demoRequests;
+  diagnoses: typeof diagnoses;
   eligibility: typeof eligibility;
   feedback: typeof feedback;
   files: typeof files;

@@ -1215,6 +1215,46 @@ export default defineSchema({
     .index("by_note", ["noteId", "updatedAt"])
     .index("by_note_version", ["noteId", "noteVersionId"]),
 
+  patientDiagnoses: defineTable({
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    recordedByClerkUserId: v.string(),
+    axis: v.union(v.literal("primary"), v.literal("secondary"), v.literal("tertiary")),
+    status: v.union(v.literal("active"), v.literal("ruled_out"), v.literal("resolved")),
+    icd10Code: v.string(),
+    icd10Title: v.string(),
+    onsetDate: v.optional(v.string()), // YYYY-MM-DD
+    endDate: v.optional(v.string()), // YYYY-MM-DD
+    noteId: v.optional(v.id("notes")),
+    sessionId: v.optional(v.id("sessions")),
+    rationale: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_patient_active", ["patientId", "status", "updatedAt"])
+    .index("by_therapist", ["therapistId", "createdAt"]),
+
+  diagnosisSuggestions: defineTable({
+    noteId: v.id("notes"),
+    sessionId: v.id("sessions"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    template: v.union(v.literal("soap"), v.literal("dap"), v.literal("birp")),
+    model: v.string(),
+    promptVersion: v.string(),
+    // JSON payload: { suggestions: [...] }
+    suggestionsJson: v.string(),
+    createdAt: v.number(),
+    acceptedAt: v.optional(v.number()),
+    acceptedByClerkUserId: v.optional(v.string()),
+    acceptedDiagnosesJson: v.optional(v.string()),
+    overrideUsed: v.optional(v.boolean()),
+  })
+    .index("by_note", ["noteId", "createdAt"])
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_therapist", ["therapistId", "createdAt"]),
+
   therapistPatientAssignments: defineTable({
     therapistId: v.id("therapists"),
     patientId: v.id("patients"),

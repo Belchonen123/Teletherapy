@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { emptyFields, sectionLabel, templateLabel, type NoteTemplateType } from "@/lib/note-templates";
+import { searchIcd10Mh } from "@/lib/icd10-mental-health";
 
 type NoteDTO = {
   noteId: Id<"notes">;
@@ -49,12 +50,23 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
   const amend = useMutation(api.structuredNotes.amendSigned);
   const markReviewed = useMutation(api.structuredNotes.markSectionReviewed);
   const generateAiDraft = useAction(api.structuredNotes.generateAIDraft);
+  const suggestDx = useAction(api.diagnoses.suggestForNote);
+  const acceptDx = useMutation(api.diagnoses.acceptSuggestion);
+  const addDx = useMutation(api.diagnoses.addDiagnosis);
 
   const [template, setTemplate] = useState<NoteTemplateType>(note.template ?? "soap");
   const [fields, setFields] = useState<Record<string, string>>(() => ({ ...emptyFields(note.template ?? "soap"), ...(note.fields ?? {}) }));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [dxBusy, setDxBusy] = useState(false);
+  const [dxSuggestions, setDxSuggestions] = useState<
+    Array<{ code: string; title: string; axis: "primary" | "secondary" | "tertiary"; reasoning: string; evidence: string[]; confidence: number }>
+  >([]);
+  const [dxSuggestionId, setDxSuggestionId] = useState<string | null>(null);
+  const [dxQuery, setDxQuery] = useState("");
+  const [dxOverrideCode, setDxOverrideCode] = useState("");
+  const [dxOverrideTitle, setDxOverrideTitle] = useState("");
 
   const ageHours = useMemo(() => (Date.now() - note.updatedAt) / 3600000, [note.updatedAt]);
   const badge = ageBadge(ageHours);
@@ -166,6 +178,179 @@ export function StructuredNoteEditor({ clerkUserId, initial }: { clerkUserId: st
             ) : null}
           </div>
         ))}
+      </div>
+
+      <div className="rounded-md border p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold">ICD-10 suggestions (confirm before attaching)</p>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={dxBusy}
+            onClick={async () => {
+              setErr(null);
+              setDxBusy(true);
+              try {
+                const res = await suggestDx({ actorClerkUserId: clerkUserId, noteId: note.noteId });
+                setDxSuggestions(res.suggestions ?? []);
+                setDxSuggestionId(res.suggestionId ?? null);
+              } catch (e) {
+                setErr(e instanceof Error ? e.message : "Could not generate diagnosis suggestions.");
+              } finally {
+                setDxBusy(false);
+              }
+            }}
+          >
+            {dxBusy ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : null}
+            Suggest ICD-10
+          </Button>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Decision support only. Therapist must confirm. Rationale references note + screening context; avoid copying DSM text verbatim.
+        </p>
+
+        {dxSuggestions.length ? (
+          <div className="mt-3 space-y-2">
+            {dxSuggestions.slice(0, 3).map((s) => (
+              <div key={s.code} className="rounded-md border bg-card p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">
+                      {s.code} {s.title}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Axis: {s.axis} · Confidence {Math.round(s.confidence * 100)}%
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!dxSuggestionId}
+                    onClick={async () => {
+                      if (!dxSuggestionId) return;
+                      const onset = window.prompt("Onset date (YYYY-MM-DD, optional):", "");
+                      try {
+                        await addDx({
+                          actorClerkUserId: clerkUserId,
+                          patientId: note.patientId,
+                          axis: s.axis,
+                          status: "active",
+                          icd10Code: s.code,
+                          icd10Title: s.title,
+                          onsetDate: onset ? onset.trim() : undefined,
+                          noteId: note.noteId,
+                          sessionId: note.sessionId,
+                          rationale: s.reasoning,
+                        });
+                        await acceptDx({
+                          actorClerkUserId: clerkUserId,
+                          suggestionId: dxSuggestionId as unknown as Id<"diagnosisSuggestions">,
+                          diagnosesJson: JSON.stringify([{ code: s.code, title: s.title, axis: s.axis }]),
+                          overrideUsed: false,
+                        });
+                        window.posthog?.capture?.("dx_suggestion_accepted", { code: s.code });
+                      } catch (e) {
+                        setErr(e instanceof Error ? e.message : "Could not accept diagnosis.");
+                      }
+                    }}
+                  >
+                    Attach
+                  </Button>
+                </div>
+                <p className="mt-2 text-xs">{s.reasoning}</p>
+                {s.evidence?.length ? (
+                  <div className="mt-2 space-y-1">
+                    {s.evidence.map((e, idx) => (
+                      <p key={idx} className="text-xs text-muted-foreground">
+                        “{e}”
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="mt-4 rounded-md border bg-muted/20 p-3">
+          <p className="text-xs font-semibold text-muted-foreground">Override / search codes</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <input
+              value={dxQuery}
+              onChange={(e) => setDxQuery(e.target.value)}
+              placeholder="Search (code or title)…"
+              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <div className="flex gap-2">
+              <input
+                value={dxOverrideCode}
+                onChange={(e) => setDxOverrideCode(e.target.value)}
+                placeholder="Code"
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              <input
+                value={dxOverrideTitle}
+                onChange={(e) => setDxOverrideTitle(e.target.value)}
+                placeholder="Title"
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </div>
+          </div>
+
+          {dxQuery.trim() ? (
+            <div className="mt-2 max-h-40 overflow-auto rounded-md border bg-background">
+              {searchIcd10Mh(dxQuery, 20).map((r) => (
+                <button
+                  key={r.code}
+                  type="button"
+                  className="w-full border-b px-3 py-2 text-left text-sm hover:bg-muted/40"
+                  onClick={() => {
+                    setDxOverrideCode(r.code);
+                    setDxOverrideTitle(r.title);
+                  }}
+                >
+                  <span className="font-medium">{r.code}</span> <span className="text-muted-foreground">{r.title}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="mt-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!dxOverrideCode.trim() || !dxOverrideTitle.trim()}
+              onClick={async () => {
+                try {
+                  await addDx({
+                    actorClerkUserId: clerkUserId,
+                    patientId: note.patientId,
+                    axis: "primary",
+                    status: "active",
+                    icd10Code: dxOverrideCode,
+                    icd10Title: dxOverrideTitle,
+                    noteId: note.noteId,
+                    sessionId: note.sessionId,
+                    rationale: "Therapist override selection.",
+                  });
+                  if (dxSuggestionId) {
+                    await acceptDx({
+                      actorClerkUserId: clerkUserId,
+                      suggestionId: dxSuggestionId as unknown as Id<"diagnosisSuggestions">,
+                      diagnosesJson: JSON.stringify([{ code: dxOverrideCode, title: dxOverrideTitle, axis: "primary" }]),
+                      overrideUsed: true,
+                    });
+                  }
+                  window.posthog?.capture?.("dx_override_attached", { code: dxOverrideCode });
+                } catch (e) {
+                  setErr(e instanceof Error ? e.message : "Could not attach override diagnosis.");
+                }
+              }}
+            >
+              Attach override
+            </Button>
+          </div>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
