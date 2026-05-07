@@ -26,6 +26,7 @@ export default async function StaffAlertsPage() {
 
   const convex = getConvexServerClient();
   const alerts = await convex.query(api.crisis.listOpenAlerts, { actorClerkUserId: user.id, limit: 50 });
+  const reports = await convex.query(api.mandatoryReports.listInitiatedForAlerts, { actorClerkUserId: user.id, limit: 25 });
 
   return (
     <main className="min-h-screen bg-background px-4 py-6 text-foreground sm:px-6">
@@ -65,6 +66,34 @@ export default async function StaffAlertsPage() {
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground">Context snippet (PHI):</p>
                     <p className="mt-1 text-sm">{a.snippet}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Mandatory reports</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {!reports.length ? (
+              <p className="text-sm text-muted-foreground">No initiated mandatory reports.</p>
+            ) : (
+              <div className="space-y-2">
+                {reports.map((r) => (
+                  <div key={String(r.reportId)} className="rounded-md border p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="secondary">{r.reportType.replaceAll("_", " ")}</Badge>
+                        <span className="text-xs text-muted-foreground">{formatTs(r.createdAt)}</span>
+                        <span className="text-xs text-muted-foreground">State: {r.state}</span>
+                      </div>
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={`/staff/reports/mandatory/${String(r.reportId)}`}>Open</Link>
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>

@@ -35,6 +35,9 @@ export default async function StaffPatientChartPage(props: {
             <Button asChild variant="outline">
               <Link href={`/staff/patients/${patientId}/homework`}>Homework</Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link href={`/staff/patients/${patientId}/reports`}>Reports</Link>
+            </Button>
           </div>
         </div>
 
@@ -46,4 +49,3 @@ export default async function StaffPatientChartPage(props: {
     </main>
   );
 }
-

@@ -530,3 +530,27 @@ export const claimMinorPatient = mutation({
     return patient._id;
   },
 });
+
+export const getByIdForStaff = query({
+  args: { actorClerkUserId: v.string(), patientId: v.id("patients") },
+  handler: async (ctx, args) => {
+    const actor = await ctx.db
+      .query("appUsers")
+      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .unique();
+
+    if (!actor || actor.deletedAt) {
+      return null;
+    }
+
+    if (actor.role === "patient") {
+      return null;
+    }
+
+    const patient = await ctx.db.get(args.patientId);
+    if (!patient) return null;
+
+    // TODO: tighten to therapist-patient assignment rules where applicable.
+    return { patient };
+  },
+});

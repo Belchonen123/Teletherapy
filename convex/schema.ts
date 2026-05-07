@@ -17,6 +17,7 @@ export default defineSchema({
     mfaRequired: v.boolean(),
     emailVerified: v.boolean(),
     twoFactorEnabled: v.boolean(),
+    legalAdmin: v.optional(v.boolean()),
     createdAt: v.number(),
     updatedAt: v.number(),
     lastSignInAt: v.optional(v.number()),
@@ -1461,6 +1462,7 @@ export default defineSchema({
       v.literal("insurance_card"),
       v.literal("signed_consent"),
       v.literal("treatment_plan"),
+      v.literal("mandatory_report"),
       v.literal("session_recording"),
       v.literal("other"),
     ),
@@ -1632,6 +1634,53 @@ export default defineSchema({
   })
     .index("by_supervisor", ["supervisorTherapistId", "dateIso"])
     .index("by_date", ["dateIso"]),
+
+  mandatoryReports: defineTable({
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"), // reporting clinician (associate or licensed)
+    initiatedByClerkUserId: v.string(),
+    state: v.string(), // patient state of residence (decrypted/normalized for routing)
+    reportType: v.union(
+      v.literal("child_abuse"),
+      v.literal("elder_abuse"),
+      v.literal("duty_to_warn"),
+    ),
+    status: v.union(
+      v.literal("initiated"),
+      v.literal("draft"),
+      v.literal("sent"),
+      v.literal("closed"),
+    ),
+    legalHold: v.boolean(),
+    // Structured fields (kept PHI-safe in access layer; stored as JSON for flexibility per state).
+    formJson: v.string(),
+    // Context snapshot at initiation time (transcript snippets, note refs). JSON.
+    contextJson: v.optional(v.string()),
+    // Delivery details
+    recipientName: v.optional(v.string()),
+    recipientFax: v.optional(v.string()),
+    recipientPhone: v.optional(v.string()),
+    outcome: v.optional(v.string()),
+    sentAt: v.optional(v.number()),
+    // Fax-ready PDF
+    pdfStorageId: v.optional(v.id("_storage")),
+    fileAssetId: v.optional(v.id("fileAssets")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_status", ["status", "updatedAt"])
+    .index("by_therapist_status", ["therapistId", "status", "updatedAt"]),
+
+  mandatoryReportEvents: defineTable({
+    reportId: v.id("mandatoryReports"),
+    actorClerkUserId: v.string(),
+    eventType: v.string(), // initiated, updated, pdf_generated, sent, outcome_updated
+    metadataJson: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_report", ["reportId", "createdAt"])
+    .index("by_created_at", ["createdAt"]),
 
   demoRequests: defineTable({
     clinicName: v.string(),
