@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as appeals from "../appeals.js";
 import type * as appointmentManagement from "../appointmentManagement.js";
 import type * as appointments from "../appointments.js";
 import type * as auth from "../auth.js";
@@ -21,6 +22,7 @@ import type * as crisis from "../crisis.js";
 import type * as crisisClassifier from "../crisisClassifier.js";
 import type * as crons from "../crons.js";
 import type * as demoRequests from "../demoRequests.js";
+import type * as denials from "../denials.js";
 import type * as diagnoses from "../diagnoses.js";
 import type * as eligibility from "../eligibility.js";
 import type * as era from "../era.js";
@@ -71,6 +73,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  appeals: typeof appeals;
   appointmentManagement: typeof appointmentManagement;
   appointments: typeof appointments;
   auth: typeof auth;
@@ -84,6 +87,7 @@ declare const fullApi: ApiFromModules<{
   crisisClassifier: typeof crisisClassifier;
   crons: typeof crons;
   demoRequests: typeof demoRequests;
+  denials: typeof denials;
   diagnoses: typeof diagnoses;
   eligibility: typeof eligibility;
   era: typeof era;

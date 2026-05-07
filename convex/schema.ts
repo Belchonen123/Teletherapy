@@ -1801,6 +1801,22 @@ export default defineSchema({
     edi837p: v.string(),
     edi277ca: v.optional(v.string()),
 
+    // Denial metadata (from 277/835). Stored as JSON for flexibility.
+    denialCategory: v.optional(
+      v.union(
+        v.literal("eligibility"),
+        v.literal("auth"),
+        v.literal("coding"),
+        v.literal("documentation"),
+        v.literal("medical_necessity"),
+        v.literal("timely_filing"),
+        v.literal("other"),
+      ),
+    ),
+    denialCodesJson: v.optional(v.string()), // array of { system: "CARC"|"RARC", code, group?, description?, amountCents? }
+    denialReasonText: v.optional(v.string()),
+    denialReceivedAt: v.optional(v.number()),
+
     // Submission metadata
     submittedAt: v.optional(v.number()),
     acceptedAt: v.optional(v.number()),
@@ -1828,6 +1844,69 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_claim", ["claimId", "createdAt"])
+    .index("by_created_at", ["createdAt"]),
+
+  appeals: defineTable({
+    claimId: v.id("claims"),
+    payerName: v.optional(v.string()),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("filed"),
+      v.literal("awaiting_response"),
+      v.literal("won"),
+      v.literal("lost"),
+      v.literal("partial"),
+      v.literal("cancelled"),
+    ),
+    category: v.optional(
+      v.union(
+        v.literal("eligibility"),
+        v.literal("auth"),
+        v.literal("coding"),
+        v.literal("documentation"),
+        v.literal("medical_necessity"),
+        v.literal("timely_filing"),
+        v.literal("other"),
+      ),
+    ),
+    denialCodesJson: v.optional(v.string()),
+    denialReasonText: v.optional(v.string()),
+    dateOfServiceUtcMs: v.optional(v.number()),
+    deniedAmountCents: v.optional(v.number()),
+
+    timelyFilingDeadlineIso: v.optional(v.string()), // YYYY-MM-DD (payer appeal deadline)
+    filedAt: v.optional(v.number()),
+    decidedAt: v.optional(v.number()),
+
+    // Draft content (AI-assisted). Stored as plain text for now.
+    draftLetterText: v.optional(v.string()),
+    draftModel: v.optional(v.string()),
+    draftPromptVersion: v.optional(v.string()),
+    draftGeneratedAt: v.optional(v.number()),
+    lastEditedAt: v.optional(v.number()),
+    lastEditedByClerkUserId: v.optional(v.string()),
+
+    // Batch appeal support
+    batchId: v.optional(v.string()),
+
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_claim", ["claimId"])
+    .index("by_status", ["status", "updatedAt"])
+    .index("by_payer_status", ["payerName", "status", "updatedAt"])
+    .index("by_batch", ["batchId", "createdAt"])
+    .index("by_deadline", ["timelyFilingDeadlineIso", "updatedAt"]),
+
+  appealEvents: defineTable({
+    appealId: v.id("appeals"),
+    actorClerkUserId: v.string(),
+    eventType: v.string(), // created, draft_generated, edited, filed, outcome_updated
+    metadataJson: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_appeal", ["appealId", "createdAt"])
     .index("by_created_at", ["createdAt"]),
 
   eraFiles: defineTable({

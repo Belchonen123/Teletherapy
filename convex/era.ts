@@ -175,6 +175,19 @@ function parse835(raw: string): { payerName: string | null; claims: ParsedClp[] 
   return { payerName, claims };
 }
 
+function categorizeDenial(args: { status: string; adjustmentsJson?: string | null; reasonText?: string | null }) {
+  // Heuristic-only starter. We'll refine with payer rules later.
+  const text = `${args.reasonText ?? ""} ${(args.adjustmentsJson ?? "")}`.toLowerCase();
+  if (args.status !== "denied") return null;
+  if (text.includes("auth") || text.includes("prior authorization") || text.includes("requires_prior_auth")) return "auth" as const;
+  if (text.includes("eligib") || text.includes("member") || text.includes("coverage") || text.includes("plan terminated")) return "eligibility" as const;
+  if (text.includes("timely") || text.includes("filing")) return "timely_filing" as const;
+  if (text.includes("medical necessity") || text.includes("necessity")) return "medical_necessity" as const;
+  if (text.includes("document") || text.includes("note") || text.includes("records")) return "documentation" as const;
+  if (text.includes("coding") || text.includes("cpt") || text.includes("modifier") || text.includes("pos")) return "coding" as const;
+  return "other" as const;
+}
+
 async function findClaimByExternalId(ctx: QueryCtx, externalId: string) {
   const byExt = await ctx.db
     .query("claims")
@@ -268,7 +281,34 @@ export const ingest835 = mutation({
               : clp.status === "reversed"
                 ? "rejected_by_payer"
                 : "accepted_by_payer";
-        await ctx.db.patch(claim._id, { status: next, updatedAt: receivedAt });
+        const denialCodesJson =
+          clp.status === "denied"
+            ? JSON.stringify(
+                (clp.adjustments ?? []).map((a) => ({
+                  system: "CARC",
+                  group: a.group,
+                  code: a.code,
+                  amountCents: a.amountCents,
+                })),
+              )
+            : undefined;
+        const denialCategory =
+          clp.status === "denied"
+            ? categorizeDenial({
+                status: clp.status,
+                adjustmentsJson: denialCodesJson ?? null,
+                reasonText: null,
+              })
+            : null;
+
+        await ctx.db.patch(claim._id, {
+          status: next,
+          denialCodesJson: denialCodesJson ?? claim.denialCodesJson,
+          denialCategory: denialCategory ?? claim.denialCategory,
+          denialReasonText: clp.status === "denied" ? "Denied (835 ERA)" : claim.denialReasonText,
+          denialReceivedAt: clp.status === "denied" ? receivedAt : claim.denialReceivedAt,
+          updatedAt: receivedAt,
+        });
       }
 
       // Auto-post to charges by claim linkage (batch).
