@@ -1550,6 +1550,35 @@ export default defineSchema({
     .index("by_therapist_status_scheduled", ["therapistId", "status", "scheduledFor"])
     .index("by_status_scheduled", ["status", "scheduledFor"]),
 
+  patientTimelineExports: defineTable({
+    patientId: v.id("patients"),
+    requestedByClerkUserId: v.string(),
+    purpose: v.string(), // e.g., "outside_provider"
+    status: v.union(v.literal("pending"), v.literal("completed"), v.literal("failed")),
+    consentVerified: v.boolean(),
+    fileStorageId: v.optional(v.id("_storage")),
+    fileAssetId: v.optional(v.id("fileAssets")),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_status", ["status", "createdAt"]),
+
+  patientSessionAiSummaries: defineTable({
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    generatedByClerkUserId: v.string(),
+    // JSON: { sessionIds: [...], summary: "...", sources: [...] }
+    summaryJson: v.string(),
+    model: v.string(),
+    promptVersion: v.string(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "createdAt"])
+    .index("by_patient_expires", ["patientId", "expiresAt"]),
+
   connectionChecks: defineTable({
     message: v.string(),
     source: v.string(),
