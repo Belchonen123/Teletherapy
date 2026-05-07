@@ -20,7 +20,7 @@ export default async function StaffReengagementPage() {
     "/account",
   );
 
-  const [outreach, responses] = await Promise.all([
+  const [outreach, responses, metrics] = await Promise.all([
     getConvexServerClient().query(api.reengagement.listOutreachForStaff, {
       actorClerkUserId: clerkUserId,
       limit: 50,
@@ -28,6 +28,9 @@ export default async function StaffReengagementPage() {
     getConvexServerClient().query(api.reengagement.getOpenResponsesForStaff, {
       actorClerkUserId: clerkUserId,
       limit: 25,
+    }),
+    getConvexServerClient().query(api.reengagement.getCampaignMetrics, {
+      actorClerkUserId: clerkUserId,
     }),
   ]);
 
@@ -62,6 +65,52 @@ export default async function StaffReengagementPage() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Last 90 days</CardTitle>
+              <CardDescription>
+                Reactivation rate is the percent of unique contacted patients
+                who replied.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-4 md:grid-cols-4">
+                <div>
+                  <div className="text-xs text-muted-foreground">
+                    Patients contacted
+                  </div>
+                  <div className="text-2xl font-semibold">
+                    {metrics.uniquePatientsContacted}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">
+                    Patients responded
+                  </div>
+                  <div className="text-2xl font-semibold">
+                    {metrics.uniquePatientsResponded}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">
+                    Replies to schedule
+                  </div>
+                  <div className="text-2xl font-semibold">
+                    {metrics.respondedSchedule}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">
+                    Reactivation rate
+                  </div>
+                  <div className="text-2xl font-semibold">
+                    {(metrics.reactivationRate * 100).toFixed(1)}%
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle>Recent responses</CardTitle>

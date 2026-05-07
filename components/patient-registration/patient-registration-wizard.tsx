@@ -266,6 +266,7 @@ export function PatientRegistrationWizard() {
           registrationStep: options.nextStep,
           completed: Boolean(options.completed),
           savedForLater: Boolean(options.savedForLater),
+          incomeDocStorageIds: incomeUpload.storageIds,
         }),
       });
       const body = (await response.json().catch(() => ({}))) as {
@@ -332,33 +333,6 @@ export function PatientRegistrationWizard() {
 
       await save({ nextStep: step, completed: true });
 
-      // If the patient provided self-pay income info, store it in the sliding-scale profile.
-      // This is optional and used only when coverage is self-pay/sliding-scale.
-      if (
-        typeof draft.householdSize === "number" ||
-        typeof draft.annualIncomeDollars === "number" ||
-        incomeUpload.storageIds.length > 0
-      ) {
-        try {
-          await fetch("/api/sliding-scale", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              householdSize:
-                typeof draft.householdSize === "number"
-                  ? draft.householdSize
-                  : 1,
-              annualIncomeDollars:
-                typeof draft.annualIncomeDollars === "number"
-                  ? draft.annualIncomeDollars
-                  : 0,
-              incomeDocStorageIds: incomeUpload.storageIds,
-            }),
-          });
-        } catch {
-          // Do not block registration completion on optional billing intake.
-        }
-      }
       return;
     }
 

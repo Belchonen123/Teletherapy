@@ -100,6 +100,7 @@ export const patientRegistrationSaveSchema = z.object({
   registrationStep: z.number().int().min(0).max(5),
   completed: z.boolean(),
   savedForLater: z.boolean(),
+  incomeDocStorageIds: z.array(z.string()).max(5).default([]),
 });
 
 export type PatientRegistration = z.infer<typeof patientRegistrationSchema>;

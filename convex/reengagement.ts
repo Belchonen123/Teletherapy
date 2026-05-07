@@ -357,6 +357,39 @@ function classifyReengagementIntent(text: string, lang: string) {
   return "unknown" as const;
 }
 
+function classifyLapseCause(text: string, lang: string) {
+  const t = (text ?? "").trim().toLowerCase();
+  if (!t) return "unknown" as const;
+  const es = isSpanish(lang);
+
+  const financial = es
+    ? ["caro", "dinero", "costo", "copago", "factura", "pagar"]
+    : ["cost", "money", "expensive", "copay", "bill", "pay"];
+  const scheduling = es
+    ? ["horario", "trabajo", "tiempo", "no puedo", "agenda"]
+    : ["schedule", "time", "busy", "work", "can't make", "availability"];
+  const fit = es
+    ? ["no es para mi", "no me gusto", "no me siento comodo", "no encajo"]
+    : ["not a fit", "didn't click", "not comfortable", "doesn't work for me"];
+  const life = es
+    ? ["mudanza", "familia", "enfermedad", "viaje", "cambio"]
+    : [
+        "moved",
+        "family",
+        "sick",
+        "illness",
+        "travel",
+        "life happened",
+        "change",
+      ];
+
+  if (financial.some((v) => t.includes(v))) return "financial" as const;
+  if (scheduling.some((v) => t.includes(v))) return "scheduling" as const;
+  if (fit.some((v) => t.includes(v))) return "clinical_fit" as const;
+  if (life.some((v) => t.includes(v))) return "life_events" as const;
+  return "other" as const;
+}
+
 export const listOutreachForStaff = query({
   args: { actorClerkUserId: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
@@ -382,6 +415,60 @@ export const getOpenResponsesForStaff = query({
       .order("desc")
       .take(limit);
     return rows;
+  },
+});
+
+export const getCampaignMetrics = query({
+  args: {
+    actorClerkUserId: v.string(),
+    startUtcMs: v.optional(v.number()),
+    endUtcMs: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    await requireStaff(ctx, args.actorClerkUserId);
+
+    const now = Date.now();
+    const end = typeof args.endUtcMs === "number" ? args.endUtcMs : now;
+    const start =
+      typeof args.startUtcMs === "number"
+        ? args.startUtcMs
+        : end - 90 * 24 * 60 * 60 * 1000;
+
+    const rows = await ctx.db
+      .query("reengagementOutreach")
+      .withIndex("by_created_at")
+      .order("desc")
+      .take(1500);
+
+    const windowed = rows.filter(
+      (r) => r.createdAt >= start && r.createdAt < end,
+    );
+    const contactedPatients = new Set(windowed.map((r) => r.patientId));
+    const respondedPatients = new Set(
+      windowed.filter((r) => r.status === "responded").map((r) => r.patientId),
+    );
+
+    const respondedSchedule = windowed.filter(
+      (r) => r.status === "responded" && r.responseIntent === "schedule",
+    ).length;
+
+    const totalOutreachSent = windowed.filter(
+      (r) => r.status === "sent" || r.status === "responded",
+    ).length;
+    const reactivationRate =
+      contactedPatients.size > 0
+        ? respondedPatients.size / contactedPatients.size
+        : 0;
+
+    return {
+      startUtcMs: start,
+      endUtcMs: end,
+      uniquePatientsContacted: contactedPatients.size,
+      uniquePatientsResponded: respondedPatients.size,
+      totalOutreachSent,
+      respondedSchedule,
+      reactivationRate,
+    };
   },
 });
 
@@ -461,11 +548,13 @@ export const recordInboundResponse = mutation({
     const settings = await getPatientUserSettings(ctx, args.clerkUserId);
     const lang = normalizeLanguage(settings?.preferredLanguage);
     const intent = classifyReengagementIntent(args.body, lang);
+    const cause = classifyLapseCause(args.body, lang);
 
     await ctx.db.patch(open._id, {
       status: "responded",
       responseBody: args.body.slice(0, 2000),
       responseIntent: intent,
+      responseCause: cause,
       respondedAt: now,
       updatedAt: now,
     });

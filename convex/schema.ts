@@ -1697,6 +1697,16 @@ export default defineSchema({
         v.literal("unknown"),
       ),
     ),
+    responseCause: v.optional(
+      v.union(
+        v.literal("financial"),
+        v.literal("scheduling"),
+        v.literal("clinical_fit"),
+        v.literal("life_events"),
+        v.literal("other"),
+        v.literal("unknown"),
+      ),
+    ),
     error: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),

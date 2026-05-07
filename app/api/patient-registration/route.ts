@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { encryptField, decryptField } from "@/lib/field-encryption";
 import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
 import { getConvexServerClient } from "@/lib/convex-server";
@@ -52,6 +53,23 @@ function draftFromPatient(patient: Record<string, unknown> | null) {
   };
 }
 
+function draftWithSlidingScale(
+  patient: Record<string, unknown> | null,
+  slidingScaleProfile:
+    | { householdSize?: number; annualIncomeCents?: number }
+    | null
+    | undefined,
+) {
+  return {
+    ...draftFromPatient(patient),
+    householdSize: slidingScaleProfile?.householdSize,
+    annualIncomeDollars:
+      typeof slidingScaleProfile?.annualIncomeCents === "number"
+        ? Math.round(slidingScaleProfile.annualIncomeCents / 100)
+        : undefined,
+  };
+}
+
 export async function GET() {
   const { userId } = await auth();
 
@@ -76,8 +94,16 @@ export async function GET() {
       },
     ));
 
+  const slidingScaleProfile = await getConvexServerClient().query(
+    api.slidingScale.getMyProfile,
+    {
+      actorClerkUserId: userId,
+      targetPatientId: activePatientId ?? undefined,
+    },
+  );
+
   return NextResponse.json({
-    data: draftFromPatient(fallbackPatient),
+    data: draftWithSlidingScale(fallbackPatient, slidingScaleProfile),
     registrationStep: fallbackPatient?.registrationStep ?? 0,
     completed: Boolean(fallbackPatient?.registrationCompletedAt),
   });
@@ -90,7 +116,14 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const parsed = patientRegistrationSaveSchema.safeParse(await request.json());
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON." }, { status: 400 });
+  }
+
+  const parsed = patientRegistrationSaveSchema.safeParse(payload);
 
   if (!parsed.success) {
     return NextResponse.json(
@@ -115,11 +148,12 @@ export async function PATCH(request: Request) {
     );
   }
 
+  const activePatientId = await getActivePatientIdFromCookies();
   const patient = await getConvexServerClient().mutation(
     api.patients.saveRegistration,
     {
       actorClerkUserId: userId,
-      targetPatientId: await getActivePatientIdFromCookies(),
+      targetPatientId: activePatientId,
       encryptedFields: encryptedFieldsFromDraft(data.data),
       registrationStep: parsed.data.registrationStep,
       completed: parsed.data.completed,
@@ -133,8 +167,31 @@ export async function PATCH(request: Request) {
     },
   );
 
+  const shouldSaveSlidingScale =
+    typeof data.data.householdSize === "number" ||
+    typeof data.data.annualIncomeDollars === "number" ||
+    parsed.data.incomeDocStorageIds.length > 0;
+
+  const slidingScaleProfile = shouldSaveSlidingScale
+    ? await getConvexServerClient().mutation(api.slidingScale.upsertMyProfile, {
+        clerkUserId: userId,
+        targetPatientId: activePatientId,
+        householdSize:
+          typeof data.data.householdSize === "number"
+            ? data.data.householdSize
+            : 1,
+        annualIncomeCents:
+          typeof data.data.annualIncomeDollars === "number"
+            ? data.data.annualIncomeDollars * 100
+            : 0,
+        incomeDocStorageIds: parsed.data.incomeDocStorageIds.filter(
+          (storageId): storageId is Id<"_storage"> => storageId.length > 0,
+        ),
+      })
+    : null;
+
   return NextResponse.json({
-    data: draftFromPatient(patient),
+    data: draftWithSlidingScale(patient, slidingScaleProfile),
     registrationStep: patient?.registrationStep ?? parsed.data.registrationStep,
     completed: Boolean(patient?.registrationCompletedAt),
   });
