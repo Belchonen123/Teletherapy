@@ -23,6 +23,7 @@ import type * as crons from "../crons.js";
 import type * as demoRequests from "../demoRequests.js";
 import type * as diagnoses from "../diagnoses.js";
 import type * as eligibility from "../eligibility.js";
+import type * as era from "../era.js";
 import type * as feedback from "../feedback.js";
 import type * as files from "../files.js";
 import type * as handoff from "../handoff.js";
@@ -85,6 +86,7 @@ declare const fullApi: ApiFromModules<{
   demoRequests: typeof demoRequests;
   diagnoses: typeof diagnoses;
   eligibility: typeof eligibility;
+  era: typeof era;
   feedback: typeof feedback;
   files: typeof files;
   handoff: typeof handoff;

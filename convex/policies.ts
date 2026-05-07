@@ -37,6 +37,7 @@ export const getDefault = query({
       lateCancelFeeCents: 0,
       noShowFeeCents: 0,
       allowTherapistOverride: true,
+      autoWriteOffSmallBalanceCents: 0,
       updatedAt: Date.now(),
     };
   },
@@ -50,6 +51,7 @@ export const upsertDefault = mutation({
     lateCancelFeeCents: v.number(),
     noShowFeeCents: v.number(),
     allowTherapistOverride: v.boolean(),
+    autoWriteOffSmallBalanceCents: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     // Only admin should call this (enforced at UI layer too).
@@ -74,6 +76,10 @@ export const upsertDefault = mutation({
       lateCancelFeeCents: Math.max(0, Math.floor(args.lateCancelFeeCents)),
       noShowFeeCents: Math.max(0, Math.floor(args.noShowFeeCents)),
       allowTherapistOverride: args.allowTherapistOverride,
+      autoWriteOffSmallBalanceCents:
+        args.autoWriteOffSmallBalanceCents !== undefined
+          ? Math.max(0, Math.floor(args.autoWriteOffSmallBalanceCents))
+          : existing?.autoWriteOffSmallBalanceCents ?? 0,
       updatedAt: now,
     };
 
@@ -89,4 +95,3 @@ export const upsertDefault = mutation({
     });
   },
 });
-

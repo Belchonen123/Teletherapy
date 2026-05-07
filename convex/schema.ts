@@ -843,6 +843,8 @@ export default defineSchema({
     lateCancelFeeCents: v.number(),
     noShowFeeCents: v.number(),
     allowTherapistOverride: v.boolean(),
+    // Billing policies
+    autoWriteOffSmallBalanceCents: v.optional(v.number()), // e.g., 500 => write off balances under $5
     updatedAt: v.number(),
   }).index("by_key", ["key"]),
 
@@ -1766,6 +1768,7 @@ export default defineSchema({
     rejectedAt: v.optional(v.number()),
     paidAt: v.optional(v.number()),
     deniedAt: v.optional(v.number()),
+    writtenOffAt: v.optional(v.number()),
 
     createdByClerkUserId: v.string(),
     approvedByClerkUserId: v.optional(v.string()),
@@ -1826,6 +1829,86 @@ export default defineSchema({
   })
     .index("by_claim", ["claimId", "createdAt"])
     .index("by_created_at", ["createdAt"]),
+
+  eraFiles: defineTable({
+    payerName: v.optional(v.string()),
+    // Raw 835 EDI stored for audit (PHI). Treat as restricted access.
+    raw835: v.string(),
+    fileHash: v.optional(v.string()),
+    receivedAt: v.number(),
+    parsedOk: v.boolean(),
+    parseError: v.optional(v.string()),
+    totalClaimPayments: v.optional(v.number()),
+    totalPaidCents: v.optional(v.number()),
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_received_at", ["receivedAt"])
+    .index("by_created_at", ["createdAt"]),
+
+  eraClaimPayments: defineTable({
+    eraFileId: v.id("eraFiles"),
+    payerName: v.optional(v.string()),
+    // Claim identifiers as found in 835.
+    claimControlNumber: v.optional(v.string()), // CLP01
+    clearinghouseClaimId: v.optional(v.string()), // CLP07 (placeholder)
+    claimId: v.optional(v.id("claims")),
+    matched: v.boolean(),
+    matchNote: v.optional(v.string()),
+
+    status: v.union(
+      v.literal("paid"),
+      v.literal("denied"),
+      v.literal("reversed"),
+      v.literal("other"),
+    ),
+
+    totalChargeCents: v.optional(v.number()),
+    totalPaidCents: v.number(),
+    patientResponsibilityCents: v.optional(v.number()),
+    adjustmentsJson: v.optional(v.string()), // array of {group, code, amountCents, description?}
+
+    submissionToPaymentDays: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_era_file", ["eraFileId", "createdAt"])
+    .index("by_claim", ["claimId", "createdAt"])
+    .index("by_matched", ["matched", "createdAt"])
+    .index("by_created_at", ["createdAt"]),
+
+  eraServiceLines: defineTable({
+    eraClaimPaymentId: v.id("eraClaimPayments"),
+    claimId: v.optional(v.id("claims")),
+    chargeId: v.optional(v.id("charges")),
+    matched: v.boolean(),
+    matchNote: v.optional(v.string()),
+
+    cpt: v.optional(v.string()),
+    modifiers: v.optional(v.array(v.string())),
+    revenueCode: v.optional(v.string()),
+
+    lineChargeCents: v.optional(v.number()),
+    linePaidCents: v.number(),
+    allowedCents: v.optional(v.number()),
+    adjustmentsJson: v.optional(v.string()), // array of {group, code, amountCents}
+
+    createdAt: v.number(),
+  })
+    .index("by_era_claim_payment", ["eraClaimPaymentId", "createdAt"])
+    .index("by_charge", ["chargeId", "createdAt"])
+    .index("by_claim", ["claimId", "createdAt"]),
+
+  chargePaymentPostings: defineTable({
+    chargeId: v.id("charges"),
+    eraServiceLineId: v.optional(v.id("eraServiceLines")),
+    postedByClerkUserId: v.string(),
+    paidCents: v.number(),
+    adjustmentCents: v.optional(v.number()),
+    postedAt: v.number(),
+  })
+    .index("by_charge", ["chargeId", "postedAt"])
+    .index("by_era_service_line", ["eraServiceLineId", "postedAt"])
+    .index("by_posted_at", ["postedAt"]),
 
   mandatoryReports: defineTable({
     patientId: v.id("patients"),
