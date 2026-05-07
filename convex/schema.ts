@@ -58,6 +58,7 @@ export default defineSchema({
         v.literal("denied_retention_required"),
       ),
     ),
+    therapistToolsPanelCollapsed: v.optional(v.boolean()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -900,15 +901,235 @@ export default defineSchema({
       v.literal("completed"),
       v.literal("locked"),
     ),
+    waitingRoomStatus: v.optional(
+      v.union(
+        v.literal("not_waiting"),
+        v.literal("waiting"),
+        v.literal("admitted"),
+        v.literal("left"),
+      ),
+    ),
+    waitingSince: v.optional(v.number()),
+    admittedAt: v.optional(v.number()),
+    leftWaitingRoomAt: v.optional(v.number()),
+    waitingStatusMessage: v.optional(v.string()),
+    dailyRoomName: v.optional(v.string()),
+    dailyRoomUrl: v.optional(v.string()),
+    consentVersion: v.optional(v.string()),
+    patientConsentedAt: v.optional(v.number()),
+    therapistConsentedAt: v.optional(v.number()),
+    patientJoinedAt: v.optional(v.number()),
+    therapistJoinedAt: v.optional(v.number()),
+    patientRecordingConsentedAt: v.optional(v.number()),
+    therapistRecordingConsentedAt: v.optional(v.number()),
+    recordingActive: v.optional(v.boolean()),
+    dailyRecordingId: v.optional(v.string()),
+    recordingStartedAt: v.optional(v.number()),
+    recordingStoppedAt: v.optional(v.number()),
+    recordingExpiresAt: v.optional(v.number()),
+    recordingRevokedAt: v.optional(v.number()),
+    callMode: v.optional(v.union(v.literal("video"), v.literal("audio_only"))),
+    callModeUpdatedAt: v.optional(v.number()),
+
+    transcriptionEnabled: v.optional(v.boolean()),
+    patientTranscriptionConsentedAt: v.optional(v.number()),
+    therapistTranscriptionConsentedAt: v.optional(v.number()),
+    transcriptionStartedAt: v.optional(v.number()),
+    transcriptionStoppedAt: v.optional(v.number()),
+
+    extendedUntil: v.optional(v.number()),
+    extensionReason: v.optional(v.string()),
+    extendedByClerkUserId: v.optional(v.string()),
+    extendedAt: v.optional(v.number()),
     recordingFileId: v.optional(v.id("fileAssets")),
     startedAt: v.optional(v.number()),
     endedAt: v.optional(v.number()),
+
+    // Crisis escalation monitor state (server-side).
+    crisisMonitorStartedAt: v.optional(v.number()),
+    lastCrisisScanAt: v.optional(v.number()),
+    activeCrisisEventId: v.optional(v.id("crisisEvents")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_appointment", ["appointmentId"])
     .index("by_patient", ["patientId", "createdAt"])
+    .index("by_therapist", ["therapistId", "createdAt"])
+    .index("by_therapist_waiting", ["therapistId", "waitingRoomStatus", "waitingSince"]),
+
+  sessionMessages: defineTable({
+    sessionId: v.id("sessions"),
+    appointmentId: v.id("appointments"),
+    senderClerkUserId: v.string(),
+    senderRole: v.union(v.literal("patient"), v.literal("therapist"), v.literal("staff")),
+    body: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_session", ["sessionId", "createdAt"])
+    .index("by_appointment", ["appointmentId", "createdAt"]),
+
+  crisisEvents: defineTable({
+    sessionId: v.id("sessions"),
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    category: v.union(v.literal("suicide"), v.literal("homicide"), v.literal("abuse")),
+    confidence: v.number(), // 0..1
+    matchedTerms: v.array(v.string()),
+    snippet: v.string(), // PHI - keep short, necessary context only.
+    status: v.union(v.literal("open"), v.literal("dismissed"), v.literal("resolved")),
+    detectedAt: v.number(),
+    dismissedAt: v.optional(v.number()),
+    dismissedByClerkUserId: v.optional(v.string()),
+    dismissedReason: v.optional(v.string()),
+    resolvedAt: v.optional(v.number()),
+    resolutionOutcome: v.optional(
+      v.union(
+        v.literal("resolved_in_session"),
+        v.literal("hospitalized"),
+        v.literal("er_referred"),
+        v.literal("welfare_check"),
+        v.literal("follow_up_scheduled"),
+        v.literal("unknown"),
+      ),
+    ),
+    resolutionNote: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_session", ["sessionId", "detectedAt"])
+    .index("by_patient", ["patientId", "detectedAt"])
+    .index("by_therapist", ["therapistId", "detectedAt"])
+    .index("by_status", ["status", "detectedAt"]),
+
+  crisisEventActions: defineTable({
+    crisisEventId: v.id("crisisEvents"),
+    sessionId: v.id("sessions"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    actorClerkUserId: v.string(),
+    actionType: v.union(
+      v.literal("called_988"),
+      v.literal("called_911"),
+      v.literal("safety_plan_completed"),
+      v.literal("sent_to_er"),
+      v.literal("welfare_check_requested"),
+      v.literal("mandatory_report_filed"),
+      v.literal("contacted_supervisor"),
+      v.literal("other"),
+    ),
+    note: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_event", ["crisisEventId", "createdAt"])
+    .index("by_session", ["sessionId", "createdAt"])
+    .index("by_patient", ["patientId", "createdAt"])
     .index("by_therapist", ["therapistId", "createdAt"]),
+
+  staffAlerts: defineTable({
+    kind: v.union(v.literal("crisis")),
+    crisisEventId: v.id("crisisEvents"),
+    sessionId: v.id("sessions"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    createdAt: v.number(),
+    ackAt: v.optional(v.number()),
+    ackByClerkUserId: v.optional(v.string()),
+  })
+    .index("by_created_at", ["createdAt"])
+    .index("by_kind", ["kind", "createdAt"]),
+
+  transcriptSegments: defineTable({
+    sessionId: v.id("sessions"),
+    appointmentId: v.id("appointments"),
+    speakerLabel: v.string(), // "Speaker 0", "Speaker 1", etc.
+    speakerRole: v.optional(v.union(v.literal("patient"), v.literal("therapist"), v.literal("unknown"))),
+    text: v.string(),
+    editedText: v.optional(v.string()),
+    confidence: v.optional(v.number()), // 0..1 (provider dependent)
+    startMs: v.optional(v.number()),
+    endMs: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_session", ["sessionId", "createdAt"])
+    .index("by_appointment", ["appointmentId", "createdAt"]),
+
+  transcriptMarkers: defineTable({
+    sessionId: v.id("sessions"),
+    appointmentId: v.id("appointments"),
+    segmentId: v.optional(v.id("transcriptSegments")),
+    actorClerkUserId: v.string(),
+    note: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_session", ["sessionId", "createdAt"])
+    .index("by_appointment", ["appointmentId", "createdAt"]),
+
+  sessionScratchpads: defineTable({
+    sessionId: v.id("sessions"),
+    appointmentId: v.id("appointments"),
+    therapistClerkUserId: v.string(),
+    body: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_session", ["sessionId", "updatedAt"])
+    .index("by_therapist", ["therapistClerkUserId", "updatedAt"]),
+
+  sessionMoments: defineTable({
+    sessionId: v.id("sessions"),
+    appointmentId: v.id("appointments"),
+    therapistClerkUserId: v.string(),
+    title: v.string(),
+    note: v.optional(v.string()),
+    atMs: v.optional(v.number()),
+    segmentId: v.optional(v.id("transcriptSegments")),
+    createdAt: v.number(),
+  })
+    .index("by_session", ["sessionId", "createdAt"])
+    .index("by_appointment", ["appointmentId", "createdAt"]),
+
+  sessionFeedbackRequests: defineTable({
+    sessionId: v.id("sessions"),
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    token: v.string(),
+    sentEmailAt: v.optional(v.number()),
+    sentSmsAt: v.optional(v.number()),
+    emailStatus: v.optional(v.union(v.literal("sent"), v.literal("skipped"), v.literal("failed"))),
+    smsStatus: v.optional(v.union(v.literal("sent"), v.literal("skipped"), v.literal("failed"))),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_token", ["token"])
+    .index("by_session", ["sessionId", "createdAt"])
+    .index("by_therapist", ["therapistId", "createdAt"]),
+
+  sessionFeedbackResponses: defineTable({
+    requestId: v.id("sessionFeedbackRequests"),
+    sessionId: v.id("sessions"),
+    appointmentId: v.id("appointments"),
+    patientId: v.id("patients"),
+    therapistId: v.id("therapists"),
+    rating: v.number(), // 1-5
+    feltHeard: v.boolean(),
+    freeText: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_request", ["requestId"])
+    .index("by_session", ["sessionId", "createdAt"])
+    .index("by_therapist", ["therapistId", "createdAt"])
+    .index("by_patient", ["patientId", "createdAt"]),
+
+  therapistFeedbackSummaries: defineTable({
+    therapistId: v.id("therapists"),
+    lookbackDays: v.number(),
+    summary: v.string(),
+    createdAt: v.number(),
+  }).index("by_therapist", ["therapistId", "createdAt"]),
 
   notes: defineTable({
     sessionId: v.id("sessions"),

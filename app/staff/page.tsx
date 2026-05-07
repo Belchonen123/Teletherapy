@@ -9,6 +9,7 @@ import {
   ShieldAlert,
   Settings,
   Users,
+  Star,
 } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -91,9 +92,52 @@ export default async function StaffPage() {
       }),
     ]);
 
+  const crisisAlerts =
+    role === "admin" || role === "supervisor"
+      ? await convex.query(api.crisis.listOpenAlerts, { actorClerkUserId: user.id, limit: 5 })
+      : [];
+
   if (schedule) {
+    const feedback = await convex.query(api.feedback.therapistAggregate, {
+      actorClerkUserId: user.id,
+      therapistId: schedule.therapistId,
+      lookbackDays: 30,
+    });
     return (
       <main className="min-h-screen bg-background px-4 py-6 text-foreground sm:px-6">
+        <div className="mx-auto mb-4 max-w-7xl">
+          {crisisAlerts.length ? (
+            <div className="mb-3 rounded-md border border-destructive/30 bg-destructive/5 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-destructive">
+                  {crisisAlerts.length} active crisis alert{crisisAlerts.length === 1 ? "" : "s"}
+                </p>
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/staff/alerts">Review alerts</Link>
+                </Button>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">Alerts include PHI. Follow policy for documentation and follow-up.</p>
+            </div>
+          ) : null}
+          <div className="rounded-md border bg-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs text-muted-foreground">Patient feedback (30 days)</p>
+                <p className="mt-1 text-sm font-semibold">
+                  {feedback.avgRating ? feedback.avgRating.toFixed(1) : "—"} / 5 · Response rate{" "}
+                  {Math.round(feedback.responseRate * 100)}%
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Heard: {feedback.heardRate === null ? "—" : `${Math.round(feedback.heardRate * 100)}%`}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Star className="size-4" aria-hidden="true" />
+                <span>{feedback.responded} responses / {feedback.sent} sent</span>
+              </div>
+            </div>
+          </div>
+        </div>
         <DailyScheduleClient
           clerkUserId={user.id}
           initial={schedule}
@@ -128,6 +172,20 @@ export default async function StaffPage() {
             <UserButton />
           </div>
         </header>
+
+        {crisisAlerts.length ? (
+          <div className="mt-4 rounded-md border border-destructive/30 bg-destructive/5 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-destructive">
+                {crisisAlerts.length} active crisis alert{crisisAlerts.length === 1 ? "" : "s"}
+              </p>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/staff/alerts">Review alerts</Link>
+              </Button>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">Alerts include PHI. Follow policy for documentation and follow-up.</p>
+          </div>
+        ) : null}
 
         <div className="grid flex-1 gap-6 py-6 lg:grid-cols-[280px_minmax(0,1fr)]">
           <aside className="space-y-4">

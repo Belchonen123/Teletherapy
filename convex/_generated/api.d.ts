@@ -8,20 +8,45 @@
  * @module
  */
 
+import type * as appointmentManagement from "../appointmentManagement.js";
 import type * as appointments from "../appointments.js";
 import type * as auth from "../auth.js";
+import type * as availability from "../availability.js";
+import type * as bookings from "../bookings.js";
 import type * as consents from "../consents.js";
+import type * as crisis from "../crisis.js";
+import type * as crisisClassifier from "../crisisClassifier.js";
+import type * as crons from "../crons.js";
 import type * as demoRequests from "../demoRequests.js";
+import type * as eligibility from "../eligibility.js";
+import type * as feedback from "../feedback.js";
 import type * as files from "../files.js";
 import type * as hello from "../hello.js";
 import type * as insurance from "../insurance.js";
 import type * as intake from "../intake.js";
+import type * as matching from "../matching.js";
+import type * as noShowPredictions from "../noShowPredictions.js";
 import type * as notes from "../notes.js";
 import type * as patientAccess from "../patientAccess.js";
+import type * as patientAppointments from "../patientAppointments.js";
 import type * as patients from "../patients.js";
+import type * as policies from "../policies.js";
+import type * as recordings from "../recordings.js";
+import type * as recurring from "../recurring.js";
+import type * as reminders from "../reminders.js";
+import type * as reports from "../reports.js";
 import type * as screenings from "../screenings.js";
+import type * as series from "../series.js";
+import type * as sessionTools from "../sessionTools.js";
 import type * as settings from "../settings.js";
+import type * as staffAppointments from "../staffAppointments.js";
+import type * as staffSchedule from "../staffSchedule.js";
 import type * as therapistPatients from "../therapistPatients.js";
+import type * as therapists from "../therapists.js";
+import type * as transcripts from "../transcripts.js";
+import type * as video from "../video.js";
+import type * as videoRooms from "../videoRooms.js";
+import type * as waitlist from "../waitlist.js";
 
 import type {
   ApiFromModules,
@@ -30,20 +55,45 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  appointmentManagement: typeof appointmentManagement;
   appointments: typeof appointments;
   auth: typeof auth;
+  availability: typeof availability;
+  bookings: typeof bookings;
   consents: typeof consents;
+  crisis: typeof crisis;
+  crisisClassifier: typeof crisisClassifier;
+  crons: typeof crons;
   demoRequests: typeof demoRequests;
+  eligibility: typeof eligibility;
+  feedback: typeof feedback;
   files: typeof files;
   hello: typeof hello;
   insurance: typeof insurance;
   intake: typeof intake;
+  matching: typeof matching;
+  noShowPredictions: typeof noShowPredictions;
   notes: typeof notes;
   patientAccess: typeof patientAccess;
+  patientAppointments: typeof patientAppointments;
   patients: typeof patients;
+  policies: typeof policies;
+  recordings: typeof recordings;
+  recurring: typeof recurring;
+  reminders: typeof reminders;
+  reports: typeof reports;
   screenings: typeof screenings;
+  series: typeof series;
+  sessionTools: typeof sessionTools;
   settings: typeof settings;
+  staffAppointments: typeof staffAppointments;
+  staffSchedule: typeof staffSchedule;
   therapistPatients: typeof therapistPatients;
+  therapists: typeof therapists;
+  transcripts: typeof transcripts;
+  video: typeof video;
+  videoRooms: typeof videoRooms;
+  waitlist: typeof waitlist;
 }>;
 
 /**
