@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PreJoinDeviceTest } from "@/components/video/PreJoinDeviceTest";
 import { DailyRoom } from "@/components/video/DailyRoom";
-import { SessionChat } from "@/components/video/SessionChat";
 import { WaitingRoom } from "@/components/video/WaitingRoom";
 
 type SessionStatus = {
@@ -92,7 +91,7 @@ export function PatientVideoSessionClient({
 
   if (room) {
     return (
-      <div className="grid gap-3 lg:grid-cols-[1fr_320px]">
+      <div className="fixed inset-0 z-50 bg-background">
         <DailyRoom
           roomUrl={room.url}
           token={room.token}
@@ -101,7 +100,6 @@ export function PatientVideoSessionClient({
           sessionId={sessionId}
           actorRole="patient"
         />
-        <SessionChat clerkUserId={clerkUserId} sessionId={sessionId} />
       </div>
     );
   }

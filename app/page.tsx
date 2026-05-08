@@ -4,16 +4,20 @@ import {
   Bot,
   CalendarCheck,
   CheckCircle2,
-  ClipboardCheck,
+  FileSignature,
   FileText,
   HeartPulse,
+  LayoutTemplate,
   LogIn,
   LockKeyhole,
-  ReceiptText,
+  Mic,
   ShieldCheck,
   Sparkles,
   UserRound,
+  Users,
 } from "lucide-react";
+import { auth } from "@clerk/nextjs/server";
+import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,19 +32,34 @@ import {
 
 const features = [
   {
+    icon: Mic,
+    title: "Recording and real-time transcription",
+    text: "Capture sessions and stream transcripts via Google Gemini so therapists can stay present instead of taking notes.",
+  },
+  {
+    icon: FileSignature,
+    title: "Dynamic forms that auto-fill while you speak",
+    text: "Intake, screenings, and assessments populate from the live transcript so paperwork finishes alongside the conversation.",
+  },
+  {
+    icon: Bot,
+    title: "Integrated AI assistant with full case context",
+    text: "Pulls in the patient chart, recent notes, screenings, and treatment plan so the assistant answers grounded in the actual case.",
+  },
+  {
     icon: FileText,
-    title: "AI-assisted therapy notes",
-    text: "Draft structured notes from sessions, surface missing compliance items, and help therapists finish documentation before the day gets away.",
+    title: "Enhanced report editor with PDF export",
+    text: "Compose progress notes and mandatory reports in a structured editor and export clean, signable PDFs in one click.",
   },
   {
-    icon: ReceiptText,
-    title: "Automated Medicaid billing",
-    text: "Prepare cleaner claims, watch authorization details, and reduce back-and-forth between clinicians, billers, and supervisors.",
+    icon: Users,
+    title: "Complete patient management, encrypted",
+    text: "Demographics, consents, insurance, dependents, and clinical history live in one record with encryption at rest.",
   },
   {
-    icon: ClipboardCheck,
-    title: "Intake that does the chasing",
-    text: "Collect consents, insurance cards, clinical history, and appointment readiness without making your front desk live in follow-up mode.",
+    icon: LayoutTemplate,
+    title: "Customizable template system by specialty",
+    text: "Tailor intake, note, and report templates per specialty so each clinician's workflow matches the way they actually practice.",
   },
 ];
 
@@ -78,34 +97,39 @@ const outcomes = [
   "Keep billing and clinical teams aligned",
 ];
 
-export default function Home() {
+export default async function Home() {
+  const { userId } = await auth();
+  const showMarketingHeader = !userId;
+
   return (
     <main className="min-h-screen overflow-hidden bg-background text-foreground">
       <section className="mx-auto flex min-h-[92vh] w-full max-w-7xl flex-col px-6 py-6 sm:px-8 lg:px-10">
-        <header className="fade-in flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
-              <HeartPulse className="size-5" aria-hidden="true" />
+        {showMarketingHeader ? (
+          <header className="fade-in flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
+                <HeartPulse className="size-5" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold">Teletherapy</p>
+                <p className="text-xs text-muted-foreground">
+                  Medicaid therapy clinic OS
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-sm font-semibold">Teletherapy</p>
-              <p className="text-xs text-muted-foreground">
-                Medicaid therapy clinic OS
-              </p>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" className="hidden sm:inline-flex" asChild>
+                <a href="#book-demo">Request a Demo</a>
+              </Button>
+              <Button asChild>
+                <Link href="/account">
+                  <LogIn className="size-4" aria-hidden="true" />
+                  Open App
+                </Link>
+              </Button>
             </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" className="hidden sm:inline-flex" asChild>
-              <a href="#book-demo">Request a Demo</a>
-            </Button>
-            <Button asChild>
-              <a href="/account">
-                <LogIn className="size-4" aria-hidden="true" />
-                Open App
-              </a>
-            </Button>
-          </div>
-        </header>
+          </header>
+        ) : null}
 
         <div className="grid flex-1 items-center gap-12 py-14 lg:grid-cols-[1.08fr_0.92fr]">
           <div className="fade-in max-w-3xl">
@@ -120,29 +144,38 @@ export default function Home() {
               easing the paperwork pressure: intake, notes, billing readiness,
               and virtual care in one trustworthy workflow.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Button size="lg" className="soft-hover" asChild>
                 <a href="#book-demo">
                   Request a Demo
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </a>
               </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                className="soft-hover"
-                asChild
-              >
-                <a href="/account">
+            </div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <Button variant="outline" className="soft-hover justify-start" asChild>
+                <Link href="/sign-in">
                   <UserRound className="size-4" aria-hidden="true" />
-                  Open Patient App
-                </a>
+                  Patient sign-in
+                </Link>
               </Button>
-              <Button variant="ghost" size="lg" className="soft-hover" asChild>
-                <a href="/staff">
-                  Staff Sign In
+              <Button variant="outline" className="soft-hover justify-start" asChild>
+                <Link href="/staff/sign-in/therapist">
                   <ArrowRight className="size-4" aria-hidden="true" />
-                </a>
+                  Therapist sign-in
+                </Link>
+              </Button>
+              <Button variant="outline" className="soft-hover justify-start" asChild>
+                <Link href="/staff/sign-in/supervisor">
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                  Supervisor sign-in
+                </Link>
+              </Button>
+              <Button variant="outline" className="soft-hover justify-start" asChild>
+                <Link href="/staff/sign-in/admin">
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                  Admin sign-in
+                </Link>
               </Button>
             </div>
             <div className="mt-8 grid gap-3 text-sm text-muted-foreground sm:grid-cols-2">

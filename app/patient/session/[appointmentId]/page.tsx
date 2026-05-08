@@ -35,20 +35,55 @@ export default async function PatientSessionPage({
 
   const { appointmentId } = await params;
   const convex = getConvexServerClient();
-  const sessionId = await convex.mutation(
-    api.video.getOrCreateSessionForAppointment,
-    {
-      actorClerkUserId: userId,
-      appointmentId: appointmentId as Id<"appointments">,
-    },
-  );
-  const consent = await convex.query(api.video.consentText, {});
-  const status = await convex.query(api.video.getSessionStatus, {
-    actorClerkUserId: userId,
-    appointmentId: appointmentId as Id<"appointments">,
-  });
+  const appointmentDocId = appointmentId as Id<"appointments">;
 
-  if (!status) {
+  let sessionId: Id<"sessions"> | null = null;
+  let consent: { version: string; title: string; body: string } | null = null;
+  let status: Parameters<typeof PatientVideoSessionClient>[0]["initialStatus"] | null =
+    null;
+
+  try {
+    sessionId = await convex.mutation(
+      api.video.getOrCreateSessionForAppointment,
+      {
+        actorClerkUserId: userId,
+        appointmentId: appointmentDocId,
+      },
+    );
+    consent = await convex.query(api.video.consentText, {});
+    status = await convex.query(api.video.getSessionStatus, {
+      actorClerkUserId: userId,
+      appointmentId: appointmentDocId,
+    });
+  } catch {
+    return (
+      <main className="min-h-screen bg-background px-4 py-12 text-foreground sm:px-6">
+        <section className="mx-auto max-w-2xl rounded-lg border bg-card p-6">
+          <Badge variant="secondary" className="mb-3">
+            Video session
+          </Badge>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Session is not available for this account.
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            This can happen when the appointment belongs to a different patient
+            or therapist view. Open the patient portal for this appointment or
+            use the staff session link assigned to your therapist profile.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Button asChild>
+              <Link href="/patient/appointments">Patient appointments</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/staff">Staff dashboard</Link>
+            </Button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (!sessionId || !consent || !status) {
     return (
       <main className="min-h-screen bg-background px-4 py-12 text-sm text-muted-foreground sm:px-6">
         Session not available.
@@ -97,7 +132,7 @@ export default async function PatientSessionPage({
           <CardContent>
             <PatientVideoSessionClient
               clerkUserId={userId}
-              appointmentId={appointmentId as Id<"appointments">}
+              appointmentId={appointmentDocId}
               sessionId={sessionId}
               consent={consent}
               initialStatus={status}

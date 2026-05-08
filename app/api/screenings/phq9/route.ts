@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
 import {
@@ -110,6 +111,9 @@ export async function POST(request: Request) {
       interpretation: interpretation.text,
       q9Score,
       highRisk,
+      assignmentId: parsed.data.assignmentId
+        ? (parsed.data.assignmentId as Id<"screeningAssignments">)
+        : undefined,
     },
   );
 

@@ -9,6 +9,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -57,6 +58,8 @@ function formatSavedAt() {
 }
 
 export function Phq9Screening() {
+  const searchParams = useSearchParams();
+  const assignmentId = searchParams?.get("assignment") ?? undefined;
   const [step, setStep] = useState(0);
   const [responses, setResponses] = useState<ResponseMap>({});
   const [saving, setSaving] = useState(false);
@@ -73,7 +76,10 @@ export function Phq9Screening() {
     const response = await fetch("/api/screenings/phq9", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ responses: responsesToArray(nextResponses) }),
+      body: JSON.stringify({
+        responses: responsesToArray(nextResponses),
+        assignmentId,
+      }),
     });
     const body = (await response.json()) as SubmitResult & { error?: string };
 
@@ -88,7 +94,10 @@ export function Phq9Screening() {
     const response = await fetch("/api/screenings/phq9/crisis-alert", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ responses: responsesToArray(nextResponses) }),
+      body: JSON.stringify({
+        responses: responsesToArray(nextResponses),
+        assignmentId,
+      }),
     });
     const body = (await response.json()) as SubmitResult & { error?: string };
 

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
-import { requireRole } from "@/lib/auth/server";
+import { getDevRoleOverride, requireRole } from "@/lib/auth/server";
 
 function toStringValue(raw: FormDataEntryValue | null) {
   return typeof raw === "string" && raw.trim().length > 0
@@ -41,12 +41,14 @@ export async function saveWeeklyAvailabilityRule(input: {
   if (!userId) throw new Error("You must be signed in.");
 
   await requireRole(["therapist", "supervisor", "admin"]);
+  const devRole = await getDevRoleOverride();
 
   const tz =
     Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York";
 
   await getConvexServerClient().mutation(api.availability.upsertWeeklyRule, {
     actorClerkUserId: userId,
+    devRole,
     timezone: tz,
     weekday: input.weekday,
     startMinuteLocal: input.startMinuteLocal,
@@ -65,11 +67,13 @@ export async function updateTherapistAvailabilityPreferences(
   if (!userId) throw new Error("You must be signed in.");
 
   await requireRole(["therapist", "supervisor", "admin"]);
+  const devRole = await getDevRoleOverride();
 
   await getConvexServerClient().mutation(
     api.availability.setTherapistPreferences,
     {
       actorClerkUserId: userId,
+      devRole,
       timezone: toStringValue(formData.get("timezone")),
       bufferMinutes: toNumberValue(formData.get("bufferMinutes")),
     },
@@ -83,6 +87,7 @@ export async function createAvailabilityOneOffBlock(formData: FormData) {
   if (!userId) throw new Error("You must be signed in.");
 
   await requireRole(["therapist", "supervisor", "admin"]);
+  const devRole = await getDevRoleOverride();
 
   const timezone =
     toStringValue(formData.get("timezone")) ??
@@ -98,6 +103,7 @@ export async function createAvailabilityOneOffBlock(formData: FormData) {
 
   await getConvexServerClient().mutation(api.availability.createOneOffBlock, {
     actorClerkUserId: userId,
+    devRole,
     timezone,
     dateLocal,
     startTimeLocal,
@@ -113,6 +119,7 @@ export async function createAvailabilityVacationBlock(formData: FormData) {
   if (!userId) throw new Error("You must be signed in.");
 
   await requireRole(["therapist", "supervisor", "admin"]);
+  const devRole = await getDevRoleOverride();
 
   const timezone =
     toStringValue(formData.get("timezone")) ??
@@ -127,6 +134,7 @@ export async function createAvailabilityVacationBlock(formData: FormData) {
 
   await getConvexServerClient().mutation(api.availability.createVacationBlock, {
     actorClerkUserId: userId,
+    devRole,
     timezone,
     startDateLocal,
     endDateLocal,

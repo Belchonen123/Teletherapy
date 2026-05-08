@@ -20,7 +20,7 @@ function getErrorMessage(error: unknown) {
 
 export function ClaimMinorFlow() {
   const searchParams = useSearchParams();
-  const token = searchParams.get("token") ?? "";
+  const token = searchParams?.get("token") ?? "";
   const [claimToken, setClaimToken] = useState(token);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<{

@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import {
   action,
+  type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
@@ -8,7 +9,7 @@ import {
   query,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 
 type Tone = "calm_professional" | "warm_apologetic" | "brief_neutral";
 
@@ -223,12 +224,7 @@ async function googleAccessToken() {
 }
 
 async function notifyAdminsOfNegativeReview(
-  ctx: {
-    db: {
-      patch: (...args: unknown[]) => Promise<unknown>;
-      insert: (...args: unknown[]) => Promise<unknown>;
-    };
-  },
+  ctx: ActionCtx,
   review: {
     _id: Id<"googleReviews">;
     starRating: number;
@@ -740,7 +736,7 @@ export const getByPlatformReviewId = internalQuery({
 export const insertReview = internalMutation({
   args: { doc: v.any() },
   handler: async (ctx, args) => {
-    const doc = args.doc as Record<string, unknown>;
+    const doc = args.doc as Omit<Doc<"googleReviews">, "_id" | "_creationTime">;
     return await ctx.db.insert("googleReviews", doc);
   },
 });
@@ -748,7 +744,7 @@ export const insertReview = internalMutation({
 export const patchReview = internalMutation({
   args: { id: v.id("googleReviews"), patch: v.any() },
   handler: async (ctx, args) => {
-    const patch = args.patch as Record<string, unknown>;
+    const patch = args.patch as Partial<Doc<"googleReviews">>;
     await ctx.db.patch(args.id, patch);
   },
 });

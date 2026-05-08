@@ -28,3 +28,21 @@ export async function switchDevRole(role: AppRole | "off") {
     path: "/",
   });
 }
+
+export async function setDevRoleIfDev(role: AppRole) {
+  if (process.env.NODE_ENV === "production") {
+    return false;
+  }
+
+  if (!appRoles.includes(role)) {
+    return false;
+  }
+
+  const cookieStore = await cookies();
+  cookieStore.set(cookieName, role, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+  });
+  return true;
+}

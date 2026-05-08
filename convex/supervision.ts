@@ -13,6 +13,13 @@ function isStaff(role: AppRole) {
   return role === "therapist" || role === "supervisor" || role === "admin";
 }
 
+const appRole = v.union(
+  v.literal("patient"),
+  v.literal("therapist"),
+  v.literal("supervisor"),
+  v.literal("admin"),
+);
+
 async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
   return await ctx.db
     .query("appUsers")
@@ -23,16 +30,18 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
 async function resolveTherapistIdForActor(
   ctx: QueryCtx | MutationCtx,
   clerkUserId: string,
+  devRole?: AppRole,
 ) {
   const user = await getAppUser(ctx, clerkUserId);
   if (!user || user.deletedAt) return null;
-  if (!isStaff(user.role as AppRole)) return null;
+  const role = (devRole ?? user.role) as AppRole;
+  if (!isStaff(role)) return null;
 
   const byClerk = await ctx.db
     .query("therapists")
     .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
     .unique();
-  if (byClerk) return { role: user.role as AppRole, therapistId: byClerk._id };
+  if (byClerk) return { role, therapistId: byClerk._id };
 
   if (user.email) {
     const byEmail = await ctx.db
@@ -40,9 +49,9 @@ async function resolveTherapistIdForActor(
       .withIndex("by_email", (q) => q.eq("email", user.email ?? ""))
       .unique();
     if (byEmail)
-      return { role: user.role as AppRole, therapistId: byEmail._id };
+      return { role, therapistId: byEmail._id };
   }
-  return { role: user.role as AppRole, therapistId: null };
+  return { role, therapistId: null };
 }
 
 function isAssociate(t: Doc<"therapists">) {
@@ -89,6 +98,7 @@ export const getReviewForNote = query({
 export const listQueueForSupervisor = query({
   args: {
     actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
     status: v.optional(
       v.union(
         v.literal("pending"),
@@ -100,11 +110,13 @@ export const listQueueForSupervisor = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    if (actor.role !== "supervisor" && actor.role !== "admin") return [];
+    const effectiveRole = (args.devRole ?? actor.role) as AppRole;
+    if (effectiveRole !== "supervisor" && effectiveRole !== "admin") return [];
 
     const resolved = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
+      args.devRole,
     );
     if (!resolved?.therapistId) return [];
 

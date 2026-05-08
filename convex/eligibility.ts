@@ -106,11 +106,14 @@ async function getPrimaryInsurance(
   ctx: QueryCtx | MutationCtx,
   patientId: Id<"patients">,
 ) {
-  return await ctx.db
+  const rows = await ctx.db
     .query("patientInsurance")
     .withIndex("by_patient", (q) => q.eq("patientId", patientId))
     .filter((q) => q.eq(q.field("coverageOrder"), "primary"))
-    .unique();
+    .collect();
+
+  rows.sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt);
+  return rows[0] ?? null;
 }
 
 function computeExpiresAt(checkedAt: number) {

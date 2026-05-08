@@ -7,11 +7,23 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { api } from "./_generated/api";
-
-type AppRole = "patient" | "therapist" | "supervisor" | "admin";
+import type { Id } from "./_generated/dataModel";
+import {
+  actorArgs,
+  resolveActor,
+  type AppRole,
+} from "./_lib/actor";
 
 function isStaff(role: AppRole) {
   return role === "therapist" || role === "supervisor" || role === "admin";
+}
+
+function effectiveRole(actorRole: string, devRole?: AppRole): AppRole {
+  return devRole ?? (actorRole as AppRole);
+}
+
+function isPrivilegedStaff(role: AppRole) {
+  return role === "supervisor" || role === "admin";
 }
 
 async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
@@ -24,33 +36,49 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
 async function resolveTherapistIdForActor(
   ctx: QueryCtx | MutationCtx,
   clerkUserId: string,
+  devRole?: AppRole,
 ) {
   const appUser = await getAppUser(ctx, clerkUserId);
   if (!appUser || appUser.deletedAt) return null;
-  if (!isStaff(appUser.role as AppRole)) return null;
+  const role = devRole ?? (appUser.role as AppRole);
+  if (!isStaff(role)) return null;
 
   const byClerk = await ctx.db
     .query("therapists")
     .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
     .unique();
-  if (byClerk)
-    return { role: appUser.role as AppRole, therapistId: byClerk._id };
+  if (byClerk) return { role, therapistId: byClerk._id };
 
   if (appUser.email) {
     const byEmail = await ctx.db
       .query("therapists")
       .withIndex("by_email", (q) => q.eq("email", appUser.email ?? ""))
       .unique();
-    if (byEmail)
-      return { role: appUser.role as AppRole, therapistId: byEmail._id };
+    if (byEmail) return { role, therapistId: byEmail._id };
   }
-  return { role: appUser.role as AppRole, therapistId: null };
+  return { role, therapistId: null };
 }
 
 async function resolvePatientIdForActor(
   ctx: QueryCtx | MutationCtx,
   clerkUserId: string,
+  targetPatientId?: Id<"patients">,
 ) {
+  const actor = await getAppUser(ctx, clerkUserId);
+
+  if (targetPatientId) {
+    const target = await ctx.db.get(targetPatientId);
+    if (!target) return null;
+
+    if (
+      target.clerkUserId === clerkUserId ||
+      (Boolean(actor?.email) && target.email === actor?.email)
+    ) {
+      return target._id;
+    }
+    return null;
+  }
+
   const patient = await ctx.db
     .query("patients")
     .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
@@ -72,28 +100,33 @@ export const consentText = query({
 });
 
 export const getOrCreateSessionForAppointment = mutation({
-  args: { actorClerkUserId: v.string(), appointmentId: v.id("appointments") },
+  args: {
+    ...actorArgs,
+    appointmentId: v.id("appointments"),
+  },
   handler: async (ctx, args) => {
     const appt = await ctx.db.get(args.appointmentId);
     if (!appt) throw new ConvexError("Appointment not found.");
 
-    const actor = await getAppUser(ctx, args.actorClerkUserId);
-    if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
+    const actor = await resolveActor(ctx, args);
+    if (!actor) throw new ConvexError("Not authorized.");
 
-    const patientId = await resolvePatientIdForActor(
-      ctx,
-      args.actorClerkUserId,
-    );
+    const patient = await ctx.db.get(appt.patientId);
     const therapist = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
+      args.devRole,
     );
 
+    const role = actor.role;
     const isPatient =
-      actor.role === "patient" && patientId && appt.patientId === patientId;
+      patient?.clerkUserId === args.actorClerkUserId ||
+      (Boolean(actor.email) && patient?.email === actor.email);
     const isTherapist =
       therapist?.therapistId && appt.therapistId === therapist.therapistId;
-    if (!isPatient && !isTherapist) throw new ConvexError("Not authorized.");
+    if (!isPatient && !isTherapist && !isPrivilegedStaff(role)) {
+      throw new ConvexError("Not authorized.");
+    }
 
     const existing = await ctx.db
       .query("sessions")
@@ -125,6 +158,14 @@ export const recordConsent = mutation({
     sessionId: v.id("sessions"),
     consentVersion: v.string(),
     agreed: v.boolean(),
+    devRole: v.optional(
+      v.union(
+        v.literal("patient"),
+        v.literal("therapist"),
+        v.literal("supervisor"),
+        v.literal("admin"),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     if (!args.agreed) throw new ConvexError("Consent required.");
@@ -138,18 +179,19 @@ export const recordConsent = mutation({
     if (!appt) throw new ConvexError("Appointment not found.");
 
     const now = Date.now();
+    const role = effectiveRole(actor.role, args.devRole);
 
-    if (actor.role === "patient") {
-      const patientId = await resolvePatientIdForActor(
-        ctx,
-        args.actorClerkUserId,
-      );
-      if (
-        !patientId ||
-        patientId !== session.patientId ||
-        patientId !== appt.patientId
-      )
-        throw new ConvexError("Not authorized.");
+    const patientId = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      session.patientId,
+    );
+    if (
+      !isStaff(role) &&
+      patientId &&
+      patientId === session.patientId &&
+      patientId === appt.patientId
+    ) {
       await ctx.db.patch(session._id, {
         consentVersion: args.consentVersion,
         patientConsentedAt: now,
@@ -161,11 +203,13 @@ export const recordConsent = mutation({
     const therapist = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
+      args.devRole,
     );
     if (
-      !therapist?.therapistId ||
-      therapist.therapistId !== session.therapistId ||
-      therapist.therapistId !== appt.therapistId
+      !isPrivilegedStaff(role) &&
+      (!therapist?.therapistId ||
+        therapist.therapistId !== session.therapistId ||
+        therapist.therapistId !== appt.therapistId)
     ) {
       throw new ConvexError("Not authorized.");
     }
@@ -179,7 +223,10 @@ export const recordConsent = mutation({
 });
 
 export const markVideoJoin = mutation({
-  args: { actorClerkUserId: v.string(), sessionId: v.id("sessions") },
+  args: {
+    ...actorArgs,
+    sessionId: v.id("sessions"),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
@@ -192,17 +239,12 @@ export const markVideoJoin = mutation({
 
     const now = Date.now();
 
-    if (actor.role === "patient") {
-      const patientId = await resolvePatientIdForActor(
-        ctx,
-        args.actorClerkUserId,
-      );
-      if (
-        !patientId ||
-        patientId !== session.patientId ||
-        patientId !== appt.patientId
-      )
-        throw new ConvexError("Not authorized.");
+    const patientId = await resolvePatientIdForActor(
+      ctx,
+      args.actorClerkUserId,
+      session.patientId,
+    );
+    if (patientId && patientId === session.patientId && patientId === appt.patientId) {
       const patch: Record<string, unknown> = {
         patientJoinedAt: now,
         // Any (re)join forces recording consent re-capture for both parties.
@@ -244,6 +286,7 @@ export const markVideoJoin = mutation({
     const therapist = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
+      args.devRole,
     );
     if (
       !therapist?.therapistId ||
@@ -307,7 +350,10 @@ export const getSessionStatusBySessionIdInternal = query({
 });
 
 export const markVideoLeave = mutation({
-  args: { actorClerkUserId: v.string(), sessionId: v.id("sessions") },
+  args: {
+    ...actorArgs,
+    sessionId: v.id("sessions"),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
@@ -321,13 +367,14 @@ export const markVideoLeave = mutation({
     const patientId = await resolvePatientIdForActor(
       ctx,
       args.actorClerkUserId,
+      session.patientId,
     );
     const therapist = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
+      args.devRole,
     );
-    const isPatient =
-      actor.role === "patient" && patientId && patientId === session.patientId;
+    const isPatient = Boolean(patientId && patientId === session.patientId);
     const isTherapist = Boolean(
       therapist?.therapistId && therapist.therapistId === session.therapistId,
     );
@@ -367,7 +414,18 @@ export const markVideoLeave = mutation({
 });
 
 export const getSessionStatus = query({
-  args: { actorClerkUserId: v.string(), appointmentId: v.id("appointments") },
+  args: {
+    actorClerkUserId: v.string(),
+    appointmentId: v.id("appointments"),
+    devRole: v.optional(
+      v.union(
+        v.literal("patient"),
+        v.literal("therapist"),
+        v.literal("supervisor"),
+        v.literal("admin"),
+      ),
+    ),
+  },
   handler: async (ctx, args) => {
     const appt = await ctx.db.get(args.appointmentId);
     if (!appt) return null;
@@ -387,16 +445,18 @@ export const getSessionStatus = query({
     const patientId = await resolvePatientIdForActor(
       ctx,
       args.actorClerkUserId,
+      session.patientId,
     );
     const therapist = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
+      args.devRole,
     );
-    const isPatient =
-      actor.role === "patient" && patientId && session.patientId === patientId;
+    const role = effectiveRole(actor.role, args.devRole);
+    const isPatient = Boolean(patientId && session.patientId === patientId);
     const isTherapist =
       therapist?.therapistId && session.therapistId === therapist.therapistId;
-    if (!isPatient && !isTherapist) return null;
+    if (!isPatient && !isTherapist && !isPrivilegedStaff(role)) return null;
 
     const therapistRow = await ctx.db.get(session.therapistId);
     return {
@@ -479,7 +539,18 @@ export const saveDailyRoom = mutation({
 });
 
 export const sessionForToken = query({
-  args: { actorClerkUserId: v.string(), sessionId: v.id("sessions") },
+  args: {
+    actorClerkUserId: v.string(),
+    sessionId: v.id("sessions"),
+    devRole: v.optional(
+      v.union(
+        v.literal("patient"),
+        v.literal("therapist"),
+        v.literal("supervisor"),
+        v.literal("admin"),
+      ),
+    ),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return null;
@@ -492,24 +563,32 @@ export const sessionForToken = query({
     const patientId = await resolvePatientIdForActor(
       ctx,
       args.actorClerkUserId,
+      session.patientId,
     );
     const therapist = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
+      args.devRole,
     );
-    const isPatient =
-      actor.role === "patient" && patientId && patientId === session.patientId;
+    const role = effectiveRole(actor.role, args.devRole);
+    const isPatient = Boolean(patientId && patientId === session.patientId);
     const isTherapist =
       therapist?.therapistId && therapist.therapistId === session.therapistId;
-    if (!isPatient && !isTherapist) return null;
+    const privilegedStaff = isPrivilegedStaff(role);
+    if (!isPatient && !isTherapist && !privilegedStaff) return null;
+    const actorRole =
+      isTherapist || privilegedStaff
+        ? ("therapist" as const)
+        : ("patient" as const);
 
     return {
-      canJoin: Boolean(
-        session.patientConsentedAt && session.therapistConsentedAt,
-      ),
+      canJoin:
+        actorRole === "therapist"
+          ? Boolean(session.therapistConsentedAt)
+          : Boolean(session.patientConsentedAt),
       admitted: (session.waitingRoomStatus ?? "not_waiting") === "admitted",
-      actorRole: isTherapist ? ("therapist" as const) : ("patient" as const),
-      displayName: isTherapist
+      actorRole,
+      displayName: isTherapist || privilegedStaff
         ? (actor.firstName ?? "Therapist")
         : (actor.firstName ?? "Patient"),
     };
@@ -531,13 +610,13 @@ export const getSessionStatusBySessionId = query({
     const patientId = await resolvePatientIdForActor(
       ctx,
       args.actorClerkUserId,
+      session.patientId,
     );
     const therapist = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
     );
-    const isPatient =
-      actor.role === "patient" && patientId && session.patientId === patientId;
+    const isPatient = Boolean(patientId && session.patientId === patientId);
     const isTherapist =
       therapist?.therapistId && session.therapistId === therapist.therapistId;
     if (!isPatient && !isTherapist) return null;
@@ -658,13 +737,13 @@ export const listMessages = query({
     const patientId = await resolvePatientIdForActor(
       ctx,
       args.actorClerkUserId,
+      session.patientId,
     );
     const therapist = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
     );
-    const isPatient =
-      actor.role === "patient" && patientId && patientId === session.patientId;
+    const isPatient = Boolean(patientId && patientId === session.patientId);
     const isTherapist =
       therapist?.therapistId && therapist.therapistId === session.therapistId;
     if (!isPatient && !isTherapist) return [];
@@ -693,13 +772,13 @@ export const sendMessage = mutation({
     const patientId = await resolvePatientIdForActor(
       ctx,
       args.actorClerkUserId,
+      session.patientId,
     );
     const therapist = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
     );
-    const isPatient =
-      actor.role === "patient" && patientId && patientId === session.patientId;
+    const isPatient = Boolean(patientId && patientId === session.patientId);
     const isTherapist =
       therapist?.therapistId && therapist.therapistId === session.therapistId;
     if (!isPatient && !isTherapist) throw new ConvexError("Not authorized.");
@@ -735,16 +814,17 @@ export const setCallMode = mutation({
     const patientId = await resolvePatientIdForActor(
       ctx,
       args.actorClerkUserId,
+      session.patientId,
     );
     const therapist = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
     );
-    const isPatient =
-      actor.role === "patient" &&
+    const isPatient = Boolean(
       patientId &&
-      patientId === session.patientId &&
-      patientId === appt.patientId;
+        patientId === session.patientId &&
+        patientId === appt.patientId,
+    );
     const isTherapist = Boolean(
       therapist?.therapistId &&
       therapist.therapistId === session.therapistId &&
@@ -786,9 +866,9 @@ export const startWaitingRoom = mutation({
     const patientId = await resolvePatientIdForActor(
       ctx,
       args.actorClerkUserId,
+      session.patientId,
     );
     if (
-      actor.role !== "patient" ||
       !patientId ||
       patientId !== session.patientId ||
       patientId !== appt.patientId
@@ -829,9 +909,9 @@ export const leaveWaitingRoom = mutation({
     const patientId = await resolvePatientIdForActor(
       ctx,
       args.actorClerkUserId,
+      session.patientId,
     );
     if (
-      actor.role !== "patient" ||
       !patientId ||
       patientId !== session.patientId ||
       patientId !== appt.patientId
@@ -849,7 +929,18 @@ export const leaveWaitingRoom = mutation({
 });
 
 export const admitFromWaitingRoom = mutation({
-  args: { actorClerkUserId: v.string(), sessionId: v.id("sessions") },
+  args: {
+    actorClerkUserId: v.string(),
+    sessionId: v.id("sessions"),
+    devRole: v.optional(
+      v.union(
+        v.literal("patient"),
+        v.literal("therapist"),
+        v.literal("supervisor"),
+        v.literal("admin"),
+      ),
+    ),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
@@ -860,14 +951,16 @@ export const admitFromWaitingRoom = mutation({
     const appt = await ctx.db.get(session.appointmentId);
     if (!appt) throw new ConvexError("Appointment not found.");
 
+    const role = effectiveRole(actor.role, args.devRole);
     const therapist = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
     );
     if (
-      !therapist?.therapistId ||
-      therapist.therapistId !== session.therapistId ||
-      therapist.therapistId !== appt.therapistId
+      !isPrivilegedStaff(role) &&
+      (!therapist?.therapistId ||
+        therapist.therapistId !== session.therapistId ||
+        therapist.therapistId !== appt.therapistId)
     ) {
       throw new ConvexError("Not authorized.");
     }
@@ -891,6 +984,14 @@ export const updateWaitingStatusMessage = mutation({
     actorClerkUserId: v.string(),
     sessionId: v.id("sessions"),
     message: v.string(),
+    devRole: v.optional(
+      v.union(
+        v.literal("patient"),
+        v.literal("therapist"),
+        v.literal("supervisor"),
+        v.literal("admin"),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
@@ -902,14 +1003,16 @@ export const updateWaitingStatusMessage = mutation({
     const appt = await ctx.db.get(session.appointmentId);
     if (!appt) throw new ConvexError("Appointment not found.");
 
+    const role = effectiveRole(actor.role, args.devRole);
     const therapist = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
     );
     if (
-      !therapist?.therapistId ||
-      therapist.therapistId !== session.therapistId ||
-      therapist.therapistId !== appt.therapistId
+      !isPrivilegedStaff(role) &&
+      (!therapist?.therapistId ||
+        therapist.therapistId !== session.therapistId ||
+        therapist.therapistId !== appt.therapistId)
     ) {
       throw new ConvexError("Not authorized.");
     }
@@ -922,26 +1025,44 @@ export const updateWaitingStatusMessage = mutation({
 });
 
 export const listWaitingForTherapist = query({
-  args: { actorClerkUserId: v.string() },
+  args: {
+    actorClerkUserId: v.string(),
+    devRole: v.optional(
+      v.union(
+        v.literal("patient"),
+        v.literal("therapist"),
+        v.literal("supervisor"),
+        v.literal("admin"),
+      ),
+    ),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
 
+    const role = effectiveRole(actor.role, args.devRole);
     const therapist = await resolveTherapistIdForActor(
       ctx,
       args.actorClerkUserId,
     );
-    if (!therapist?.therapistId) return [];
+    if (!therapist?.therapistId && !isPrivilegedStaff(role)) return [];
 
-    const rows = await ctx.db
-      .query("sessions")
-      .withIndex("by_therapist_waiting", (q) =>
-        q
-          .eq("therapistId", therapist.therapistId)
-          .eq("waitingRoomStatus", "waiting"),
-      )
-      .order("asc")
-      .take(20);
+    const rows = isPrivilegedStaff(role)
+      ? await ctx.db
+          .query("sessions")
+          .filter((q) => q.eq(q.field("waitingRoomStatus"), "waiting"))
+          .take(20)
+      : therapist?.therapistId
+        ? await ctx.db
+            .query("sessions")
+            .withIndex("by_therapist_waiting", (q) =>
+              q
+                .eq("therapistId", therapist.therapistId)
+                .eq("waitingRoomStatus", "waiting"),
+            )
+            .order("asc")
+            .take(20)
+        : [];
 
     const out = [];
     for (const row of rows) {

@@ -599,13 +599,18 @@ function ScheduleRow({
       : null;
 
   return (
-    <button
+    <div
       ref={setNodeRef}
       style={style}
-      type="button"
       onClick={onSelect}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
       className={cn(
-        "w-full text-left",
+        "w-full text-left cursor-pointer",
         "rounded-md border px-3 py-3",
         color,
         selected ? "ring-2 ring-primary/40" : "",
@@ -661,6 +666,6 @@ function ScheduleRow({
           </Button>
         </div>
       </div>
-    </button>
+    </div>
   );
 }

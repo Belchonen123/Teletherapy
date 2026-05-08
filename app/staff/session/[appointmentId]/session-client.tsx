@@ -10,7 +10,6 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DailyRoom } from "@/components/video/DailyRoom";
-import { SessionChat } from "@/components/video/SessionChat";
 
 type SessionStatus = {
   therapistConsentedAt: number | null;
@@ -92,7 +91,7 @@ export function StaffVideoSessionClient({
 
   if (room) {
     return (
-      <div className="grid gap-3 lg:grid-cols-[1fr_320px]">
+      <div className="fixed inset-0 z-50 bg-background">
         <DailyRoom
           roomUrl={room.url}
           token={room.token}
@@ -104,7 +103,6 @@ export function StaffVideoSessionClient({
           sessionId={sessionId}
           actorRole="therapist"
         />
-        <SessionChat clerkUserId={clerkUserId} sessionId={sessionId} />
       </div>
     );
   }

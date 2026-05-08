@@ -4,16 +4,15 @@ import { NextResponse } from "next/server";
 
 import { appRoles, type AppRole } from "@/lib/auth/roles";
 
+const isPublicStaffRoute = createRouteMatcher([
+  "/staff/sign-in(.*)",
+  "/staff/sign-up(.*)",
+]);
+
 const isProtectedRoute = createRouteMatcher([
   "/account(.*)",
   "/settings(.*)",
-  "/patient/register(.*)",
-  "/patient/dependents(.*)",
-  "/patient/claim-minor(.*)",
-  "/patient/insurance(.*)",
-  "/patient/consents(.*)",
-  "/patient/intake(.*)",
-  "/patient/screenings(.*)",
+  "/patient(.*)",
   "/dashboard(.*)",
   "/staff(.*)",
   "/mfa-required(.*)",
@@ -30,6 +29,19 @@ const protectedRoleRoutes: Array<{
     fallback: "/account",
   },
   {
+    matcher: createRouteMatcher([
+      "/staff/billing(.*)",
+      "/staff/credentialing(.*)",
+    ]),
+    roles: ["admin"],
+    fallback: "/staff",
+  },
+  {
+    matcher: createRouteMatcher(["/staff/supervision(.*)"]),
+    roles: ["supervisor", "admin"],
+    fallback: "/staff",
+  },
+  {
     matcher: createRouteMatcher(["/therapist(.*)"]),
     roles: ["therapist", "supervisor", "admin"],
     fallback: "/account",
@@ -37,11 +49,6 @@ const protectedRoleRoutes: Array<{
   {
     matcher: createRouteMatcher(["/supervisor(.*)"]),
     roles: ["supervisor", "admin"],
-    fallback: "/account",
-  },
-  {
-    matcher: createRouteMatcher(["/staff(.*)"]),
-    roles: ["therapist", "supervisor", "admin"],
     fallback: "/account",
   },
 ];
@@ -79,6 +86,10 @@ function getEffectiveRole(req: NextRequest, claims: unknown) {
 }
 
 export default clerkMiddleware(async (auth, req) => {
+  if (isPublicStaffRoute(req)) {
+    return;
+  }
+
   if (isProtectedRoute(req)) {
     const authResult = await auth();
 

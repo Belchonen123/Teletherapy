@@ -276,6 +276,39 @@ export const listClaimsForCell = query({
   },
 });
 
+export const listTherapistTotals = query({
+  args: {
+    actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const actor = await getAppUser(ctx, args.actorClerkUserId);
+    if (!actor || actor.deletedAt) return [];
+    const effectiveRole = (args.devRole ?? actor.role) as AppRole;
+    if (!isStaff(effectiveRole)) throw new ConvexError("Not authorized.");
+
+    const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 50)));
+    const summary = await computeArSummary(ctx, 150);
+
+    const rows = await Promise.all(
+      Object.entries(summary.byTherapist).map(async ([therapistId, t]) => {
+        const therapist = await ctx.db.get(therapistId as Id<"therapists">);
+        return {
+          therapistId,
+          therapistName: therapist?.displayName ?? therapistId,
+          dollarsCents: t.dollarsCents,
+          count: t.count,
+        };
+      }),
+    );
+
+    return rows
+      .sort((a, b) => b.dollarsCents - a.dollarsCents)
+      .slice(0, limit);
+  },
+});
+
 export const captureSnapshot = mutation({
   args: { actorClerkUserId: v.string() },
   handler: async (ctx, args) => {
@@ -299,11 +332,16 @@ export const captureSnapshot = mutation({
 });
 
 export const listSnapshots = query({
-  args: { actorClerkUserId: v.string(), limit: v.optional(v.number()) },
+  args: {
+    actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
+    limit: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    if (!isStaff(actor.role as AppRole))
+    const effectiveRole = (args.devRole ?? actor.role) as AppRole;
+    if (!isStaff(effectiveRole))
       throw new ConvexError("Not authorized.");
     const limit = Math.max(1, Math.min(60, Math.floor(args.limit ?? 30)));
     return await ctx.db

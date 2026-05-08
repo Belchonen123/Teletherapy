@@ -76,6 +76,7 @@ export default async function StaffPage() {
   const [
     openAlerts,
     todayAppointments,
+    upcomingAppointments,
     panelPatients,
     pendingNotes,
     reminderFailures,
@@ -84,6 +85,11 @@ export default async function StaffPage() {
     convex.query(api.screenings.openClinicalAlerts),
     convex.query(api.appointments.getTodayForTherapist, {
       actorClerkUserId: user.id,
+    }),
+    convex.query(api.appointments.getUpcomingForTherapist, {
+      actorClerkUserId: user.id,
+      daysAhead: 14,
+      includeToday: false,
     }),
     convex.query(api.therapistPatients.getPanelForTherapist, {
       actorClerkUserId: user.id,
@@ -116,6 +122,48 @@ export default async function StaffPage() {
     });
     return (
       <main className="min-h-screen bg-background px-4 py-6 text-foreground sm:px-6">
+        <header className="mx-auto mb-4 flex max-w-7xl flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <HeartPulse className="size-5" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold">Teletherapy App</p>
+              <p className="text-xs text-muted-foreground capitalize">
+                Signed in as {role}
+              </p>
+            </div>
+          </div>
+          <nav className="flex flex-wrap items-center gap-2 text-sm">
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/staff#visits">My visits</Link>
+            </Button>
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/staff/therapists/profile">My profile</Link>
+            </Button>
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/staff/availability">Availability</Link>
+            </Button>
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/staff/patients">Patients</Link>
+            </Button>
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/staff/notes">Notes</Link>
+            </Button>
+            {role === "supervisor" ? (
+              <Button asChild size="sm" variant="ghost">
+                <Link href="/staff/supervision">Supervision</Link>
+              </Button>
+            ) : null}
+            <Button asChild size="sm" variant="outline">
+              <Link href="/settings">
+                <Settings className="size-4" aria-hidden="true" />
+                Settings
+              </Link>
+            </Button>
+            <UserButton />
+          </nav>
+        </header>
         <div className="mx-auto mb-4 max-w-7xl">
           {crisisAlerts.length ? (
             <div className="mb-3 rounded-md border border-destructive/30 bg-destructive/5 p-4">
@@ -160,11 +208,63 @@ export default async function StaffPage() {
             </div>
           </div>
         </div>
-        <DailyScheduleClient
-          clerkUserId={user.id}
-          initial={schedule}
-          crisisPatientIds={openAlerts.map((a) => String(a.patientId))}
-        />
+        <div id="visits">
+          <DailyScheduleClient
+            clerkUserId={user.id}
+            initial={schedule}
+            crisisPatientIds={openAlerts.map((a) => String(a.patientId))}
+          />
+        </div>
+        <section className="mx-auto mt-6 max-w-7xl">
+          <Card>
+            <CardHeader>
+              <CardTitle>Upcoming visits (next 14 days)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {upcomingAppointments.length ? (
+                <div className="space-y-2">
+                  {upcomingAppointments.map((appt) => (
+                    <div
+                      key={appt.appointmentId}
+                      className="flex flex-col gap-2 rounded-md border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold">
+                          {new Date(appt.scheduledStart).toLocaleString([], {
+                            weekday: "short",
+                            month: "short",
+                            day: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {shortPatientName(appt.patientDisplayName)} ·{" "}
+                          {appt.modality === "in_person"
+                            ? "In-person"
+                            : "Telehealth"}{" "}
+                          · {appt.visitType.replaceAll("_", " ")} ·{" "}
+                          {appt.status.replaceAll("_", " ")}
+                        </p>
+                      </div>
+                      <Button asChild size="sm" variant="outline">
+                        <Link
+                          href={`/staff/session/${appt.appointmentId}`}
+                        >
+                          Open session
+                        </Link>
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No appointments in the next 14 days.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </section>
       </main>
     );
   }
@@ -233,6 +333,26 @@ export default async function StaffPage() {
                   variant="outline"
                   asChild
                 >
+                  <Link href="/staff#visits">
+                    <CalendarCheck className="size-4" aria-hidden="true" />
+                    My visits
+                  </Link>
+                </Button>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
+                  <Link href="/staff/therapists/profile">
+                    <CalendarCheck className="size-4" aria-hidden="true" />
+                    My profile
+                  </Link>
+                </Button>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
                   <Link href="/staff/therapists">
                     <CalendarCheck className="size-4" aria-hidden="true" />
                     Therapist directory
@@ -278,16 +398,18 @@ export default async function StaffPage() {
                     Propose recurring
                   </Link>
                 </Button>
-                <Button
-                  className="w-full justify-start"
-                  variant="outline"
-                  asChild
-                >
-                  <Link href="/staff/supervision">
-                    <ClipboardList className="size-4" aria-hidden="true" />
-                    Supervision queue
-                  </Link>
-                </Button>
+                {role === "supervisor" ? (
+                  <Button
+                    className="w-full justify-start"
+                    variant="outline"
+                    asChild
+                  >
+                    <Link href="/staff/supervision">
+                      <ClipboardList className="size-4" aria-hidden="true" />
+                      Supervision queue
+                    </Link>
+                  </Button>
+                ) : null}
                 <Button
                   className="w-full justify-start"
                   variant="outline"
@@ -388,7 +510,7 @@ export default async function StaffPage() {
             ) : null}
 
             <section className="grid gap-4">
-              <Card>
+              <Card id="visits">
                 <CardHeader>
                   <CardTitle>Today&apos;s schedule</CardTitle>
                 </CardHeader>
@@ -441,6 +563,57 @@ export default async function StaffPage() {
                   ) : (
                     <p className="text-sm text-muted-foreground">
                       No appointments scheduled for today.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Upcoming visits (next 14 days)</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {upcomingAppointments.length ? (
+                    <div className="space-y-2">
+                      {upcomingAppointments.map((appt) => (
+                        <div
+                          key={appt.appointmentId}
+                          className="flex flex-col gap-2 rounded-md border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="space-y-1">
+                            <p className="text-sm font-semibold">
+                              {new Date(appt.scheduledStart).toLocaleString(
+                                [],
+                                {
+                                  weekday: "short",
+                                  month: "short",
+                                  day: "numeric",
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                },
+                              )}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              {shortPatientName(appt.patientDisplayName)} ·{" "}
+                              {appt.modality === "in_person"
+                                ? "In-person"
+                                : "Telehealth"}{" "}
+                              · {appt.status.replaceAll("_", " ")}
+                            </p>
+                          </div>
+                          <Button asChild size="sm" variant="outline">
+                            <Link
+                              href={`/staff/session/${appt.appointmentId}`}
+                            >
+                              Open session
+                            </Link>
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      No appointments in the next 14 days.
                     </p>
                   )}
                 </CardContent>
@@ -580,12 +753,14 @@ export default async function StaffPage() {
                       Message a patient
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" className="justify-start">
-                    <Link href="/staff/supervision">
-                      <Users className="size-4" aria-hidden="true" />
-                      Open supervision queue
-                    </Link>
-                  </Button>
+                  {role === "supervisor" ? (
+                    <Button asChild variant="outline" className="justify-start">
+                      <Link href="/staff/supervision">
+                        <Users className="size-4" aria-hidden="true" />
+                        Open supervision queue
+                      </Link>
+                    </Button>
+                  ) : null}
                 </CardContent>
               </Card>
             </section>

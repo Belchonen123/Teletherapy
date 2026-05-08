@@ -58,6 +58,7 @@ export const gad7SubmitSchema = z.object({
     .min(0)
     .max(60 * 60 * 1000)
     .optional(),
+  assignmentId: z.string().optional(),
 });
 
 export function scoreGad7(

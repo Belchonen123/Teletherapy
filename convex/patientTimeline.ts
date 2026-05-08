@@ -42,6 +42,29 @@ async function resolveTherapistIdForActor(
   return therapist?._id ?? null;
 }
 
+async function ensureStaffCanAccessPatient(
+  ctx: QueryCtx | MutationCtx,
+  actor: Doc<"appUsers">,
+  actorClerkUserId: string,
+  patientId: Id<"patients">,
+) {
+  if (!isStaff(actor.role as AppRole)) throw new ConvexError("Forbidden");
+  if (actor.role === "supervisor" || actor.role === "admin") return;
+
+  const therapistId = await resolveTherapistIdForActor(ctx, actorClerkUserId);
+  if (!therapistId) throw new ConvexError("Forbidden");
+
+  const assignments = await ctx.db
+    .query("therapistPatientAssignments")
+    .withIndex("by_patient", (q) => q.eq("patientId", patientId))
+    .collect();
+  const assigned = assignments.some(
+    (assignment) =>
+      assignment.active && assignment.therapistId === therapistId,
+  );
+  if (!assigned) throw new ConvexError("Forbidden");
+}
+
 type TimelineEvent = {
   id: string;
   ts: number;
@@ -75,7 +98,12 @@ export const timelineForPatient = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Unauthorized");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Forbidden");
+    await ensureStaffCanAccessPatient(
+      ctx,
+      actor,
+      args.actorClerkUserId,
+      args.patientId,
+    );
 
     const include = new Set(
       (args.includeTypes ?? []).map((t) => t.toLowerCase()),
@@ -347,6 +375,12 @@ export const getRecentSessionSummary = query({
     if (!actor || actor.deletedAt) return null;
     if (!isStaff(actor.role as AppRole)) return null;
     if (!canSeeClinicalNotes(actor.role as AppRole)) return null;
+    await ensureStaffCanAccessPatient(
+      ctx,
+      actor,
+      args.actorClerkUserId,
+      args.patientId,
+    );
 
     const therapistId = await resolveTherapistIdForActor(
       ctx,
@@ -376,6 +410,12 @@ export const getSummaryInput = query({
     if (!actor || actor.deletedAt) return null;
     if (!isStaff(actor.role as AppRole)) return null;
     if (!canSeeClinicalNotes(actor.role as AppRole)) return null;
+    await ensureStaffCanAccessPatient(
+      ctx,
+      actor,
+      args.actorClerkUserId,
+      args.patientId,
+    );
 
     const therapistId = await resolveTherapistIdForActor(
       ctx,
@@ -432,8 +472,7 @@ export const generateRecentSessionSummary = action({
     if (!input) throw new ConvexError("Forbidden");
     const { therapistId, picked, versions } = input;
 
-    const model =
-      process.env.ANTHROPIC_NOTES_MODEL ?? "claude-3-5-sonnet-latest";
+    const model = process.env.ANTHROPIC_NOTES_MODEL ?? "claude-sonnet-4-5";
     const prompt = [
       "You are creating a pre-session clinical refresher for a licensed therapist.",
       "Summarize ONLY what is in the provided note JSON blobs. Do not add facts. Do not diagnose beyond what is stated.",
@@ -482,6 +521,12 @@ export const _writeRecentSummary = mutation({
     if (!isStaff(actor.role as AppRole)) throw new ConvexError("Forbidden");
     if (!canSeeClinicalNotes(actor.role as AppRole))
       throw new ConvexError("Forbidden");
+    await ensureStaffCanAccessPatient(
+      ctx,
+      actor,
+      args.actorClerkUserId,
+      args.patientId,
+    );
 
     const now = Date.now();
     await ctx.db.insert("patientSessionAiSummaries", {

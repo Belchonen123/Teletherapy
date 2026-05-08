@@ -591,7 +591,28 @@ export const getByIdForStaff = query({
     const patient = await ctx.db.get(args.patientId);
     if (!patient) return null;
 
-    // TODO: tighten to therapist-patient assignment rules where applicable.
+    if (actor.role === "therapist") {
+      let therapist = null;
+      if (actor.email) {
+        therapist = await ctx.db
+          .query("therapists")
+          .withIndex("by_email", (q) => q.eq("email", actor.email ?? ""))
+          .unique();
+      }
+
+      const assignments = await ctx.db
+        .query("therapistPatientAssignments")
+        .withIndex("by_patient", (q) => q.eq("patientId", args.patientId))
+        .collect();
+      const assigned = assignments.some(
+        (assignment) =>
+          assignment.active &&
+          therapist !== null &&
+          assignment.therapistId === therapist._id,
+      );
+      if (!assigned) return null;
+    }
+
     return { patient };
   },
 });

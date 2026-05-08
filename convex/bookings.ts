@@ -26,6 +26,20 @@ async function audit(
 
 type AvailabilityDoc = Doc<"therapistAvailability">;
 
+async function getPrimaryInsurance(
+  ctx: MutationCtx,
+  patientId: Id<"patients">,
+) {
+  const rows = await ctx.db
+    .query("patientInsurance")
+    .withIndex("by_patient", (q) => q.eq("patientId", patientId))
+    .filter((q) => q.eq(q.field("coverageOrder"), "primary"))
+    .collect();
+
+  rows.sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt);
+  return rows[0] ?? null;
+}
+
 function assertZone(zone: string) {
   const check = DateTime.now().setZone(zone);
   if (!check.isValid) {
@@ -188,11 +202,7 @@ export const book = mutation({
     const now = Date.now();
 
     // Eligibility gate (placeholder): if the patient has a confirmed insured primary plan, booking is blocked unless eligible.
-    const primaryInsurance = await ctx.db
-      .query("patientInsurance")
-      .withIndex("by_patient", (q) => q.eq("patientId", resolved.patientId))
-      .filter((q) => q.eq(q.field("coverageOrder"), "primary"))
-      .unique();
+    const primaryInsurance = await getPrimaryInsurance(ctx, resolved.patientId);
 
     const requiresEligibility =
       primaryInsurance?.coverageStatus === "insured" &&

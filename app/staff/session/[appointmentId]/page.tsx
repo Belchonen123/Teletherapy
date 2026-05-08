@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { requireRole } from "@/lib/auth/server";
+import { getDevRoleOverride, requireRole } from "@/lib/auth/server";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { StaffVideoSessionClient } from "./session-client";
 
@@ -34,18 +34,21 @@ export default async function StaffSessionPage({
   }
 
   const { appointmentId } = await params;
+  const devRole = await getDevRoleOverride();
   const convex = getConvexServerClient();
   const sessionId = await convex.mutation(
     api.video.getOrCreateSessionForAppointment,
     {
       actorClerkUserId: userId,
       appointmentId: appointmentId as Id<"appointments">,
+      devRole,
     },
   );
   const consent = await convex.query(api.video.consentText, {});
   const status = await convex.query(api.video.getSessionStatus, {
     actorClerkUserId: userId,
     appointmentId: appointmentId as Id<"appointments">,
+    devRole,
   });
   const homeworkSummary = await convex.query(
     api.homework.summaryForAppointment,

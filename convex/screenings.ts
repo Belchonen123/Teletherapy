@@ -153,6 +153,7 @@ export const recordPhq9 = mutation({
     interpretation: v.string(),
     q9Score: v.number(),
     highRisk: v.boolean(),
+    assignmentId: v.optional(v.id("screeningAssignments")),
   },
   handler: async (ctx, args) => {
     const resolved = await resolvePatient(
@@ -178,10 +179,26 @@ export const recordPhq9 = mutation({
       interpretation: args.interpretation,
       q9Score: args.q9Score,
       highRisk: args.highRisk,
+      assignmentId: args.assignmentId,
       completedAt: now,
       createdAt: now,
       updatedAt: now,
     });
+
+    if (args.assignmentId) {
+      const assignment = await ctx.db.get(args.assignmentId);
+      if (
+        assignment &&
+        assignment.patientId === patientId &&
+        assignment.screeningType === "phq9"
+      ) {
+        await ctx.db.patch(args.assignmentId, {
+          status: "completed",
+          completedAt: now,
+          updatedAt: now,
+        });
+      }
+    }
 
     await audit(
       ctx,
@@ -194,6 +211,7 @@ export const recordPhq9 = mutation({
         severity: args.severity,
         highRisk: args.highRisk,
         q9Score: args.q9Score,
+        assignmentId: args.assignmentId ?? null,
       },
     );
 

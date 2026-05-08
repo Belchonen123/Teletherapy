@@ -9,10 +9,6 @@ import { type AppRole, appRoles } from "@/lib/auth/roles";
 export function DevRoleSwitcher({ currentRole }: { currentRole?: AppRole }) {
   const [isPending, startTransition] = useTransition();
 
-  if (process.env.NODE_ENV === "production") {
-    return null;
-  }
-
   return (
     <div className="rounded-md border border-border bg-muted/35 p-4">
       <div className="mb-3">

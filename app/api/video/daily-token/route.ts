@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { getDevRoleOverride } from "@/lib/auth/server";
 import { getConvexServerClient } from "@/lib/convex-server";
 
 export const runtime = "nodejs";
@@ -23,13 +24,36 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "bad_request" }, { status: 400 });
   }
 
-  const result = await getConvexServerClient().action(
-    api.videoRooms.issueMeetingToken,
-    {
-      actorClerkUserId: userId,
-      sessionId: parsed.data.sessionId as Id<"sessions">,
-    },
-  );
+  const devRole = await getDevRoleOverride();
+  try {
+    const result = await getConvexServerClient().action(
+      api.videoRooms.issueMeetingToken,
+      {
+        actorClerkUserId: userId,
+        sessionId: parsed.data.sessionId as Id<"sessions">,
+        devRole,
+      },
+    );
 
-  return Response.json({ ok: true, ...result });
+    return Response.json({ ok: true, mode: "daily", ...result });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Could not create video token.";
+    const isLocal =
+      request.url.includes("127.0.0.1") || request.url.includes("localhost");
+    const missingDailyKey = message.includes("DAILY_CO_API_KEY");
+
+    if (isLocal && missingDailyKey) {
+      return Response.json({
+        ok: true,
+        mode: "demo",
+        reason: "Daily.co is not configured in this local environment.",
+      });
+    }
+
+    return Response.json(
+      { ok: false, error: message },
+      { status: missingDailyKey ? 503 : 400 },
+    );
+  }
 }

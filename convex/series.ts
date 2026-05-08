@@ -62,11 +62,23 @@ export const listUpcomingForActor = query({
     horizonDays: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const resolved = await resolvePatientIdForActor(
-      ctx,
-      args.actorClerkUserId,
-      args.targetPatientId,
-    );
+    let resolved;
+    try {
+      resolved = await resolvePatientIdForActor(
+        ctx,
+        args.actorClerkUserId,
+        args.targetPatientId,
+      );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message === "No patient context available for this action."
+      ) {
+        return { appointments: [], series: [] };
+      }
+
+      throw error;
+    }
     if (!resolved.patientId) return { appointments: [], series: [] };
 
     const now = Date.now();

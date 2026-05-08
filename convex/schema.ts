@@ -273,12 +273,16 @@ export default defineSchema({
     ),
     reason: v.optional(v.string()),
     assignedAt: v.number(),
+    dueAt: v.optional(v.number()),
+    lastRemindedAt: v.optional(v.number()),
+    reminderCount: v.optional(v.number()),
     completedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_patient", ["patientId", "assignedAt"])
     .index("by_patient_status", ["patientId", "status", "assignedAt"])
+    .index("by_status_due", ["status", "dueAt"])
     .index("by_assigned_by", ["assignedByClerkUserId", "assignedAt"]),
 
   clinicalAlerts: defineTable({
@@ -1197,6 +1201,45 @@ export default defineSchema({
   })
     .index("by_session", ["sessionId", "createdAt"])
     .index("by_appointment", ["appointmentId", "createdAt"]),
+
+  secureMessageThreads: defineTable({
+    patientId: v.id("patients"),
+    patientClerkUserId: v.optional(v.string()),
+    recipientKind: v.union(
+      v.literal("therapist"),
+      v.literal("supervisor"),
+      v.literal("admin"),
+    ),
+    therapistId: v.optional(v.id("therapists")),
+    staffClerkUserId: v.optional(v.string()),
+    recipientLabel: v.string(),
+    subject: v.string(),
+    status: v.union(v.literal("open"), v.literal("closed")),
+    lastMessageAt: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_patient", ["patientId", "lastMessageAt"])
+    .index("by_recipient_kind", ["recipientKind", "lastMessageAt"])
+    .index("by_staff", ["staffClerkUserId", "lastMessageAt"])
+    .index("by_therapist", ["therapistId", "lastMessageAt"]),
+
+  secureMessages: defineTable({
+    threadId: v.id("secureMessageThreads"),
+    patientId: v.id("patients"),
+    senderClerkUserId: v.string(),
+    senderRole: v.union(
+      v.literal("patient"),
+      v.literal("therapist"),
+      v.literal("supervisor"),
+      v.literal("admin"),
+      v.literal("staff"),
+    ),
+    body: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_thread", ["threadId", "createdAt"])
+    .index("by_patient", ["patientId", "createdAt"]),
 
   crisisEvents: defineTable({
     sessionId: v.id("sessions"),
@@ -2761,6 +2804,76 @@ export default defineSchema({
     key: v.string(),
     windowStart: v.number(),
     count: v.number(),
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
+
+  googleReviews: defineTable({
+    platform: v.literal("google"),
+    reviewId: v.string(),
+    locationName: v.optional(v.string()),
+    reviewerDisplayName: v.optional(v.string()),
+    reviewerProfilePhotoUrl: v.optional(v.string()),
+    starRating: v.number(),
+    comment: v.optional(v.string()),
+    createTime: v.optional(v.number()),
+    updateTime: v.optional(v.number()),
+    sentiment: v.union(
+      v.literal("positive"),
+      v.literal("neutral"),
+      v.literal("negative"),
+    ),
+    containsTherapistName: v.optional(v.boolean()),
+    mentionedTherapistNames: v.optional(v.array(v.string())),
+    ownerReplied: v.optional(v.boolean()),
+    ownerReplyText: v.optional(v.string()),
+    ownerReplyUpdatedAt: v.optional(v.number()),
+    adminSeenAt: v.optional(v.number()),
+    alertSentAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_platform_review_id", ["platform", "reviewId"])
+    .index("by_created_at", ["createdAt"])
+    .index("by_sentiment", ["sentiment", "createdAt"]),
+
+  reviewResponseDrafts: defineTable({
+    reviewId: v.id("googleReviews"),
+    platform: v.literal("google"),
+    tone: v.union(
+      v.literal("calm_professional"),
+      v.literal("warm_apologetic"),
+      v.literal("brief_neutral"),
+    ),
+    draftText: v.string(),
+    generatedBy: v.string(),
+    generatedAt: v.number(),
+  })
+    .index("by_review", ["reviewId", "generatedAt"])
+    .index("by_generated_at", ["generatedAt"]),
+
+  reviewRequests: defineTable({
+    clerkUserId: v.string(),
+    patientId: v.optional(v.id("patients")),
+    source: v.string(),
+    channel: v.union(v.literal("sms"), v.literal("email")),
+    status: v.union(
+      v.literal("queued"),
+      v.literal("sent"),
+      v.literal("skipped"),
+      v.literal("failed"),
+    ),
+    error: v.optional(v.string()),
+    sentAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status", "createdAt"])
+    .index("by_clerk_user", ["clerkUserId", "createdAt"]),
+
+  googleReviewSyncState: defineTable({
+    key: v.string(),
+    lastSyncAt: v.optional(v.number()),
+    lastError: v.optional(v.string()),
     updatedAt: v.number(),
   }).index("by_key", ["key"]),
 

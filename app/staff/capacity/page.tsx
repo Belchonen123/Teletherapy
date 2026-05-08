@@ -18,7 +18,11 @@ export default async function StaffCapacityPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { role, clerkUserId } = await requireRole(["supervisor", "admin"]);
+  const { role, clerkUserId } = await requireRole([
+    "therapist",
+    "supervisor",
+    "admin",
+  ]);
 
   const params = await searchParams;
   const daysRaw = typeof params.days === "string" ? Number(params.days) : 7;
@@ -49,8 +53,10 @@ export default async function StaffCapacityPage({
             </Badge>
             <h1 className="text-3xl font-semibold tracking-tight">Capacity</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Practice-wide availability snapshot for the next {days} days
-              (30-minute slot count).
+              {role === "therapist"
+                ? "Your availability snapshot"
+                : "Practice-wide availability snapshot"}{" "}
+              for the next {days} days (30-minute slot count).
             </p>
           </div>
           <Button asChild variant="outline">

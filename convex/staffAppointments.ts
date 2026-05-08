@@ -54,10 +54,83 @@ export const getByIdForStaff = query({
 
     return {
       _id: appt._id,
+      patientId: appt.patientId,
+      therapistId: appt.therapistId,
       startsAt: appt.startsAt,
       endsAt: appt.endsAt,
+      durationMinutes:
+        appt.durationMinutes ??
+        Math.max(15, Math.round((appt.endsAt - appt.startsAt) / 60000)),
+      modality: appt.modality ?? "telehealth",
+      visitType: appt.visitType,
+      status: appt.status,
       patientDisplayName: patient?.displayName ?? "Patient",
       therapistDisplayName: therapist?.displayName ?? "Therapist",
     };
+  },
+});
+
+export const listForStaff = query({
+  args: {
+    actorClerkUserId: v.string(),
+    from: v.optional(v.number()),
+    to: v.optional(v.number()),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const actor = await getAppUser(ctx, args.actorClerkUserId);
+    if (!actor || actor.deletedAt) return [];
+
+    const role = actor.role as string;
+    const staff =
+      role === "therapist" || role === "supervisor" || role === "admin";
+    if (!staff) throw new ConvexError("Not authorized.");
+
+    let therapistId = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
+
+    if (!therapistId && (role === "supervisor" || role === "admin")) {
+      const firstTherapist = (await ctx.db.query("therapists").take(1))[0];
+      therapistId = firstTherapist?._id ?? null;
+    }
+
+    if (!therapistId) return [];
+
+    const now = Date.now();
+    const from = args.from ?? now - 24 * 60 * 60 * 1000;
+    const to = args.to ?? now + 14 * 24 * 60 * 60 * 1000;
+    const limit = Math.max(1, Math.min(100, args.limit ?? 50));
+
+    const appts = await ctx.db
+      .query("appointments")
+      .withIndex("by_therapist", (q) => q.eq("therapistId", therapistId))
+      .filter((q) => q.gte(q.field("startsAt"), from))
+      .filter((q) => q.lt(q.field("startsAt"), to))
+      .order("asc")
+      .take(limit);
+
+    const patientIds = Array.from(new Set(appts.map((a) => a.patientId)));
+    const patients = await Promise.all(
+      patientIds.map(async (id) => ({ id, row: await ctx.db.get(id) })),
+    );
+    const patientById = new Map(
+      patients.filter((p) => p.row).map((p) => [p.id, p.row!]),
+    );
+
+    return appts.map((appt) => ({
+      _id: appt._id,
+      patientId: appt.patientId,
+      patientDisplayName:
+        patientById.get(appt.patientId)?.displayName ?? "Patient",
+      startsAt: appt.startsAt,
+      endsAt: appt.endsAt,
+      modality: appt.modality ?? "telehealth",
+      visitType: appt.visitType,
+      status: appt.status,
+      authorizationNumber: appt.authorizationNumber ?? null,
+      runningLateAt: appt.runningLateAt ?? null,
+    }));
   },
 });

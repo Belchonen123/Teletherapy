@@ -20,6 +20,20 @@ async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
     .unique();
 }
 
+async function getPrimaryInsurance(
+  ctx: QueryCtx | MutationCtx,
+  patientId: Id<"patients">,
+) {
+  const rows = await ctx.db
+    .query("patientInsurance")
+    .withIndex("by_patient", (q) => q.eq("patientId", patientId))
+    .filter((q) => q.eq(q.field("coverageOrder"), "primary"))
+    .collect();
+
+  rows.sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt);
+  return rows[0] ?? null;
+}
+
 async function audit(
   ctx: MutationCtx,
   actorId: string,
@@ -229,11 +243,7 @@ export const getFeeForBooking = query({
     );
     if (!resolved.patientId) return null;
 
-    const insurance = await ctx.db
-      .query("patientInsurance")
-      .withIndex("by_patient", (q) => q.eq("patientId", resolved.patientId))
-      .filter((q) => q.eq(q.field("coverageOrder"), "primary"))
-      .unique();
+    const insurance = await getPrimaryInsurance(ctx, resolved.patientId);
 
     if (!insurance) return null;
     if (

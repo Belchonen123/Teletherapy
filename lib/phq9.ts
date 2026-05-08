@@ -70,10 +70,12 @@ export const phq9ResponsesSchema = z
 
 export const phq9SubmitSchema = z.object({
   responses: phq9ResponsesSchema.length(9),
+  assignmentId: z.string().optional(),
 });
 
 export const phq9AlertSchema = z.object({
   responses: phq9ResponsesSchema,
+  assignmentId: z.string().optional(),
 });
 
 export function scorePhq9(

@@ -38,11 +38,14 @@ async function findInsurance(
   patientId: Id<"patients">,
   order: "primary" | "secondary",
 ) {
-  return await ctx.db
+  const rows = await ctx.db
     .query("patientInsurance")
     .withIndex("by_patient", (q) => q.eq("patientId", patientId))
     .filter((q) => q.eq(q.field("coverageOrder"), order))
-    .unique();
+    .collect();
+
+  rows.sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt);
+  return rows[0] ?? null;
 }
 
 async function audit(

@@ -123,9 +123,9 @@ export default async function StaffEligibilityPage() {
                       {row.appointmentId ? (
                         <Button asChild size="sm" variant="outline">
                           <Link
-                            href={`/staff/appointments/${row.appointmentId}`}
+                            href={`/staff/appointments/${row.appointmentId}/edit`}
                           >
-                            Open appointment
+                            Edit appointment
                           </Link>
                         </Button>
                       ) : null}

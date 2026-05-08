@@ -38,9 +38,12 @@ export async function POST(request: Request) {
     devRole,
   });
 
-  if (role !== "admin" && role !== "supervisor") {
+  // Admins and supervisors can create therapist profiles for anyone.
+  // Therapists can only create their own (mutation enforces email match).
+  const isStaffCreator = role === "admin" || role === "supervisor";
+  if (!isStaffCreator && role !== "therapist") {
     return Response.json(
-      { error: "Only supervisors or admins can add therapists." },
+      { error: "Sign in as a therapist, supervisor, or admin." },
       { status: 403 },
     );
   }

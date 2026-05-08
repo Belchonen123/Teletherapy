@@ -1,6 +1,7 @@
 import { Filter, PlusCircle, Search, User } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { seedTherapistDirectoryData } from "@/app/actions/therapists";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,11 @@ export default async function FindCarePage({
     "supervisor",
     "admin",
   ]);
+
+  if (role === "therapist" || role === "supervisor") {
+    redirect("/staff/therapists");
+  }
+
   const filters = parseSearchParams(await searchParams);
   const convex = getConvexServerClient();
 

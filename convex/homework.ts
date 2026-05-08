@@ -9,6 +9,7 @@ import {
 } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { api } from "./_generated/api";
+import { resolveContextForActor } from "./patientAccess";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 
@@ -362,6 +363,86 @@ export const assignToPatient = mutation({
   },
 });
 
+export const updateAssignmentForStaff = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    assignmentId: v.id("homeworkAssignments"),
+    customTitle: v.optional(v.string()),
+    instructions: v.optional(v.string()),
+    dueAt: v.optional(v.number()),
+    clearDueAt: v.optional(v.boolean()),
+    status: v.optional(
+      v.union(
+        v.literal("not_started"),
+        v.literal("started"),
+        v.literal("completed"),
+      ),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const actor = await getAppUser(ctx, args.actorClerkUserId);
+    if (!actor || actor.deletedAt) throw new ConvexError("Unauthorized");
+    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Forbidden");
+
+    const therapistId = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
+    if (!therapistId) throw new ConvexError("Therapist profile not found.");
+
+    const assignment = await ctx.db.get(args.assignmentId);
+    if (!assignment) throw new ConvexError("Not found");
+    if (assignment.therapistId !== therapistId)
+      throw new ConvexError("Forbidden");
+
+    const now = Date.now();
+    const patch: Partial<Doc<"homeworkAssignments">> = { updatedAt: now };
+
+    if (typeof args.customTitle === "string") {
+      patch.customTitle = args.customTitle.trim().slice(0, 140) || undefined;
+    }
+    if (typeof args.instructions === "string") {
+      patch.instructions = args.instructions.trim().slice(0, 2000) || undefined;
+    }
+    if (args.clearDueAt) {
+      patch.dueAt = undefined;
+    } else if (typeof args.dueAt === "number") {
+      patch.dueAt = args.dueAt;
+    }
+
+    if (args.status) {
+      patch.status = args.status;
+      if (args.status === "completed") {
+        patch.completedAt = assignment.completedAt ?? now;
+        patch.aiSummaryStatus = assignment.aiSummaryStatus ?? "pending";
+      } else {
+        patch.completedAt = undefined;
+      }
+      if (args.status === "started") {
+        patch.startedAt = assignment.startedAt ?? now;
+      }
+      if (args.status === "not_started") {
+        patch.startedAt = undefined;
+      }
+    }
+
+    await ctx.db.patch(args.assignmentId, patch);
+    await ctx.db.insert("auditEvents", {
+      actorId: args.actorClerkUserId,
+      action: "homework_assignment_updated",
+      resourceType: "homeworkAssignment",
+      resourceId: args.assignmentId,
+      metadata: JSON.stringify({
+        patientId: assignment.patientId,
+        status: args.status ?? assignment.status,
+      }),
+      createdAt: now,
+    });
+
+    return { ok: true };
+  },
+});
+
 export const listForPatient = query({
   args: { actorClerkUserId: v.string(), patientId: v.id("patients") },
   handler: async (ctx, args) => {
@@ -375,6 +456,38 @@ export const listForPatient = query({
     const items = await ctx.db
       .query("homeworkAssignments")
       .withIndex("by_patient", (q) => q.eq("patientId", args.patientId))
+      .order("desc")
+      .take(50);
+
+    return items.map((a) => ({
+      _id: a._id,
+      status: a.status,
+      assignedAt: a.assignedAt,
+      dueAt: a.dueAt,
+      startedAt: a.startedAt,
+      completedAt: a.completedAt,
+      templateKey: a.templateKey,
+      customTitle: a.customTitle,
+      templateSnapshotJson: a.templateSnapshotJson,
+      instructions: a.instructions,
+      aiSummaryStatus: a.aiSummaryStatus,
+      aiSummary: a.aiSummary,
+    }));
+  },
+});
+
+export const listMineForPatient = query({
+  args: { actorClerkUserId: v.string() },
+  handler: async (ctx, args) => {
+    const context = await resolveContextForActor(ctx, args.actorClerkUserId);
+
+    if (!context.allowed || !context.patientId) {
+      return [];
+    }
+
+    const items = await ctx.db
+      .query("homeworkAssignments")
+      .withIndex("by_patient", (q) => q.eq("patientId", context.patientId!))
       .order("desc")
       .take(50);
 
@@ -594,6 +707,9 @@ export const listForTherapist = query({
       assignedAt: a.assignedAt,
       completedAt: a.completedAt,
       dueAt: a.dueAt,
+      templateKey: a.templateKey,
+      customTitle: a.customTitle,
+      instructions: a.instructions,
       templateSnapshotJson: a.templateSnapshotJson,
       aiSummaryStatus: a.aiSummaryStatus,
       aiSummary: a.aiSummary,

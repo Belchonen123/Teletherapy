@@ -356,6 +356,19 @@ export const submitByToken = mutation({
       });
     }
 
+    // If the feedback was positive, queue a review request follow-up (best-effort).
+    // This should only send a public-review link and must never include PHI.
+    if (rating >= 4 && args.feltHeard) {
+      const patient = await ctx.db.get(req.patientId);
+      const clerkUserId = patient?.clerkUserId;
+      if (clerkUserId) {
+        await ctx.scheduler.runAfter(0, api.marketingBot.enqueueReviewRequestFromFeedback, {
+          clerkUserId,
+          patientId: req.patientId,
+        });
+      }
+    }
+
     return { ok: true };
   },
 });

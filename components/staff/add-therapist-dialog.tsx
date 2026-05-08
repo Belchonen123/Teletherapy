@@ -19,19 +19,29 @@ import { Textarea } from "@/components/ui/textarea";
 
 type Props = {
   canCreate: boolean;
+  /**
+   * Self-create mode: preload and lock the email field to the current user.
+   * Used on /staff/therapists/profile when a therapist has no row yet.
+   */
+  lockedEmail?: string;
+  triggerLabel?: string;
 };
 
 function normalizeEmail(value: string) {
   return value.trim().toLowerCase();
 }
 
-export function AddTherapistDialog({ canCreate }: Props) {
+export function AddTherapistDialog({
+  canCreate,
+  lockedEmail,
+  triggerLabel,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   const [displayName, setDisplayName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(lockedEmail ?? "");
   const [shortBio, setShortBio] = useState("");
   const [bio, setBio] = useState("");
   const [credentials, setCredentials] = useState("");
@@ -93,7 +103,7 @@ export function AddTherapistDialog({ canCreate }: Props) {
       <DialogTrigger asChild>
         <Button disabled={!canCreate} title={!canCreate ? "Supervisor/Admin only" : undefined}>
           <Plus className="size-4" aria-hidden="true" />
-          Add therapist
+          {triggerLabel ?? "Add therapist"}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[560px]">
@@ -125,7 +135,15 @@ export function AddTherapistDialog({ canCreate }: Props) {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="jane@clinic.com"
               autoComplete="email"
+              readOnly={Boolean(lockedEmail)}
+              disabled={Boolean(lockedEmail)}
             />
+            {lockedEmail ? (
+              <p className="text-xs text-muted-foreground">
+                Locked to your sign-in email so the profile links to your
+                account.
+              </p>
+            ) : null}
           </div>
 
           <div className="grid gap-2">

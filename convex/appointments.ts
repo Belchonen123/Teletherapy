@@ -150,3 +150,64 @@ export const getTodayForTherapist = query({
     });
   },
 });
+
+export const getUpcomingForTherapist = query({
+  args: {
+    actorClerkUserId: v.string(),
+    daysAhead: v.optional(v.number()),
+    includeToday: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const therapistId = await resolveTherapistIdForClerkUser(
+      ctx,
+      args.actorClerkUserId,
+    );
+
+    if (!therapistId) {
+      return [];
+    }
+
+    const daysAhead = Math.min(Math.max(args.daysAhead ?? 7, 1), 60);
+    // Always include from "now" forward to avoid timezone-boundary gaps
+    // between the day cutoff and the start of "tomorrow." includeToday is
+    // accepted for API stability but no longer trims server-side.
+    void args.includeToday;
+    const rangeStart = Date.now();
+    const rangeEnd = rangeStart + daysAhead * 24 * 60 * 60 * 1000;
+
+    const appointments = await ctx.db
+      .query("appointments")
+      .withIndex("by_therapist", (q) => q.eq("therapistId", therapistId))
+      .filter((q) => q.gte(q.field("startsAt"), rangeStart))
+      .filter((q) => q.lt(q.field("startsAt"), rangeEnd))
+      .order("asc")
+      .collect();
+
+    const patientIds = Array.from(
+      new Set(appointments.map((appointment) => appointment.patientId)),
+    );
+    const patients = await Promise.all(
+      patientIds.map(async (patientId) => ({
+        patientId,
+        patient: await ctx.db.get(patientId),
+      })),
+    );
+    const patientById = new Map(
+      patients
+        .filter((row) => row.patient)
+        .map((row) => [row.patientId, row.patient!]),
+    );
+
+    return appointments.map((appointment) => ({
+      appointmentId: appointment._id,
+      patientId: appointment.patientId,
+      patientDisplayName:
+        patientById.get(appointment.patientId)?.displayName ?? "Patient",
+      scheduledStart: appointment.startsAt,
+      scheduledEnd: appointment.endsAt,
+      modality: appointment.modality ?? "telehealth",
+      status: appointment.status,
+      visitType: appointment.visitType ?? "individual",
+    }));
+  },
+});

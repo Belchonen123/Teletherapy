@@ -11,9 +11,13 @@ type SessionInternal = {
 type RoomInfo = { roomName: string; roomUrl: string };
 
 function requireDailyKey() {
-  const key = process.env.DAILY_CO_API_KEY ?? process.env.DAILY_API_KEY;
+  const rawKey = process.env.DAILY_CO_API_KEY ?? process.env.DAILY_API_KEY;
+  const key = rawKey?.trim().replace(/^["']|["']$/g, "");
   if (!key) {
     throw new ConvexError("Missing DAILY_CO_API_KEY.");
+  }
+  if (/[\r\n]/.test(key)) {
+    throw new ConvexError("DAILY_CO_API_KEY contains an invalid newline.");
   }
   return key;
 }
@@ -89,15 +93,26 @@ export const ensureDailyRoom = action({
 });
 
 export const issueMeetingToken = action({
-  args: { actorClerkUserId: v.string(), sessionId: v.id("sessions") },
+  args: {
+    actorClerkUserId: v.string(),
+    sessionId: v.id("sessions"),
+    devRole: v.optional(
+      v.union(
+        v.literal("patient"),
+        v.literal("therapist"),
+        v.literal("supervisor"),
+        v.literal("admin"),
+      ),
+    ),
+  },
   handler: async (ctx, args): Promise<{ roomUrl: string; token: string }> => {
     const actor = await ctx.runQuery(api.video.sessionForToken, {
       actorClerkUserId: args.actorClerkUserId,
       sessionId: args.sessionId,
+      devRole: args.devRole,
     });
     if (!actor) throw new ConvexError("Not authorized.");
     if (!actor.canJoin) throw new ConvexError("Consent required.");
-    if (!actor.admitted) throw new ConvexError("Not admitted yet.");
 
     const { roomName, roomUrl } = await ensureRoom(ctx, args.sessionId);
 

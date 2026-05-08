@@ -70,7 +70,43 @@ export default async function TherapistBookingPage({
     settings?.settings?.timezone ??
     Intl.DateTimeFormat().resolvedOptions().timeZone ??
     "America/New_York";
-  const activePatientId = await getActivePatientIdFromCookies();
+  let activePatientId = await getActivePatientIdFromCookies();
+
+  if (!activePatientId) {
+    // Fallback: registration may have completed without the active-patient
+    // cookie being written yet. Resolve the user's default patient context.
+    const ctx = await convex.query(api.patients.resolveContextForActor, {
+      actorClerkUserId: userId,
+    });
+    if (ctx?.allowed && ctx.patientId) {
+      activePatientId = ctx.patientId as Id<"patients">;
+    }
+  }
+
+  if (!activePatientId) {
+    return (
+      <main className="min-h-screen bg-background px-4 py-12 sm:px-6">
+        <section className="mx-auto max-w-xl space-y-4 text-center">
+          <h1 className="text-2xl font-semibold">Finish patient registration first</h1>
+          <p className="text-sm text-muted-foreground">
+            Booking needs an active patient profile. Complete intake at{" "}
+            <Link href="/patient/register" className="underline">
+              /patient/register
+            </Link>{" "}
+            to continue.
+          </p>
+          <div className="flex justify-center gap-2">
+            <Button asChild>
+              <Link href="/patient/register">Start registration</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/patient/find-care/${therapist._id}`}>Back to therapist</Link>
+            </Button>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">

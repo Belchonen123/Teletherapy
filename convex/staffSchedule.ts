@@ -208,6 +208,9 @@ export const getDayForTherapist = query({
 
     return {
       therapistId: resolved.therapistId,
+      therapistDisplayName: therapist.displayName,
+      therapistEmail: therapist.email,
+      therapistCredentials: therapist.credentials ?? null,
       therapistTimezone: tz,
       dayIso: dayLocal.toISODate(),
       appointments: await Promise.all(
@@ -366,6 +369,92 @@ export const rescheduleWithinDay = mutation({
       actorClerkUserId: args.actorClerkUserId,
       eventType: "rescheduled",
       metadata: JSON.stringify({ from: appt.startsAt, to: newStart }),
+      createdAt: now,
+    });
+  },
+});
+
+export const updateAppointmentFromDashboard = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    appointmentId: v.id("appointments"),
+    newStartUtcMs: v.number(),
+    durationMinutes: v.number(),
+    visitType: v.union(
+      v.literal("initial"),
+      v.literal("individual"),
+      v.literal("family"),
+      v.literal("group"),
+    ),
+    modality: v.union(v.literal("telehealth"), v.literal("in_person")),
+    runningLate: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const resolved = await resolveTherapistIdForActor(
+      ctx,
+      args.actorClerkUserId,
+    );
+    if (!resolved) throw new ConvexError("Not authorized.");
+
+    const appt = await ctx.db.get(args.appointmentId);
+    if (!appt) throw new ConvexError("Appointment not found.");
+    if (appt.status !== "scheduled") {
+      throw new ConvexError("Only scheduled appointments can be edited.");
+    }
+
+    const canEdit =
+      resolved.role === "admin" ||
+      resolved.role === "supervisor" ||
+      (resolved.role === "therapist" &&
+        resolved.therapistId !== null &&
+        resolved.therapistId === appt.therapistId);
+    if (!canEdit) throw new ConvexError("Not authorized.");
+
+    const durationMinutes = Math.max(
+      15,
+      Math.min(240, Math.floor(args.durationMinutes)),
+    );
+    const newStart = Math.floor(args.newStartUtcMs);
+    const newEnd = newStart + durationMinutes * 60 * 1000;
+
+    const conflicts = await ctx.db
+      .query("appointments")
+      .withIndex("by_therapist", (q) => q.eq("therapistId", appt.therapistId))
+      .filter((q) => q.lt(q.field("startsAt"), newEnd))
+      .filter((q) => q.gt(q.field("endsAt"), newStart))
+      .filter((q) => q.eq(q.field("status"), "scheduled"))
+      .collect();
+    const others = conflicts.filter((conflict) => conflict._id !== appt._id);
+    if (others.length > 0) {
+      throw new ConvexError("That time conflicts with another appointment.");
+    }
+
+    const now = Date.now();
+    await ctx.db.patch(appt._id, {
+      startsAt: newStart,
+      endsAt: newEnd,
+      durationMinutes,
+      visitType: args.visitType,
+      modality: args.modality,
+      runningLateAt: args.runningLate ? (appt.runningLateAt ?? now) : undefined,
+      updatedAt: now,
+    });
+
+    await ctx.db.insert("appointmentEvents", {
+      appointmentId: appt._id,
+      patientId: appt.patientId,
+      therapistId: appt.therapistId,
+      actorClerkUserId: args.actorClerkUserId,
+      eventType: newStart === appt.startsAt ? "kept" : "rescheduled",
+      metadata: JSON.stringify({
+        fromStart: appt.startsAt,
+        toStart: newStart,
+        fromVisitType: appt.visitType,
+        toVisitType: args.visitType,
+        fromModality: appt.modality ?? "telehealth",
+        toModality: args.modality,
+        runningLate: args.runningLate,
+      }),
       createdAt: now,
     });
   },

@@ -9,6 +9,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -59,6 +60,8 @@ export function Gad7Screening({
   patientName: string;
   today: string;
 }) {
+  const searchParams = useSearchParams();
+  const assignmentId = searchParams?.get("assignment") ?? undefined;
   const startedAt = useRef(Date.now());
   const [step, setStep] = useState(0);
   const [responses, setResponses] = useState<ResponseMap>({});
@@ -79,6 +82,7 @@ export function Gad7Screening({
       body: JSON.stringify({
         responses: responsesToArray(nextResponses),
         durationMs,
+        assignmentId,
       }),
     });
     const body = (await response.json()) as SubmitResult & { error?: string };

@@ -28,32 +28,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { api } from "@/convex/_generated/api";
 import { getCurrentRole, getDevRoleOverride } from "@/lib/auth/server";
 import { isStaffRole, normalizeRole } from "@/lib/auth/roles";
-
-const patientTasks = [
-  {
-    label: "Complete intake",
-    detail: "Registration, insurance, consents, and clinical screenings.",
-    status: "Ready",
-    href: "/patient/register",
-    icon: ClipboardCheck,
-  },
-  {
-    label: "Join next session",
-    detail: "Your video room will open when an appointment is scheduled.",
-    status: "Waiting",
-    href: "/patient/appointments",
-    icon: Video,
-  },
-  {
-    label: "Review homework",
-    detail: "Therapist-assigned exercises and progress check-ins.",
-    status: "None yet",
-    href: "/patient/homework",
-    icon: FileText,
-  },
-];
+import { getConvexServerClient } from "@/lib/convex-server";
 
 const workspaceCards = [
   {
@@ -114,6 +92,22 @@ const workspaceCards = [
   },
 ];
 
+function formatDateTimeRange(startsAt: number, endsAt: number) {
+  const dateFormatter = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+  const timeFormatter = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  return `${dateFormatter.format(startsAt)} · ${timeFormatter.format(
+    startsAt,
+  )} - ${timeFormatter.format(endsAt)}`;
+}
+
 export default async function AccountPage() {
   const user = await currentUser();
 
@@ -130,6 +124,72 @@ export default async function AccountPage() {
   if (isStaffRole(currentRole)) {
     redirect("/staff");
   }
+
+  const homeSummary = await getConvexServerClient().query(
+    api.patientHome.getSummary,
+    {
+      actorClerkUserId: user.id,
+    },
+  );
+  const nextSession = homeSummary?.nextSession ?? null;
+  const intakeCompleted = Boolean(homeSummary?.intake.completed);
+  const intakeStatus = homeSummary?.intake.label ?? "Not started";
+  const messageCount = homeSummary?.messages.recentCareTeamCount ?? 0;
+  const homeworkOpenCount = homeSummary?.homework.openCount ?? 0;
+  const patientTasks = [
+    {
+      label: intakeCompleted ? "Review intake" : "Complete intake",
+      detail: intakeCompleted
+        ? "Your registration, insurance, consents, and screenings are complete."
+        : "Finish registration, insurance, consents, and clinical screenings.",
+      status: intakeStatus,
+      href: "/patient/register",
+      action: intakeCompleted ? "Review" : "Open",
+      icon: ClipboardCheck,
+    },
+    {
+      label: nextSession ? "Join next session" : "Schedule next session",
+      detail: nextSession
+        ? `${nextSession.therapistDisplayName} · ${formatDateTimeRange(
+            nextSession.startsAt,
+            nextSession.endsAt,
+          )}`
+        : "No upcoming visit is scheduled yet. Book or review visits from the Visits tab.",
+      status: nextSession ? "Scheduled" : "Not scheduled",
+      href: nextSession ? `/patient/session/${nextSession._id}` : "/patient/appointments",
+      action: nextSession ? "Join" : "View visits",
+      icon: Video,
+    },
+    {
+      label: "Review homework",
+      detail:
+        homeworkOpenCount > 0
+          ? `${homeworkOpenCount} open assignment${
+              homeworkOpenCount === 1 ? "" : "s"
+            } ready for review.`
+          : "No open therapist-assigned exercises right now.",
+      status: homeworkOpenCount > 0 ? `${homeworkOpenCount} open` : "None open",
+      href: "/patient/homework",
+      action: "Open",
+      icon: FileText,
+    },
+  ];
+  const summaryCards = [
+    ["Intake", intakeStatus],
+    [
+      "Next session",
+      nextSession
+        ? `${nextSession.therapistDisplayName} · ${formatDateTimeRange(
+            nextSession.startsAt,
+            nextSession.endsAt,
+          )}`
+        : "Not scheduled",
+    ],
+    [
+      "Messages",
+      messageCount === 1 ? "1 recent" : `${messageCount} recent`,
+    ],
+  ];
 
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -171,7 +231,7 @@ export default async function AccountPage() {
                 </Badge>
                 <CardTitle>Welcome, {displayName}</CardTitle>
                 <CardDescription>
-                  This is your app home, not the marketing landing page.
+                  Manage your care, visits, documents, and preferences.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2">
@@ -230,11 +290,7 @@ export default async function AccountPage() {
                   </p>
                 </div>
                 <div className="grid gap-3 text-sm sm:grid-cols-3 lg:min-w-[360px]">
-                  {[
-                    ["Intake", "Ready"],
-                    ["Next session", "Not scheduled"],
-                    ["Messages", "0 new"],
-                  ].map(([label, value]) => (
+                  {summaryCards.map(([label, value]) => (
                     <div
                       key={label}
                       className="rounded-md border border-border bg-background p-3"
@@ -266,7 +322,7 @@ export default async function AccountPage() {
                     <CardContent>
                       <Button variant="outline" className="w-full" asChild>
                         <Link href={task.href}>
-                          Open
+                          {task.action}
                           <ArrowRight className="size-4" aria-hidden="true" />
                         </Link>
                       </Button>
@@ -283,7 +339,7 @@ export default async function AccountPage() {
                     App areas
                   </h2>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    The product workspace lives here after sign-in.
+                    Use these areas to manage your care.
                   </p>
                 </div>
               </div>

@@ -1,10 +1,54 @@
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CalendarCheck,
+  ClipboardList,
+  FileText,
+  HeartPulse,
+  NotebookPen,
+  ReceiptText,
+  ShieldCheck,
+  Video,
+} from "lucide-react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { requireRole } from "@/lib/auth/server";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { StaffPatientTimeline } from "@/components/patient-timeline/staff-patient-timeline";
+import { requireRole } from "@/lib/auth/server";
+import { getConvexServerClient } from "@/lib/convex-server";
+
+function formatDateTime(value?: number | null) {
+  if (!value) return "None";
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
+function formatDate(value?: number | null) {
+  if (!value) return "None";
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(value));
+}
+
+function titleCase(value: string) {
+  return value.replaceAll("_", " ");
+}
 
 export default async function StaffPatientChartPage(props: {
   params: Promise<{ patientId: string }>;
@@ -16,50 +60,343 @@ export default async function StaffPatientChartPage(props: {
   ]);
   const { patientId } = await props.params;
 
-  return (
-    <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
-      <section className="mx-auto max-w-6xl space-y-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <Badge variant="secondary" className="mb-3">
-              Staff
-            </Badge>
-            <h1 className="text-3xl font-semibold tracking-tight">
-              Patient chart
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Timeline is the default view for quick pre-session review.
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Button asChild variant="outline">
-              <Link href="/staff/patients">Back</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`/staff/patients/${patientId}/authorizations`}>
-                Authorizations
-              </Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`/staff/patients/${patientId}/treatment-plan`}>
-                Treatment plan
-              </Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`/staff/patients/${patientId}/homework`}>
-                Homework
-              </Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`/staff/patients/${patientId}/reports`}>Reports</Link>
-            </Button>
-          </div>
-        </div>
+  const convex = getConvexServerClient();
+  const chart = await convex.query(api.patientChart.getSummaryForStaff, {
+    actorClerkUserId: clerkUserId,
+    patientId: patientId as Id<"patients">,
+  });
 
-        <StaffPatientTimeline
-          clerkUserId={clerkUserId}
-          patientId={patientId as Id<"patients">}
-        />
+  if (!chart) {
+    notFound();
+  }
+
+  const nextAppointment = chart.appointments.upcoming[0] ?? null;
+  const lastAppointment = chart.appointments.recent[0] ?? null;
+  const latestScreening = chart.risk.latestScreenings[0] ?? null;
+  const openAlerts = chart.risk.openAlerts.length;
+  const hasClinicalRisk =
+    openAlerts > 0 || chart.risk.latestScreenings.some((item) => item.highRisk);
+
+  const quickLinks = [
+    {
+      label: "Authorizations",
+      href: `/staff/patients/${patientId}/authorizations`,
+      icon: ShieldCheck,
+      value: `${chart.operations.authorizations.active} active`,
+    },
+    {
+      label: "Treatment plan",
+      href: `/staff/patients/${patientId}/treatment-plan`,
+      icon: ClipboardList,
+      value: chart.clinical.treatmentPlan?.status ?? "No plan",
+    },
+    {
+      label: "Homework",
+      href: `/staff/patients/${patientId}/homework`,
+      icon: NotebookPen,
+      value: `${chart.operations.homework.active} active`,
+    },
+    {
+      label: "Reports",
+      href: `/staff/patients/${patientId}/reports`,
+      icon: AlertTriangle,
+      value: `${chart.operations.reportsCount} filed`,
+    },
+    {
+      label: "Recordings",
+      href: `/staff/patients/${patientId}/recordings`,
+      icon: Video,
+      value: `${chart.operations.recordingsCount} files`,
+    },
+    {
+      label: "Notes",
+      href: "/staff/notes",
+      icon: FileText,
+      value: `${chart.clinical.unsignedNotesCount} unsigned`,
+    },
+  ];
+
+  return (
+    <main className="min-h-screen bg-background px-4 py-6 text-foreground sm:px-6">
+      <section className="mx-auto max-w-7xl space-y-6">
+        <header className="rounded-lg border border-border bg-card p-5 shadow-sm">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <Badge variant="secondary">Staff chart</Badge>
+                <Badge variant={hasClinicalRisk ? "destructive" : "outline"}>
+                  {hasClinicalRisk ? "Risk review needed" : "No open risk"}
+                </Badge>
+                <Badge variant="outline" className="capitalize">
+                  {chart.patient.status}
+                </Badge>
+                <Badge variant="outline" className="capitalize">
+                  {chart.viewerRole}
+                </Badge>
+              </div>
+              <h1 className="text-3xl font-semibold tracking-tight">
+                {chart.patient.displayName}
+              </h1>
+              <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+                Pre-session workspace for schedule, clinical risk, notes,
+                treatment planning, homework, authorizations, and billing
+                readiness.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline">
+                <Link href="/staff/patients">
+                  <ArrowLeft className="size-4" aria-hidden="true" />
+                  Back
+                </Link>
+              </Button>
+              {nextAppointment ? (
+                <Button asChild>
+                  <Link href={`/staff/session/${nextAppointment.appointmentId}`}>
+                    <Video className="size-4" aria-hidden="true" />
+                    Open next session
+                  </Link>
+                </Button>
+              ) : (
+                <Button asChild>
+                  <Link href="/staff/availability">
+                    <CalendarCheck className="size-4" aria-hidden="true" />
+                    Schedule care
+                  </Link>
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-5 grid gap-3 md:grid-cols-4">
+            <div className="rounded-md border border-border bg-background p-3">
+              <p className="text-xs text-muted-foreground">Assigned therapist</p>
+              <p className="mt-1 text-sm font-semibold">
+                {chart.assignment?.therapistDisplayName ?? "Unassigned"}
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-background p-3">
+              <p className="text-xs text-muted-foreground">Next session</p>
+              <p className="mt-1 text-sm font-semibold">
+                {formatDateTime(nextAppointment?.startsAt)}
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-background p-3">
+              <p className="text-xs text-muted-foreground">Last session</p>
+              <p className="mt-1 text-sm font-semibold">
+                {formatDateTime(lastAppointment?.startsAt)}
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-background p-3">
+              <p className="text-xs text-muted-foreground">Contact</p>
+              <p className="mt-1 truncate text-sm font-semibold">
+                {chart.patient.phone ?? chart.patient.email ?? "Not on file"}
+              </p>
+            </div>
+          </div>
+        </header>
+
+        <section className="grid gap-4 lg:grid-cols-3">
+          <Card className={openAlerts ? "border-destructive/40" : ""}>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <HeartPulse className="size-4" aria-hidden="true" />
+                Risk and screenings
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Open alerts</span>
+                <Badge variant={openAlerts ? "destructive" : "secondary"}>
+                  {openAlerts}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Latest screening</span>
+                <span className="font-medium">
+                  {latestScreening
+                    ? `${latestScreening.type.toUpperCase()} ${latestScreening.totalScore}`
+                    : "None"}
+                </span>
+              </div>
+              <div className="grid gap-2">
+                {chart.risk.latestScreenings.slice(0, 3).map((screening) => (
+                  <div
+                    key={screening.screeningId}
+                    className="flex items-center justify-between rounded-md border p-2"
+                  >
+                    <span className="uppercase">{screening.type}</span>
+                    <span className="text-muted-foreground">
+                      {screening.totalScore} | {titleCase(screening.severity)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <FileText className="size-4" aria-hidden="true" />
+                Clinical record
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Unsigned notes</span>
+                <Badge variant="secondary">
+                  {chart.clinical.unsignedNotesCount}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Diagnoses</span>
+                <span className="font-medium">
+                  {chart.clinical.diagnoses.length
+                    ? chart.clinical.diagnoses
+                        .slice(0, 2)
+                        .map((diagnosis) => diagnosis.code)
+                        .join(", ")
+                    : "None"}
+                </span>
+              </div>
+              <div className="rounded-md border p-3">
+                <p className="font-medium">
+                  {chart.clinical.treatmentPlan?.title ?? "No treatment plan"}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {chart.clinical.treatmentPlan
+                    ? `v${chart.clinical.treatmentPlan.version} | ${chart.clinical.treatmentPlan.status} | review ${formatDate(chart.clinical.treatmentPlan.nextReviewDueAt)}`
+                    : "Create a treatment plan before the next review cycle."}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <ReceiptText className="size-4" aria-hidden="true" />
+                Operations
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Authorizations</span>
+                <span className="font-medium">
+                  {chart.operations.authorizations.active} active
+                  {chart.operations.authorizations.expiringSoon
+                    ? `, ${chart.operations.authorizations.expiringSoon} expiring`
+                    : ""}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Homework</span>
+                <span className="font-medium">
+                  {chart.operations.homework.active} active
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Billing</span>
+                <span className="font-medium">
+                  {chart.operations.billing.openCharges} open charge
+                  {chart.operations.billing.openCharges === 1 ? "" : "s"}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+
+        <section className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
+          {quickLinks.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Button
+                key={item.label}
+                asChild
+                variant="outline"
+                className="h-auto justify-start p-3"
+              >
+                <Link href={item.href}>
+                  <Icon className="size-4" aria-hidden="true" />
+                  <span className="grid text-left">
+                    <span>{item.label}</span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {item.value}
+                    </span>
+                  </span>
+                </Link>
+              </Button>
+            );
+          })}
+        </section>
+
+        <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="space-y-6">
+            <StaffPatientTimeline
+              clerkUserId={clerkUserId}
+              patientId={patientId as Id<"patients">}
+            />
+          </div>
+
+          <aside className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Upcoming appointments</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                {chart.appointments.upcoming.length ? (
+                  chart.appointments.upcoming.map((appointment) => (
+                    <Link
+                      key={appointment.appointmentId}
+                      href={`/staff/session/${appointment.appointmentId}`}
+                      className="block rounded-md border p-3 hover:bg-muted/40"
+                    >
+                      <p className="font-medium">
+                        {formatDateTime(appointment.startsAt)}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {titleCase(appointment.visitType)} |{" "}
+                        {appointment.modality === "in_person"
+                          ? "In-person"
+                          : "Telehealth"}
+                      </p>
+                    </Link>
+                  ))
+                ) : (
+                  <p className="text-muted-foreground">
+                    No upcoming appointments.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Active goals</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                {chart.clinical.treatmentPlan?.goals.length ? (
+                  chart.clinical.treatmentPlan.goals.slice(0, 4).map((goal) => (
+                    <div key={goal.goalId} className="rounded-md border p-3">
+                      <p className="font-medium">{goal.title}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {titleCase(goal.status)}
+                        {goal.targetDate
+                          ? ` | target ${formatDate(goal.targetDate)}`
+                          : ""}
+                      </p>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-muted-foreground">
+                    No active goals captured.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </aside>
+        </section>
       </section>
     </main>
   );

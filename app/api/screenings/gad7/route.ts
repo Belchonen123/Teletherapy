@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { getActivePatientIdFromCookies } from "@/lib/patient-context-server";
 import { gad7SubmitSchema, getGad7Interpretation, scoreGad7 } from "@/lib/gad7";
@@ -65,6 +66,9 @@ export async function POST(request: Request) {
       severity: interpretation.severity,
       interpretation: interpretation.text,
       durationMs: parsed.data.durationMs,
+      assignmentId: parsed.data.assignmentId
+        ? (parsed.data.assignmentId as Id<"screeningAssignments">)
+        : undefined,
     },
   );
 

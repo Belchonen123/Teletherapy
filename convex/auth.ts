@@ -5,6 +5,7 @@ import {
   query,
 } from "./_generated/server";
 import { v } from "convex/values";
+import { resolveContextForActor } from "./patientAccess";
 
 const appRole = v.union(
   v.literal("patient"),
@@ -229,7 +230,80 @@ export const currentRole = query({
 
     const user = await findByClerkUserId(ctx, args.clerkUserId);
 
+    if (user?.role === "patient" && user.email) {
+      const therapist = await ctx.db
+        .query("therapists")
+        .withIndex("by_email", (q) => q.eq("email", user.email ?? ""))
+        .unique();
+
+      if (therapist) {
+        return "therapist";
+      }
+    }
+
     return user?.role ?? "patient";
+  },
+});
+
+export const getWorkspaceIdentity = query({
+  args: {
+    clerkUserId: v.string(),
+    workspace: v.union(
+      v.literal("patient"),
+      v.literal("therapist"),
+      v.literal("supervisor"),
+      v.literal("admin"),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const user = await findByClerkUserId(ctx, args.clerkUserId);
+    if (!user || user.deletedAt) return null;
+
+    const appUserName = [user.firstName, user.lastName]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+
+    if (args.workspace === "patient") {
+      const context = await resolveContextForActor(ctx, args.clerkUserId);
+      if (context.allowed && context.patient) {
+        return {
+          workspace: args.workspace,
+          displayName: context.patient.displayName,
+          secondary: user.email ?? null,
+        };
+      }
+    }
+
+    if (args.workspace === "therapist") {
+      const byClerk = await ctx.db
+        .query("therapists")
+        .withIndex("by_clerk_user_id", (q) =>
+          q.eq("clerkUserId", args.clerkUserId),
+        )
+        .unique();
+      const byEmail =
+        byClerk || !user.email
+          ? null
+          : await ctx.db
+              .query("therapists")
+              .withIndex("by_email", (q) => q.eq("email", user.email ?? ""))
+              .unique();
+      const therapist = byClerk ?? byEmail;
+      if (therapist) {
+        return {
+          workspace: args.workspace,
+          displayName: therapist.displayName,
+          secondary: therapist.credentials ?? user.email ?? null,
+        };
+      }
+    }
+
+    return {
+      workspace: args.workspace,
+      displayName: appUserName || user.email || "Signed in user",
+      secondary: user.email ?? null,
+    };
   },
 });
 

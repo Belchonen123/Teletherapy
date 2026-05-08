@@ -1,6 +1,8 @@
 import { CalendarCheck, XCircle } from "lucide-react";
 import Link from "next/link";
+import { currentUser } from "@clerk/nextjs/server";
 
+import { AddTherapistDialog } from "@/components/staff/add-therapist-dialog";
 import { TherapistPhotoCropper } from "@/components/therapist-directory/therapist-photo-cropper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -57,6 +59,41 @@ export default async function StaffTherapistProfilePage({
   });
 
   if (!therapist) {
+    const me = await currentUser();
+    const myEmail = me?.primaryEmailAddress?.emailAddress?.toLowerCase();
+    const myName =
+      [me?.firstName, me?.lastName].filter(Boolean).join(" ").trim() ||
+      myEmail ||
+      "";
+
+    if (role === "therapist" && myEmail) {
+      return (
+        <main className="min-h-screen bg-background px-4 py-10 sm:px-6">
+          <section className="mx-auto max-w-xl space-y-4 text-center">
+            <h1 className="text-2xl font-semibold">Create your directory profile</h1>
+            <p className="text-sm text-muted-foreground">
+              Once created, patients can find you at{" "}
+              <Link href="/patient/find-care" className="underline">
+                /patient/find-care
+              </Link>
+              . You can edit bio, specialties, and availability afterward.
+            </p>
+            <div className="flex justify-center">
+              <AddTherapistDialog
+                canCreate
+                lockedEmail={myEmail}
+                triggerLabel="Create my profile"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Default name will be &ldquo;{myName}&rdquo; — you can change it in
+              the form.
+            </p>
+          </section>
+        </main>
+      );
+    }
+
     return (
       <main className="min-h-screen bg-background px-4 py-10 text-center text-sm text-muted-foreground sm:px-6">
         <p>Therapist profile is not available for this session.</p>

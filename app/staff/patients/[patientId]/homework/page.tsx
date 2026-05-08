@@ -59,7 +59,11 @@ export default async function StaffPatientHomeworkPage(props: {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <StaffHomeworkPanel clerkUserId={clerkUserId} items={items ?? []} />
+            <StaffHomeworkPanel
+              clerkUserId={clerkUserId}
+              patientId={patientId as Id<"patients">}
+              items={items ?? []}
+            />
           </CardContent>
         </Card>
       </section>

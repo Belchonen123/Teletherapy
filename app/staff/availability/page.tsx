@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
-import { requireRole } from "@/lib/auth/server";
+import { getDevRoleOverride, requireRole } from "@/lib/auth/server";
 import { WeeklyAvailabilityGrid } from "@/components/availability/weekly-availability-grid";
 import type { Doc } from "@/convex/_generated/dataModel";
 import {
@@ -30,10 +30,12 @@ export default async function StaffAvailabilityPage() {
     "supervisor",
     "admin",
   ]);
+  const devRole = await getDevRoleOverride();
 
   const convex = getConvexServerClient();
   const availability = await convex.query(api.availability.listForTherapist, {
     actorClerkUserId: clerkUserId,
+    devRole,
   });
 
   if (!availability) {
@@ -75,6 +77,9 @@ export default async function StaffAvailabilityPage() {
             <p className="mt-2 text-sm text-muted-foreground">
               Manage weekly rules and one-off blocks. We store in UTC and render
               in your timezone with DST-correct conversion.
+            </p>
+            <p className="mt-1 text-sm font-medium text-foreground">
+              Editing: {availability.therapistName}
             </p>
           </div>
           <div className="flex gap-2">

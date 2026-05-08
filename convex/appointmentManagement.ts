@@ -6,7 +6,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { resolvePatientIdForActor } from "./patientAccess";
 import { api } from "./_generated/api";
 
@@ -48,6 +48,55 @@ async function getPolicy(ctx: QueryCtx | MutationCtx) {
       updatedAt: Date.now(),
     }
   );
+}
+
+async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
+  return await ctx.db
+    .query("appUsers")
+    .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
+    .unique();
+}
+
+async function resolveStaffTherapistId(
+  ctx: QueryCtx | MutationCtx,
+  clerkUserId: string,
+  actor?: Doc<"appUsers"> | null,
+) {
+  const byClerk = await ctx.db
+    .query("therapists")
+    .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
+    .unique();
+  if (byClerk) return byClerk._id;
+
+  const appUser = actor ?? (await getAppUser(ctx, clerkUserId));
+  if (!appUser?.email) return null;
+  const byEmail = await ctx.db
+    .query("therapists")
+    .withIndex("by_email", (q) => q.eq("email", appUser.email ?? ""))
+    .unique();
+  return byEmail?._id ?? null;
+}
+
+async function ensureStaffCanManageAppointment(
+  ctx: QueryCtx | MutationCtx,
+  actorClerkUserId: string,
+  appt: Doc<"appointments">,
+) {
+  const actor = await getAppUser(ctx, actorClerkUserId);
+  if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
+  const role = actor.role as string;
+  if (role === "patient") throw new ConvexError("Not authorized.");
+  if (role === "supervisor" || role === "admin") return { actor, role };
+
+  const therapistId = await resolveStaffTherapistId(
+    ctx,
+    actorClerkUserId,
+    actor,
+  );
+  if (!therapistId || therapistId !== appt.therapistId) {
+    throw new ConvexError("Not authorized.");
+  }
+  return { actor, role };
 }
 
 async function audit(
@@ -366,6 +415,109 @@ export const overridePolicyForAppointment = mutation({
     await audit(ctx, args.actorClerkUserId, "policy_override", appt, {
       note: args.reason,
     });
+  },
+});
+
+export const updateByStaff = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    appointmentId: v.id("appointments"),
+    startsAt: v.number(),
+    durationMinutes: v.number(),
+    modality: v.union(v.literal("telehealth"), v.literal("in_person")),
+    visitType: v.union(
+      v.literal("initial"),
+      v.literal("individual"),
+      v.literal("family"),
+      v.literal("group"),
+    ),
+    status: v.union(
+      v.literal("scheduled"),
+      v.literal("completed"),
+      v.literal("cancelled"),
+      v.literal("no_show"),
+    ),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const appt = await ctx.db.get(args.appointmentId);
+    if (!appt) throw new ConvexError("Appointment not found.");
+    await ensureStaffCanManageAppointment(ctx, args.actorClerkUserId, appt);
+
+    const durationMinutes = Math.max(
+      15,
+      Math.min(180, Math.floor(args.durationMinutes)),
+    );
+    const startsAt = Math.floor(args.startsAt);
+    const endsAt = startsAt + durationMinutes * 60 * 1000;
+    if (!Number.isFinite(startsAt) || startsAt <= 0) {
+      throw new ConvexError("Invalid appointment start time.");
+    }
+
+    if (args.status === "scheduled") {
+      const conflicts = await ctx.db
+        .query("appointments")
+        .withIndex("by_therapist", (q) => q.eq("therapistId", appt.therapistId))
+        .filter((q) => q.lt(q.field("startsAt"), endsAt))
+        .filter((q) => q.gt(q.field("endsAt"), startsAt))
+        .filter((q) => q.eq(q.field("status"), "scheduled"))
+        .collect();
+
+      const hasOtherConflict = conflicts.some(
+        (conflict) => conflict._id !== appt._id,
+      );
+      if (hasOtherConflict) {
+        throw new ConvexError(
+          "That time conflicts with another scheduled appointment.",
+        );
+      }
+    }
+
+    const now = Date.now();
+    await ctx.db.patch(appt._id, {
+      startsAt,
+      endsAt,
+      durationMinutes,
+      modality: args.modality,
+      visitType: args.visitType,
+      status: args.status,
+      updatedAt: now,
+      cancelledAt:
+        args.status === "cancelled" ? (appt.cancelledAt ?? now) : undefined,
+      cancelledByClerkUserId:
+        args.status === "cancelled"
+          ? (appt.cancelledByClerkUserId ?? args.actorClerkUserId)
+          : undefined,
+    });
+
+    await ctx.db.insert("auditEvents", {
+      actorId: args.actorClerkUserId,
+      action: "appointment.updated_by_staff",
+      resourceType: "appointment",
+      resourceId: String(appt._id),
+      metadata: JSON.stringify({
+        patientId: String(appt.patientId),
+        therapistId: String(appt.therapistId),
+        previous: {
+          startsAt: appt.startsAt,
+          endsAt: appt.endsAt,
+          modality: appt.modality ?? "telehealth",
+          visitType: appt.visitType,
+          status: appt.status,
+        },
+        next: {
+          startsAt,
+          endsAt,
+          modality: args.modality,
+          visitType: args.visitType,
+          status: args.status,
+        },
+        note: args.note?.trim().slice(0, 500) || undefined,
+      }),
+      createdAt: now,
+    });
+
+    return { ok: true };
   },
 });
 

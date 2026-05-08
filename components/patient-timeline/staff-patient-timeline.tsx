@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useAction, useQuery } from "convex/react";
 import {
   AlertTriangle,
   CalendarClock,
   ClipboardList,
+  Edit3,
   FileText,
   Filter,
   HeartPulse,
@@ -13,6 +15,7 @@ import {
   Search,
   ShieldAlert,
   Sparkles,
+  Video,
 } from "lucide-react";
 import type { ComponentType } from "react";
 
@@ -55,7 +58,7 @@ function sparkline(values: number[]) {
   if (!values.length) return "";
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const blocks = ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"];
+  const blocks = ["_", ".", ":", "-", "=", "+", "*", "#"];
   const span = max - min || 1;
   return values
     .map(
@@ -68,6 +71,17 @@ function sparkline(values: number[]) {
         ],
     )
     .join("");
+}
+
+function appointmentIdFromEvent(event: {
+  id: string;
+  type: EventType;
+  meta?: Record<string, unknown>;
+}) {
+  if (event.type !== "appointment") return null;
+  const metaId = event.meta?.appointmentId;
+  if (typeof metaId === "string" && metaId.length > 0) return metaId;
+  return event.id.startsWith("appt:") ? event.id.slice("appt:".length) : null;
 }
 
 export function StaffPatientTimeline({
@@ -126,12 +140,12 @@ export function StaffPatientTimeline({
     if (days >= 30)
       return {
         kind: "danger" as const,
-        text: `Patient hasn’t been seen in ${days} days.`,
+        text: `Patient has not been seen in ${days} days.`,
       };
     if (days >= 14)
       return {
         kind: "warn" as const,
-        text: `Patient hasn’t been seen in ${days} days.`,
+        text: `Patient has not been seen in ${days} days.`,
       };
     return null;
   }, [timeline?.lastSeenAt]);
@@ -207,7 +221,7 @@ export function StaffPatientTimeline({
                 <Input
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="Search titles and details…"
+                  placeholder="Search titles and details..."
                 />
               </div>
               <div className="grid gap-2 md:w-44">
@@ -252,7 +266,7 @@ export function StaffPatientTimeline({
             </div>
 
             {!timeline ? (
-              <p className="text-sm text-muted-foreground">Loading…</p>
+              <p className="text-sm text-muted-foreground">Loading...</p>
             ) : (
               <div className="space-y-3">
                 {(timeline.events ?? []).map((e) => (
@@ -276,6 +290,32 @@ export function StaffPatientTimeline({
                         {new Date(e.ts).toLocaleString()}
                       </div>
                     </div>
+                    {appointmentIdFromEvent(e) ? (
+                      <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-3">
+                        <Button asChild size="sm">
+                          <Link
+                            href={`/staff/session/${appointmentIdFromEvent(e)}`}
+                          >
+                            <Video
+                              className="mr-2 size-4"
+                              aria-hidden="true"
+                            />
+                            Join visit
+                          </Link>
+                        </Button>
+                        <Button asChild size="sm" variant="outline">
+                          <Link
+                            href={`/staff/appointments/${appointmentIdFromEvent(e)}/edit`}
+                          >
+                            <Edit3
+                              className="mr-2 size-4"
+                              aria-hidden="true"
+                            />
+                            Edit appointment
+                          </Link>
+                        </Button>
+                      </div>
+                    ) : null}
                   </div>
                 ))}
                 {!timeline.events?.length ? (
@@ -385,7 +425,7 @@ export function StaffPatientTimeline({
                 Goal track
               </CardTitle>
               <CardDescription>
-                Goal changes appear on the timeline as “treatment_plan”.
+                Goal changes appear on the timeline as treatment_plan.
               </CardDescription>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">

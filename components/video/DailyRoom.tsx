@@ -24,6 +24,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
+import { SessionChat } from "@/components/video/SessionChat";
 import {
   DSM5TR_SNIPPETS,
   INTERVENTIONS,
@@ -113,16 +114,20 @@ export function DailyRoom({
   const addMarker = useMutation(api.transcripts.addMarker);
   const sendChat = useMutation(api.video.sendMessage);
 
-  const scratchpadRow = useQuery(api.sessionTools.getScratchpad, {
-    actorClerkUserId: clerkUserId,
-    sessionId,
-  });
+  const scratchpadRow = useQuery(
+    api.sessionTools.getScratchpad,
+    actorRole === "therapist"
+      ? { actorClerkUserId: clerkUserId, sessionId }
+      : "skip",
+  );
   const saveScratchpad = useMutation(api.sessionTools.saveScratchpad);
   const moments =
-    useQuery(api.sessionTools.listMoments, {
-      actorClerkUserId: clerkUserId,
-      sessionId,
-    }) ?? [];
+    useQuery(
+      api.sessionTools.listMoments,
+      actorRole === "therapist"
+        ? { actorClerkUserId: clerkUserId, sessionId }
+        : "skip",
+    ) ?? [];
   const addMoment = useMutation(api.sessionTools.addMoment);
   const deleteMoment = useMutation(api.sessionTools.deleteMoment);
 
@@ -223,15 +228,63 @@ export function DailyRoom({
     if (!containerRef.current) return;
     if (callRef.current) return;
 
-    const call = DailyIframe.createFrame(containerRef.current, {
+    const tryDestroyExisting = () => {
+      try {
+        const existing = (
+          DailyIframe as unknown as {
+            getCallInstance?: () => DailyCall | null | undefined;
+          }
+        ).getCallInstance?.();
+        if (existing) {
+          try {
+            existing.destroy();
+          } catch {
+            // ignore
+          }
+        }
+      } catch {
+        // ignore
+      }
+      // Belt-and-suspenders: also remove any orphan Daily iframes that
+      // weren't tracked by the SDK (StrictMode double-invoke leaves these).
+      try {
+        document
+          .querySelectorAll<HTMLIFrameElement>("iframe[data-daily-iframe]")
+          .forEach((node) => node.remove());
+      } catch {
+        // ignore
+      }
+    };
+
+    const iframeOptions = {
       showLeaveButton: false,
       iframeStyle: {
         width: "100%",
         height: "100%",
         border: "0",
-        borderRadius: "8px",
+        borderRadius: "0",
       },
-    }) as DailyCall;
+    };
+
+    let call: DailyCall;
+    try {
+      tryDestroyExisting();
+      call = DailyIframe.createFrame(
+        containerRef.current,
+        iframeOptions,
+      ) as DailyCall;
+    } catch (err) {
+      // Duplicate-instance race: destroy whatever's there and retry once.
+      tryDestroyExisting();
+      try {
+        call = DailyIframe.createFrame(
+          containerRef.current,
+          iframeOptions,
+        ) as DailyCall;
+      } catch {
+        throw err;
+      }
+    }
     callRef.current = call;
 
     call.on("joined-meeting", () => {
@@ -651,8 +704,8 @@ export function DailyRoom({
   }
 
   return (
-    <div className="grid h-[calc(100vh-6rem)] grid-rows-[auto_1fr] gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card px-3 py-2">
+    <div className="grid h-full min-h-0 grid-rows-[auto_1fr] gap-2 overflow-hidden bg-background p-2 sm:p-3">
+      <div className="flex min-h-0 flex-wrap items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 shadow-sm">
         <div className="flex items-center gap-2">
           <Wifi className="size-4 text-muted-foreground" aria-hidden="true" />
           <Badge variant={qualityLabel.variant} className="whitespace-nowrap">
@@ -775,8 +828,8 @@ export function DailyRoom({
         </div>
       </div>
 
-      <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-[1fr_320px]">
-        <div className="relative min-h-0 rounded-md border bg-black">
+      <div className="grid min-h-0 grid-cols-1 gap-2 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="relative min-h-[360px] overflow-hidden rounded-md border bg-black lg:min-h-0">
           {showAudioOffer ? (
             <div className="absolute left-3 top-3 z-10 rounded-md border bg-background/95 p-3 text-sm shadow-sm backdrop-blur">
               <p className="font-medium">Connection looks weak</p>
@@ -833,7 +886,7 @@ export function DailyRoom({
             </div>
           ) : null}
         </div>
-        <div className="min-h-0 space-y-3">
+        <div className="min-h-0 space-y-3 overflow-y-auto pr-1">
           <div className="rounded-md border bg-card p-3 text-sm">
             <p className="text-sm font-medium">Session recording</p>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -1060,8 +1113,8 @@ export function DailyRoom({
             ) : null}
           </div>
 
-          <div className="min-h-0 rounded-md border bg-card p-3 text-sm text-muted-foreground">
-            Use the chat panel to message during the session.
+          <div className="h-[360px] min-h-0 lg:h-[420px]">
+            <SessionChat clerkUserId={clerkUserId} sessionId={sessionId} />
           </div>
 
           {actorRole === "therapist" ? (

@@ -888,12 +888,20 @@ export const createTherapistProfile = mutation({
       throw new ConvexError("Authentication required.");
     }
 
-    if (actor.role !== "admin" && actor.role !== "supervisor") {
-      throw new ConvexError("Only supervisors or admins can add therapists.");
-    }
-
     const displayName = args.displayName.trim();
     const email = args.email.trim().toLowerCase();
+
+    const isAdminOrSupervisor =
+      actor.role === "admin" || actor.role === "supervisor";
+    const isSelfCreate =
+      typeof actor.email === "string" &&
+      actor.email.trim().toLowerCase() === email;
+
+    if (!isAdminOrSupervisor && !isSelfCreate) {
+      throw new ConvexError(
+        "Only supervisors or admins can add therapists for others. To create your own profile, use your own email.",
+      );
+    }
 
     if (!displayName) {
       throw new ConvexError("Display name is required.");
@@ -909,6 +917,26 @@ export const createTherapistProfile = mutation({
       .unique();
 
     if (existing) {
+      // Self-create against an existing row by the same email: ensure the
+      // therapist row is linked to this Clerk user and elevate the user's
+      // appUsers.role so downstream staff queries work.
+      if (isSelfCreate) {
+        const now = Date.now();
+        const patch: Record<string, unknown> = { updatedAt: now };
+        if (!existing.clerkUserId) {
+          patch.clerkUserId = args.actorClerkUserId;
+        }
+        if (Object.keys(patch).length > 1) {
+          await ctx.db.patch(existing._id, patch);
+        }
+        if (actor.role !== "therapist") {
+          await ctx.db.patch(actor._id, {
+            role: "therapist",
+            mfaRequired: true,
+            updatedAt: now,
+          });
+        }
+      }
       return { therapistId: existing._id, created: false as const };
     }
 
@@ -920,10 +948,22 @@ export const createTherapistProfile = mutation({
       bio: args.bio?.trim() || undefined,
       credentials: args.credentials?.trim() || undefined,
       treatmentApproach: args.treatmentApproach?.trim() || undefined,
+      clerkUserId: isSelfCreate ? args.actorClerkUserId : undefined,
       status: "active",
       createdAt: now,
       updatedAt: now,
     });
+
+    // Self-create: also elevate the user's appUsers.role to "therapist" so
+    // downstream queries (availability, schedule, etc.) recognize them as
+    // staff. Without this the row exists but listForTherapist returns null.
+    if (isSelfCreate && actor.role !== "therapist") {
+      await ctx.db.patch(actor._id, {
+        role: "therapist",
+        mfaRequired: true,
+        updatedAt: now,
+      });
+    }
 
     await audit(ctx, args.actorClerkUserId, "therapist.created", therapistId, {
       email,

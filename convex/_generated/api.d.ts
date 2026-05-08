@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as _lib_actor from "../_lib/actor.js";
 import type * as appeals from "../appeals.js";
 import type * as appointmentManagement from "../appointmentManagement.js";
 import type * as appointments from "../appointments.js";
@@ -27,6 +28,7 @@ import type * as crisisClassifier from "../crisisClassifier.js";
 import type * as crons from "../crons.js";
 import type * as demoRequests from "../demoRequests.js";
 import type * as denials from "../denials.js";
+import type * as devSeed from "../devSeed.js";
 import type * as diagnoses from "../diagnoses.js";
 import type * as eligibility from "../eligibility.js";
 import type * as era from "../era.js";
@@ -42,12 +44,16 @@ import type * as homeworkInternal from "../homeworkInternal.js";
 import type * as insurance from "../insurance.js";
 import type * as intake from "../intake.js";
 import type * as mandatoryReports from "../mandatoryReports.js";
+import type * as marketingBot from "../marketingBot.js";
 import type * as matching from "../matching.js";
 import type * as noShowPredictions from "../noShowPredictions.js";
 import type * as notes from "../notes.js";
+import type * as outcomesBot from "../outcomesBot.js";
 import type * as patientAccess from "../patientAccess.js";
 import type * as patientAppointments from "../patientAppointments.js";
 import type * as patientBilling from "../patientBilling.js";
+import type * as patientChart from "../patientChart.js";
+import type * as patientHome from "../patientHome.js";
 import type * as patientTimeline from "../patientTimeline.js";
 import type * as patients from "../patients.js";
 import type * as policies from "../policies.js";
@@ -57,6 +63,7 @@ import type * as reengagement from "../reengagement.js";
 import type * as reminders from "../reminders.js";
 import type * as reports from "../reports.js";
 import type * as screenings from "../screenings.js";
+import type * as secureMessages from "../secureMessages.js";
 import type * as series from "../series.js";
 import type * as sessionTools from "../sessionTools.js";
 import type * as settings from "../settings.js";
@@ -81,6 +88,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "_lib/actor": typeof _lib_actor;
   appeals: typeof appeals;
   appointmentManagement: typeof appointmentManagement;
   appointments: typeof appointments;
@@ -100,6 +108,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   demoRequests: typeof demoRequests;
   denials: typeof denials;
+  devSeed: typeof devSeed;
   diagnoses: typeof diagnoses;
   eligibility: typeof eligibility;
   era: typeof era;
@@ -115,12 +124,16 @@ declare const fullApi: ApiFromModules<{
   insurance: typeof insurance;
   intake: typeof intake;
   mandatoryReports: typeof mandatoryReports;
+  marketingBot: typeof marketingBot;
   matching: typeof matching;
   noShowPredictions: typeof noShowPredictions;
   notes: typeof notes;
+  outcomesBot: typeof outcomesBot;
   patientAccess: typeof patientAccess;
   patientAppointments: typeof patientAppointments;
   patientBilling: typeof patientBilling;
+  patientChart: typeof patientChart;
+  patientHome: typeof patientHome;
   patientTimeline: typeof patientTimeline;
   patients: typeof patients;
   policies: typeof policies;
@@ -130,6 +143,7 @@ declare const fullApi: ApiFromModules<{
   reminders: typeof reminders;
   reports: typeof reports;
   screenings: typeof screenings;
+  secureMessages: typeof secureMessages;
   series: typeof series;
   sessionTools: typeof sessionTools;
   settings: typeof settings;

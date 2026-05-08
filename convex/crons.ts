@@ -64,4 +64,41 @@ crons.daily(
   {},
 );
 
+// Daily outcomes: assign monthly PHQ-9/GAD-7 when due and send reminders for incomplete assignments.
+crons.daily(
+  "outcomes-assign",
+  { hourUTC: 13, minuteUTC: 30 },
+  internal.outcomesBot.internalRunDaily,
+  {},
+);
+crons.daily(
+  "outcomes-reminders",
+  { hourUTC: 17, minuteUTC: 0 },
+  internal.outcomesBot.internalSendReminders,
+  {},
+);
+
+// Marketing crons are defined in convex/marketingBot.ts.
+// Note: if you add new cron targets, ensure the referenced internal functions exist
+// before pushing. Convex will reject deploys with missing function references.
+
+crons.daily(
+  "marketing-google-reviews-sync",
+  { hourUTC: 12, minuteUTC: 0 },
+  internal.marketingBot.syncGoogleReviews,
+  {},
+);
+crons.daily(
+  "marketing-weekly-review-summary",
+  { hourUTC: 12, minuteUTC: 15 },
+  internal.marketingBot.internalWeeklySummary,
+  {},
+);
+crons.daily(
+  "marketing-send-review-requests",
+  { hourUTC: 18, minuteUTC: 0 },
+  internal.marketingBot.sendQueuedReviewRequests,
+  {},
+);
+
 export default crons;
