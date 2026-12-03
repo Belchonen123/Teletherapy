@@ -36,6 +36,14 @@ const adminAreas = [
     icon: BarChart3,
   },
   {
+    title: "Compliance Console",
+    description:
+      "Review AI launch gates, vendor readiness, cost ceilings, and control evidence.",
+    href: "/admin/compliance-console",
+    action: "Open console",
+    icon: ShieldCheck,
+  },
+  {
     title: "Waitlist",
     description: "Track demand, match readiness, and referral follow-up.",
     href: "/admin/waitlist",

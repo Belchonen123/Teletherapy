@@ -1,105 +1,96 @@
 import Link from "next/link";
 import { currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import { CheckCircle2, ShieldAlert, XCircle } from "lucide-react";
+import { FileSearch, Plus } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
-import { getCurrentRole } from "@/lib/auth/server";
+import { getCurrentRole, getDevRoleOverride } from "@/lib/auth/server";
 import { isStaffRole } from "@/lib/auth/roles";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { ClaimsWorklist } from "./claims-worklist";
+import { MedicaidClaimReadiness } from "./medicaid-readiness";
 
-function formatWhen(ms?: number | null) {
-  if (!ms) return "—";
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "2-digit",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(ms));
-}
+type ClaimListRow = {
+  _id: Id<"claims">;
+  chargeIds: Id<"charges">[];
+  status: string;
+  clearinghouse: string;
+  payerName?: string | null;
+  payerCategory?: string | null;
+  payerSequence?: string | null;
+  submittedAt?: number | null;
+  daysFromDosToSubmission?: number | null;
+  rejectionReason?: string | null;
+  externalClaimId?: string | null;
+  patientId?: Id<"patients"> | null;
+  patientDisplayName: string;
+  therapistId?: Id<"therapists"> | null;
+  therapistDisplayName: string;
+  visitType?: string | null;
+  modality?: string | null;
+  earliestDosUtcMs?: number | null;
+  latestDosUtcMs?: number | null;
+  cpts: string[];
+  modifiers: string[];
+  placeOfService?: string | null;
+  icd10: string[];
+  expectedCents: number;
+  paidCents: number;
+  outstandingCents: number;
+  chargeStatuses: string[];
+};
 
 export default async function StaffClaimsPage() {
   const user = await currentUser();
   if (!user) redirect("/staff/sign-in");
   const role = await getCurrentRole();
+  const devRole = await getDevRoleOverride();
   if (!role || !isStaffRole(role)) redirect("/account");
 
   const convex = getConvexServerClient();
-  const claims = await convex.query(api.claims.listClaimsForStaff, {
+  const claims = (await convex.query(api.claims.listClaimsForStaff, {
     actorClerkUserId: user.id,
-  });
+    devRole,
+  })) as ClaimListRow[];
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
-      <section className="mx-auto max-w-6xl space-y-5">
+      <section className="mx-auto max-w-7xl space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <h1 className="text-2xl font-semibold tracking-tight">Claims</h1>
             <p className="text-sm text-muted-foreground">
-              837P generation + 277CA acknowledgments are currently mocked
-              (Office Ally placeholder).
+              Submit claims through Billing Bot, then track payer status,
+              coding, provider, visit, and patient context from this worklist.
             </p>
           </div>
-          <Button asChild variant="outline">
-            <Link href="/staff">Back to dashboard</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link href="/staff/billing/scrub">
+                <FileSearch className="mr-2 size-4" aria-hidden="true" />
+                Submit new claim
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/staff/billing/drafts">
+                <Plus className="mr-2 size-4" aria-hidden="true" />
+                Add bill
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/staff/billing/appeals">Appeals</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/staff/billing/denials">Denials</Link>
+            </Button>
+          </div>
         </div>
 
-        <Card className="p-4">
-          {claims.length === 0 ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <CheckCircle2
-                className="size-4 text-emerald-600"
-                aria-hidden="true"
-              />
-              No claims submitted yet.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {claims.map((c) => {
-                const statusIcon =
-                  c.status.includes("rejected") || c.status === "denied"
-                    ? { Icon: XCircle, variant: "destructive" as const }
-                    : c.status.includes("accepted") || c.status === "paid"
-                      ? { Icon: CheckCircle2, variant: "outline" as const }
-                      : { Icon: ShieldAlert, variant: "secondary" as const };
-                const Icon = statusIcon.Icon;
-                return (
-                  <div key={c._id} className="rounded-md border p-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={statusIcon.variant}>
-                        <Icon
-                          className="mr-1 inline-block size-3"
-                          aria-hidden="true"
-                        />
-                        {c.status.replaceAll("_", " ")}
-                      </Badge>
-                      <Badge variant="outline">{c.clearinghouse}</Badge>
-                      <span className="text-xs text-muted-foreground">
-                        Submitted: {formatWhen(c.submittedAt ?? null)}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        DOS-&gt;Submit: {c.daysFromDosToSubmission ?? "—"} days
-                      </span>
-                    </div>
-                    {c.rejectionReason ? (
-                      <p className="mt-2 text-sm text-destructive">
-                        {c.rejectionReason}
-                      </p>
-                    ) : null}
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Charges: {c.chargeIds.length} | External:{" "}
-                      {c.externalClaimId ?? "—"}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
+        <MedicaidClaimReadiness />
+
+        <ClaimsWorklist claims={claims} />
       </section>
     </main>
   );

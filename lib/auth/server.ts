@@ -7,17 +7,25 @@ import { getConvexServerClient } from "@/lib/convex-server";
 import { type AppRole, appRoles } from "@/lib/auth/roles";
 
 const devRoleCookieName = "teletherapy_dev_role";
+const devRoleOwnerCookieName = "teletherapy_dev_role_owner";
 
 export function normalizeAllowedRoles(roles: AppRole | AppRole[]) {
   return Array.isArray(roles) ? roles : [roles];
 }
 
-export async function getDevRoleOverride() {
+export async function getDevRoleOverride(userId?: string | null) {
   if (process.env.NODE_ENV === "production") {
     return undefined;
   }
 
-  const role = (await cookies()).get(devRoleCookieName)?.value;
+  const resolvedUserId = userId === undefined ? (await auth()).userId : userId;
+  const cookieStore = await cookies();
+  const role = cookieStore.get(devRoleCookieName)?.value;
+  const owner = cookieStore.get(devRoleOwnerCookieName)?.value;
+
+  if (resolvedUserId && owner !== resolvedUserId) {
+    return undefined;
+  }
 
   return appRoles.includes(role as AppRole) ? (role as AppRole) : undefined;
 }
@@ -38,7 +46,7 @@ export async function ensureAppUserSynced() {
     return existing;
   }
 
-  const devRole = await getDevRoleOverride();
+  const devRole = await getDevRoleOverride(user.id);
   const metadataRole = user.publicMetadata.role;
   const role =
     devRole ??
@@ -73,7 +81,7 @@ export async function getCurrentRole() {
   }
 
   await ensureAppUserSynced();
-  const devRole = await getDevRoleOverride();
+  const devRole = await getDevRoleOverride(userId);
 
   return await getConvexServerClient().query(api.auth.currentRole, {
     clerkUserId: userId,

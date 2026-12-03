@@ -47,6 +47,9 @@ export default async function StaffDenialsPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
+              <Link href="/staff/billing/appeals">Appeals</Link>
+            </Button>
+            <Button asChild variant="outline">
               <Link href="/staff/billing/claims">Claims</Link>
             </Button>
             <Button asChild variant="outline">
@@ -112,7 +115,9 @@ export default async function StaffDenialsPage() {
 
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button asChild size="sm" variant="outline">
-                      <Link href={`/staff/billing/claims`}>View claim</Link>
+                      <Link href={`/staff/billing/claims/${d.claimId}`}>
+                        View claim
+                      </Link>
                     </Button>
                     <Button asChild size="sm">
                       <Link href={`/staff/billing/denials/${d.claimId}`}>

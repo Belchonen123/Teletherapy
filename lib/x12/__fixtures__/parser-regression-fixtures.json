@@ -1,0 +1,429 @@
+{
+  "syntheticOnly": true,
+  "description": "Synthetic parser regression fixtures for mock and future sandbox X12 samples. Do not replace these with real PHI payloads.",
+  "fixtures": [
+    {
+      "name": "999 accepted",
+      "parser": "999",
+      "input": {
+        "batchId": "batch-synth-999-accepted",
+        "externalTransactionId": "mock-999-accepted-fixture",
+        "status": "accepted",
+        "rawX12": "ST*999*0001~AK1*HC*BATCH-SYNTH-001~AK9*A~SE*4*0001~",
+        "parsedJsonSummary": {
+          "scenarioKey": "accept_clean",
+          "fileStatus": "accepted",
+          "claimCount": 1,
+          "batchControlNumber": "BATCH-SYNTH-001"
+        }
+      },
+      "expected": {
+        "status": "accepted",
+        "batchControlNumber": "BATCH-SYNTH-001",
+        "clearinghouseTraceId": "mock-999-accepted-fixture",
+        "source": "mock_json"
+      }
+    },
+    {
+      "name": "999 rejected",
+      "parser": "999",
+      "input": {
+        "batchId": "batch-synth-999-rejected",
+        "externalTransactionId": "mock-999-rejected-fixture",
+        "status": "rejected",
+        "rejectionCategory": "file_syntax",
+        "rejectionReason": "Mock 999 rejected the synthetic file envelope.",
+        "rawX12": "ST*999*0001~AK1*HC*BATCH-SYNTH-002~IK3*CLM*8**8~AK9*R~SE*5*0001~",
+        "parsedJsonSummary": {
+          "scenarioKey": "reject_file_syntax_999",
+          "fileStatus": "rejected",
+          "claimCount": 1,
+          "batchControlNumber": "BATCH-SYNTH-002"
+        }
+      },
+      "expected": {
+        "status": "rejected",
+        "batchControlNumber": "BATCH-SYNTH-002",
+        "rejectionCategory": "file_syntax",
+        "rejectionReason": "Mock 999 rejected the synthetic file envelope.",
+        "source": "mock_json"
+      }
+    },
+    {
+      "name": "277CA accepted",
+      "parser": "277ca",
+      "input": {
+        "batchId": "batch-synth-277-accepted",
+        "externalTransactionId": "mock-277ca-accepted-fixture",
+        "status": "accepted",
+        "rawX12": "ST*277*0001~BHT*0085*08*BATCH-SYNTH-003~TRN*2*synth-accept-clean-000001~STC*A1:19:PR*20260515*WQ~SE*5*0001~",
+        "claimStatuses": [
+          {
+            "claimId": "claim-synth-accepted-001",
+            "externalClaimId": "synth-accept-clean-000001",
+            "status": "accepted",
+            "payerControlNumber": "PAYER-SYNTH-ACCEPTED-001"
+          }
+        ],
+        "parsedJsonSummary": {
+          "scenarioKey": "accept_clean",
+          "status": "accepted",
+          "batchControlNumber": "BATCH-SYNTH-003"
+        }
+      },
+      "expected": {
+        "status": "accepted",
+        "batchControlNumber": "BATCH-SYNTH-003",
+        "claimAcknowledgments.length": 1,
+        "claimAcknowledgments.0.externalClaimId": "synth-accept-clean-000001",
+        "claimAcknowledgments.0.status": "accepted",
+        "claimAcknowledgments.0.payerControlNumber": "PAYER-SYNTH-ACCEPTED-001",
+        "claimAcknowledgments.0.clearinghouseTraceId": "mock-277ca-accepted-fixture"
+      }
+    },
+    {
+      "name": "277CA rejected invalid subscriber",
+      "parser": "277ca",
+      "input": {
+        "batchId": "batch-synth-277-invalid-subscriber",
+        "externalTransactionId": "mock-277ca-invalid-subscriber-fixture",
+        "status": "rejected",
+        "rawX12": "ST*277*0001~BHT*0085*08*BATCH-SYNTH-004~TRN*2*synth-invalid-subscriber-000001~STC*A3:21:PR*20260515*U*Invalid subscriber TEST~SE*5*0001~",
+        "claimStatuses": [
+          {
+            "claimId": "claim-synth-invalid-subscriber-001",
+            "externalClaimId": "synth-invalid-subscriber-000001",
+            "status": "rejected",
+            "rejectionCategory": "subscriber",
+            "rejectionReason": "Invalid subscriber/member ID in synthetic claim."
+          }
+        ],
+        "parsedJsonSummary": {
+          "scenarioKey": "reject_claim_invalid_subscriber_277ca",
+          "status": "rejected",
+          "batchControlNumber": "BATCH-SYNTH-004"
+        }
+      },
+      "expected": {
+        "status": "rejected",
+        "batchControlNumber": "BATCH-SYNTH-004",
+        "claimAcknowledgments.length": 1,
+        "claimAcknowledgments.0.status": "rejected",
+        "claimAcknowledgments.0.rejectionCategory": "subscriber",
+        "claimAcknowledgments.0.rejectionReason": "Invalid subscriber/member ID in synthetic claim."
+      }
+    },
+    {
+      "name": "277CA rejected missing auth",
+      "parser": "277ca",
+      "input": {
+        "batchId": "batch-synth-277-missing-auth",
+        "externalTransactionId": "mock-277ca-missing-auth-fixture",
+        "status": "rejected",
+        "rawX12": "ST*277*0001~BHT*0085*08*BATCH-SYNTH-005~TRN*2*synth-missing-auth-000001~STC*A3:562:PR*20260515*U*Authorization required TEST~SE*5*0001~",
+        "claimStatuses": [
+          {
+            "claimId": "claim-synth-missing-auth-001",
+            "externalClaimId": "synth-missing-auth-000001",
+            "status": "rejected",
+            "rejectionCategory": "authorization",
+            "rejectionReason": "Prior authorization missing in synthetic claim."
+          }
+        ],
+        "parsedJsonSummary": {
+          "scenarioKey": "reject_claim_missing_auth_277ca",
+          "status": "rejected",
+          "batchControlNumber": "BATCH-SYNTH-005"
+        }
+      },
+      "expected": {
+        "status": "rejected",
+        "claimAcknowledgments.0.externalClaimId": "synth-missing-auth-000001",
+        "claimAcknowledgments.0.rejectionCategory": "authorization",
+        "claimAcknowledgments.0.rejectionReason": "Prior authorization missing in synthetic claim."
+      }
+    },
+    {
+      "name": "277CA partial batch",
+      "parser": "277ca",
+      "input": {
+        "batchId": "batch-synth-277-partial",
+        "externalTransactionId": "mock-277ca-partial-fixture",
+        "status": "partial",
+        "rawX12": "ST*277*0001~BHT*0085*08*BATCH-SYNTH-006~TRN*2*synth-partial-000001~STC*A1:19:PR*20260515*WQ~TRN*2*synth-partial-000002~STC*A3:21:PR*20260515*U*Subscriber TEST~SE*7*0001~",
+        "claimStatuses": [
+          {
+            "claimId": "claim-synth-partial-001",
+            "externalClaimId": "synth-partial-000001",
+            "status": "accepted",
+            "payerControlNumber": "PAYER-SYNTH-PARTIAL-001"
+          },
+          {
+            "claimId": "claim-synth-partial-002",
+            "externalClaimId": "synth-partial-000002",
+            "status": "rejected",
+            "rejectionCategory": "subscriber",
+            "rejectionReason": "One synthetic claim rejected while others accepted."
+          }
+        ],
+        "parsedJsonSummary": {
+          "scenarioKey": "partial_batch_acceptance",
+          "status": "partial",
+          "batchControlNumber": "BATCH-SYNTH-006"
+        }
+      },
+      "expected": {
+        "status": "partial",
+        "claimAcknowledgments.length": 2,
+        "claimAcknowledgments.0.status": "accepted",
+        "claimAcknowledgments.1.status": "rejected",
+        "claimAcknowledgments.1.rejectionCategory": "subscriber"
+      }
+    },
+    {
+      "name": "835 paid full",
+      "parser": "835",
+      "input": {
+        "batchId": "batch-synth-835-paid",
+        "externalTransactionId": "mock-835-paid-fixture",
+        "eraTraceId": "ERA-SYNTH-PAID-001",
+        "checkOrEftNumber": "EFT-SYNTH-PAID-001",
+        "payerName": "Mock Payer TEST",
+        "totalPaidCents": 15000,
+        "status": "posted",
+        "lines": [
+          {
+            "claimId": "claim-synth-paid-001",
+            "externalClaimId": "synth-paid-full-000001",
+            "serviceDate": "2026-05-15",
+            "cpt": "90834",
+            "billedCents": 15000,
+            "allowedCents": 15000,
+            "paidCents": 15000,
+            "adjustmentCents": 0,
+            "patientResponsibilityCents": 0,
+            "carcCodes": [],
+            "rarcCodes": [],
+            "status": "paid"
+          }
+        ],
+        "rawX12": "ST*835*0001~BPR*I*150.00*C*ACH************EFT-SYNTH-PAID-001~TRN*1*ERA-SYNTH-PAID-001~N1*PR*Mock Payer TEST~CLP*synth-paid-full-000001*1*150.00*150.00*0~SVC*HC:90834*150.00*150.00~SE*7*0001~"
+      },
+      "expected": {
+        "traceId": "ERA-SYNTH-PAID-001",
+        "payerName": "Mock Payer TEST",
+        "totalPaidCents": 15000,
+        "lines.length": 1,
+        "lines.0.status": "paid",
+        "lines.0.externalClaimId": "synth-paid-full-000001",
+        "lines.0.paidCents": 15000,
+        "lines.0.patientResponsibilityCents": 0
+      }
+    },
+    {
+      "name": "835 partial patient responsibility",
+      "parser": "835",
+      "input": {
+        "batchId": "batch-synth-835-partial",
+        "externalTransactionId": "mock-835-partial-fixture",
+        "eraTraceId": "ERA-SYNTH-PARTIAL-001",
+        "checkOrEftNumber": "EFT-SYNTH-PARTIAL-001",
+        "payerName": "Mock Payer TEST",
+        "totalPaidCents": 10500,
+        "status": "partially_posted",
+        "lines": [
+          {
+            "claimId": "claim-synth-partial-era-001",
+            "externalClaimId": "synth-partial-resp-000001",
+            "serviceDate": "2026-05-15",
+            "cpt": "90834",
+            "billedCents": 15000,
+            "allowedCents": 15000,
+            "paidCents": 10500,
+            "adjustmentCents": 0,
+            "patientResponsibilityCents": 4500,
+            "carcCodes": ["PR-1"],
+            "rarcCodes": [],
+            "status": "partial"
+          }
+        ],
+        "rawX12": "ST*835*0001~BPR*I*105.00*C*ACH************EFT-SYNTH-PARTIAL-001~TRN*1*ERA-SYNTH-PARTIAL-001~N1*PR*Mock Payer TEST~CLP*synth-partial-resp-000001*1*150.00*105.00*45.00~CAS*PR*1*45.00~SVC*HC:90834*150.00*105.00*150.00~SE*8*0001~"
+      },
+      "expected": {
+        "traceId": "ERA-SYNTH-PARTIAL-001",
+        "totalPaidCents": 10500,
+        "lines.0.status": "partial",
+        "lines.0.patientResponsibilityCents": 4500,
+        "lines.0.carcCodes.0": "PR-1"
+      }
+    },
+    {
+      "name": "835 denied auth",
+      "parser": "835",
+      "input": {
+        "batchId": "batch-synth-835-denied-auth",
+        "externalTransactionId": "mock-835-denied-auth-fixture",
+        "eraTraceId": "ERA-SYNTH-DENIED-AUTH-001",
+        "payerName": "Mock Payer TEST",
+        "totalPaidCents": 0,
+        "status": "posted",
+        "lines": [
+          {
+            "claimId": "claim-synth-denied-auth-001",
+            "externalClaimId": "synth-denied-auth-000001",
+            "serviceDate": "2026-05-15",
+            "cpt": "90834",
+            "billedCents": 15000,
+            "allowedCents": 0,
+            "paidCents": 0,
+            "adjustmentCents": 15000,
+            "patientResponsibilityCents": 0,
+            "carcCodes": ["CO-197"],
+            "rarcCodes": [],
+            "status": "denied"
+          }
+        ]
+      },
+      "expected": {
+        "traceId": "ERA-SYNTH-DENIED-AUTH-001",
+        "lines.0.status": "denied",
+        "lines.0.carcCodes.0": "CO-197",
+        "lines.0.denialCategory": "authorization"
+      }
+    },
+    {
+      "name": "835 denied eligibility",
+      "parser": "835",
+      "input": {
+        "batchId": "batch-synth-835-denied-eligibility",
+        "externalTransactionId": "mock-835-denied-eligibility-fixture",
+        "eraTraceId": "ERA-SYNTH-DENIED-ELIGIBILITY-001",
+        "payerName": "Mock Payer TEST",
+        "totalPaidCents": 0,
+        "status": "posted",
+        "lines": [
+          {
+            "claimId": "claim-synth-denied-eligibility-001",
+            "externalClaimId": "synth-denied-eligibility-000001",
+            "serviceDate": "2026-05-15",
+            "cpt": "90834",
+            "billedCents": 15000,
+            "allowedCents": 0,
+            "paidCents": 0,
+            "adjustmentCents": 15000,
+            "patientResponsibilityCents": 0,
+            "carcCodes": ["CO-109"],
+            "rarcCodes": [],
+            "status": "denied"
+          }
+        ]
+      },
+      "expected": {
+        "traceId": "ERA-SYNTH-DENIED-ELIGIBILITY-001",
+        "lines.0.status": "denied",
+        "lines.0.carcCodes.0": "CO-109",
+        "lines.0.denialCategory": "eligibility"
+      }
+    },
+    {
+      "name": "835 denied coding",
+      "parser": "835",
+      "input": {
+        "batchId": "batch-synth-835-denied-coding",
+        "externalTransactionId": "mock-835-denied-coding-fixture",
+        "eraTraceId": "ERA-SYNTH-DENIED-CODING-001",
+        "payerName": "Mock Payer TEST",
+        "totalPaidCents": 0,
+        "status": "posted",
+        "lines": [
+          {
+            "claimId": "claim-synth-denied-coding-001",
+            "externalClaimId": "synth-denied-coding-000001",
+            "serviceDate": "2026-05-15",
+            "cpt": "90834",
+            "billedCents": 15000,
+            "allowedCents": 0,
+            "paidCents": 0,
+            "adjustmentCents": 15000,
+            "patientResponsibilityCents": 0,
+            "carcCodes": ["CO-16"],
+            "rarcCodes": [],
+            "status": "denied"
+          }
+        ]
+      },
+      "expected": {
+        "traceId": "ERA-SYNTH-DENIED-CODING-001",
+        "lines.0.status": "denied",
+        "lines.0.carcCodes.0": "CO-16",
+        "lines.0.denialCategory": "coding"
+      }
+    },
+    {
+      "name": "835 unmatched claim",
+      "parser": "835",
+      "input": {
+        "batchId": "batch-synth-835-unmatched",
+        "externalTransactionId": "mock-835-unmatched-fixture",
+        "eraTraceId": "ERA-SYNTH-UNMATCHED-001",
+        "payerName": "Mock Payer TEST",
+        "totalPaidCents": 12000,
+        "status": "review",
+        "lines": [
+          {
+            "externalClaimId": "UNMATCHED-TEST-1",
+            "serviceDate": "2026-05-15",
+            "cpt": "90834",
+            "billedCents": 15000,
+            "allowedCents": 15000,
+            "paidCents": 12000,
+            "carcCodes": [],
+            "rarcCodes": [],
+            "status": "unmatched"
+          }
+        ]
+      },
+      "expected": {
+        "traceId": "ERA-SYNTH-UNMATCHED-001",
+        "totalPaidCents": 12000,
+        "lines.0.status": "unmatched",
+        "lines.0.externalClaimId": "UNMATCHED-TEST-1"
+      }
+    },
+    {
+      "name": "835 overpayment risk",
+      "parser": "835",
+      "input": {
+        "batchId": "batch-synth-835-overpayment",
+        "externalTransactionId": "mock-835-overpayment-fixture",
+        "eraTraceId": "ERA-SYNTH-OVERPAYMENT-001",
+        "payerName": "Mock Payer TEST",
+        "totalPaidCents": 20000,
+        "status": "review",
+        "lines": [
+          {
+            "claimId": "claim-synth-overpayment-001",
+            "externalClaimId": "synth-overpayment-000001",
+            "serviceDate": "2026-05-15",
+            "cpt": "90834",
+            "billedCents": 15000,
+            "allowedCents": 15000,
+            "paidCents": 20000,
+            "adjustmentCents": -5000,
+            "patientResponsibilityCents": 0,
+            "carcCodes": [],
+            "rarcCodes": ["N830"],
+            "status": "overpayment"
+          }
+        ]
+      },
+      "expected": {
+        "traceId": "ERA-SYNTH-OVERPAYMENT-001",
+        "totalPaidCents": 20000,
+        "lines.0.status": "overpayment",
+        "lines.0.paidCents": 20000,
+        "lines.0.rarcCodes.0": "N830"
+      }
+    }
+  ]
+}

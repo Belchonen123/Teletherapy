@@ -7,10 +7,39 @@ import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { getCurrentRole, getDevRoleOverride } from "@/lib/auth/server";
 import { isStaffRole } from "@/lib/auth/roles";
+import { decryptField } from "@/lib/field-encryption";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ArAgingClient } from "./ui";
+
+function safeDecryptField(value?: string | null) {
+  try {
+    return decryptField(value ?? undefined);
+  } catch {
+    return undefined;
+  }
+}
+
+function formatAddress(parts: {
+  addressLine1?: string;
+  addressLine2?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+}) {
+  const line1 = [parts.addressLine1, parts.addressLine2]
+    .filter(Boolean)
+    .join(" ");
+  const cityStateZip = [
+    [parts.city, parts.state].filter(Boolean).join(", "),
+    parts.postalCode,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return [line1, cityStateZip].filter(Boolean).join("\n") || null;
+}
 
 export default async function BillingArPage() {
   const user = await currentUser();
@@ -24,6 +53,36 @@ export default async function BillingArPage() {
     actorClerkUserId: user.id,
     devRole,
   });
+  const initialOpenClaims = await convex.query(api.ar.listOpenClaimDetails, {
+    actorClerkUserId: user.id,
+    devRole,
+    limit: 100,
+  });
+  const enrichedOpenClaims = initialOpenClaims.map((row) => ({
+    ...row,
+    patientDateOfBirth:
+      safeDecryptField(row.encryptedPatientDateOfBirth) ??
+      row.patientDateOfBirth,
+    patientEmail: safeDecryptField(row.encryptedPatientEmail) ?? row.patientEmail,
+    patientPhone: safeDecryptField(row.encryptedPatientPhone) ?? row.patientPhone,
+    patientAddress: formatAddress({
+      addressLine1: safeDecryptField(row.encryptedPatientAddressLine1),
+      addressLine2: safeDecryptField(row.encryptedPatientAddressLine2),
+      city: safeDecryptField(row.encryptedPatientCity),
+      state: safeDecryptField(row.encryptedPatientStateOfResidence),
+      postalCode: safeDecryptField(row.encryptedPatientPostalCode),
+    }),
+    insurance: row.insurance
+      ? {
+          ...row.insurance,
+          memberId: safeDecryptField(row.insurance.encryptedMemberId) ?? null,
+          groupNumber:
+            safeDecryptField(row.insurance.encryptedGroupNumber) ?? null,
+          planName: safeDecryptField(row.insurance.encryptedPlanName) ?? null,
+          payer: safeDecryptField(row.insurance.encryptedPayer) ?? null,
+        }
+      : null,
+  }));
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
@@ -48,6 +107,9 @@ export default async function BillingArPage() {
             </Button>
             <Button asChild variant="outline">
               <Link href="/staff/billing/era">ERA</Link>
+            </Button>
+            <Button asChild>
+              <Link href="/staff/billing/replay-lab">Claim Replay Lab</Link>
             </Button>
             <Button asChild variant="outline">
               <Link href="/staff">Staff</Link>
@@ -106,7 +168,12 @@ export default async function BillingArPage() {
           </Card>
         </div>
 
-        <ArAgingClient clerkUserId={user.id} devRole={devRole} initial={summary} />
+        <ArAgingClient
+          clerkUserId={user.id}
+          devRole={devRole}
+          initial={summary}
+          initialOpenClaims={enrichedOpenClaims}
+        />
       </section>
     </main>
   );

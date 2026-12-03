@@ -4,6 +4,22 @@ import { type Id } from "./_generated/dataModel";
 import { type QueryCtx, query } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 
+function patientDisplayName(patient?: Doc<"patients"> | null) {
+  const raw = patient?.displayName?.trim();
+  if (raw && raw !== "Encrypted patient intake") {
+    return raw;
+  }
+  if (patient?.dateOfBirth) {
+    return `Patient DOB ${patient.dateOfBirth}`;
+  }
+  return "Patient demographics needed";
+}
+
+function patientDemographicsMissing(patient?: Doc<"patients"> | null) {
+  const raw = patient?.displayName?.trim();
+  return !raw || raw === "Encrypted patient intake";
+}
+
 async function resolveTherapistIdForClerkUser(
   ctx: QueryCtx,
   clerkUserId: string,
@@ -131,7 +147,9 @@ export const getTodayForTherapist = query({
       return {
         appointmentId: appointment._id,
         patientId: appointment.patientId,
-        patientDisplayName: patient?.displayName ?? "Patient",
+        patientDisplayName: patientDisplayName(patient),
+        patientDateOfBirth: patient?.dateOfBirth ?? null,
+        patientDemographicsMissing: patientDemographicsMissing(patient),
         scheduledStart: appointment.startsAt,
         scheduledEnd: appointment.endsAt,
         modality: appointment.modality ?? "telehealth",
@@ -198,16 +216,20 @@ export const getUpcomingForTherapist = query({
         .map((row) => [row.patientId, row.patient!]),
     );
 
-    return appointments.map((appointment) => ({
-      appointmentId: appointment._id,
-      patientId: appointment.patientId,
-      patientDisplayName:
-        patientById.get(appointment.patientId)?.displayName ?? "Patient",
-      scheduledStart: appointment.startsAt,
-      scheduledEnd: appointment.endsAt,
-      modality: appointment.modality ?? "telehealth",
-      status: appointment.status,
-      visitType: appointment.visitType ?? "individual",
-    }));
+    return appointments.map((appointment) => {
+      const patient = patientById.get(appointment.patientId);
+      return {
+        appointmentId: appointment._id,
+        patientId: appointment.patientId,
+        patientDisplayName: patientDisplayName(patient),
+        patientDateOfBirth: patient?.dateOfBirth ?? null,
+        patientDemographicsMissing: patientDemographicsMissing(patient),
+        scheduledStart: appointment.startsAt,
+        scheduledEnd: appointment.endsAt,
+        modality: appointment.modality ?? "telehealth",
+        status: appointment.status,
+        visitType: appointment.visitType ?? "individual",
+      };
+    });
   },
 });

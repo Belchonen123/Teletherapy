@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { appRoles, type AppRole } from "@/lib/auth/roles";
 
 const devRoleCookieName = "teletherapy_dev_role";
+const devRoleOwnerCookieName = "teletherapy_dev_role_owner";
 
 function destinationFor(role: AppRole) {
   if (role === "admin") return "/staff/billing/ar";
@@ -34,6 +35,11 @@ export async function GET(
   if (process.env.NODE_ENV !== "production") {
     const cookieStore = await cookies();
     cookieStore.set(devRoleCookieName, requested, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+    });
+    cookieStore.set(devRoleOwnerCookieName, userId, {
       httpOnly: true,
       sameSite: "lax",
       path: "/",

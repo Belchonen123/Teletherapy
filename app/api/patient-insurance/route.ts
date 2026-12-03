@@ -50,13 +50,11 @@ export async function GET() {
   }
 
   const targetPatientId = await getActivePatientIdFromCookies();
-  const records = await getConvexServerClient().query(api.insurance.listMine, {
+  const records = (await getConvexServerClient().query(api.insurance.listMine, {
     actorClerkUserId: userId,
     targetPatientId,
-  });
-  const cards = records.map((record) =>
-    decryptInsurance(record as StoredInsurance),
-  );
+  })) as StoredInsurance[];
+  const cards = records.map((record) => decryptInsurance(record));
 
   if (cards.length === 0) {
     return NextResponse.json(defaultInsuranceDraft());

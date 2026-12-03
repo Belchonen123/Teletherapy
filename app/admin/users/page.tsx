@@ -12,9 +12,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
+import type { Doc } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { appRoles } from "@/lib/auth/roles";
 import { getDevRoleOverride, requireRole } from "@/lib/auth/server";
+
+type AppUserRow = Doc<"appUsers">;
 
 export default async function AdminUsersPage() {
   const { role } = await requireRole("admin");
@@ -68,7 +71,7 @@ export default async function AdminUsersPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {users.map((user) => (
+                  {(users as AppUserRow[]).map((user) => (
                     <tr key={user._id} className="border-b border-border/70">
                       <td className="py-4 pr-4">
                         <div className="font-medium">
@@ -116,7 +119,7 @@ export default async function AdminUsersPage() {
                       </td>
                     </tr>
                   ))}
-                  {users.length === 0 ? (
+                  {(users as AppUserRow[]).length === 0 ? (
                     <tr>
                       <td
                         colSpan={5}

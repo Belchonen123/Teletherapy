@@ -3,9 +3,12 @@ import {
   ArrowLeft,
   CalendarCheck,
   ClipboardList,
+  Home,
+  Mail,
   FileText,
   HeartPulse,
   NotebookPen,
+  Phone,
   ReceiptText,
   ShieldCheck,
   Video,
@@ -15,16 +18,16 @@ import { notFound } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  ClinicalChartActions,
+  PatientAssignmentEditor,
+  PatientDemographicsEditor,
+} from "@/components/staff/patient-chart-editor";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { StaffPatientTimeline } from "@/components/patient-timeline/staff-patient-timeline";
-import { requireRole } from "@/lib/auth/server";
+import { getDevRoleOverride, requireRole } from "@/lib/auth/server";
 import { getConvexServerClient } from "@/lib/convex-server";
 
 function formatDateTime(value?: number | null) {
@@ -50,6 +53,34 @@ function titleCase(value: string) {
   return value.replaceAll("_", " ");
 }
 
+function patientHeaderName(patient: {
+  displayName?: string | null;
+  rawDisplayName?: string | null;
+  dateOfBirth?: string | null;
+}) {
+  const displayName = patient.displayName?.trim();
+  if (displayName && displayName !== "Encrypted patient intake") {
+    return displayName;
+  }
+
+  const rawDisplayName = patient.rawDisplayName?.trim();
+  if (rawDisplayName && rawDisplayName !== "Encrypted patient intake") {
+    return rawDisplayName;
+  }
+
+  return patient.dateOfBirth
+    ? `Patient DOB ${patient.dateOfBirth}`
+    : "Patient demographics needed";
+}
+
+function FieldValue({ value }: { value?: string | null }) {
+  return (
+    <p className="mt-1 min-h-5 text-sm font-semibold">
+      {value?.trim() || "Not on file"}
+    </p>
+  );
+}
+
 export default async function StaffPatientChartPage(props: {
   params: Promise<{ patientId: string }>;
 }) {
@@ -58,11 +89,13 @@ export default async function StaffPatientChartPage(props: {
     "supervisor",
     "admin",
   ]);
+  const devRole = await getDevRoleOverride();
   const { patientId } = await props.params;
 
   const convex = getConvexServerClient();
   const chart = await convex.query(api.patientChart.getSummaryForStaff, {
     actorClerkUserId: clerkUserId,
+    devRole,
     patientId: patientId as Id<"patients">,
   });
 
@@ -71,7 +104,20 @@ export default async function StaffPatientChartPage(props: {
   }
 
   const nextAppointment = chart.appointments.upcoming[0] ?? null;
+  const nextOpenableAppointment =
+    chart.appointments.upcoming.find(
+      (appointment) => appointment.canOpenSession,
+    ) ?? null;
   const lastAppointment = chart.appointments.recent[0] ?? null;
+  const patientName = patientHeaderName(chart.patient);
+  const assignableTherapists = await convex.query(
+    api.patientChart.listAssignableTherapistsForStaff,
+    {
+      actorClerkUserId: clerkUserId,
+      devRole,
+      patientId: patientId as Id<"patients">,
+    },
+  );
   const latestScreening = chart.risk.latestScreenings[0] ?? null;
   const openAlerts = chart.risk.openAlerts.length;
   const hasClinicalRisk =
@@ -135,13 +181,16 @@ export default async function StaffPatientChartPage(props: {
                 </Badge>
               </div>
               <h1 className="text-3xl font-semibold tracking-tight">
-                {chart.patient.displayName}
+                {patientName}
               </h1>
-              <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-                Pre-session workspace for schedule, clinical risk, notes,
-                treatment planning, homework, authorizations, and billing
-                readiness.
-              </p>
+              {chart.patient.demographicsMissing ? (
+                <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  Missing:{" "}
+                  {chart.patient.missingDemographicFields.length
+                    ? chart.patient.missingDemographicFields.join(", ")
+                    : "patient demographics"}
+                </div>
+              ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline">
@@ -150,12 +199,19 @@ export default async function StaffPatientChartPage(props: {
                   Back
                 </Link>
               </Button>
-              {nextAppointment ? (
+              {nextOpenableAppointment ? (
                 <Button asChild>
-                  <Link href={`/staff/session/${nextAppointment.appointmentId}`}>
+                  <Link
+                    href={`/staff/session/${nextOpenableAppointment.appointmentId}`}
+                  >
                     <Video className="size-4" aria-hidden="true" />
                     Open next session
                   </Link>
+                </Button>
+              ) : nextAppointment ? (
+                <Button disabled variant="outline">
+                  <Video className="size-4" aria-hidden="true" />
+                  Assigned to {nextAppointment.therapistDisplayName}
                 </Button>
               ) : (
                 <Button asChild>
@@ -165,15 +221,74 @@ export default async function StaffPatientChartPage(props: {
                   </Link>
                 </Button>
               )}
+              <PatientDemographicsEditor
+                clerkUserId={clerkUserId}
+                devRole={devRole}
+                patientId={patientId as Id<"patients">}
+                patient={{
+                  displayName: patientName,
+                  dateOfBirth: chart.patient.dateOfBirth,
+                  phone: chart.patient.phone,
+                  email: chart.patient.email,
+                  addressLine1: chart.patient.addressLine1,
+                  addressLine2: chart.patient.addressLine2,
+                  city: chart.patient.city,
+                  stateOfResidence: chart.patient.stateOfResidence,
+                  postalCode: chart.patient.postalCode,
+                }}
+              />
             </div>
           </div>
 
-          <div className="mt-5 grid gap-3 md:grid-cols-4">
+          <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-md border border-border bg-background p-3">
-              <p className="text-xs text-muted-foreground">Assigned therapist</p>
-              <p className="mt-1 text-sm font-semibold">
-                {chart.assignment?.therapistDisplayName ?? "Unassigned"}
+              <p className="text-xs text-muted-foreground">Legal name</p>
+              <FieldValue value={patientName} />
+            </div>
+            <div className="rounded-md border border-border bg-background p-3">
+              <p className="text-xs text-muted-foreground">Date of birth</p>
+              <FieldValue value={chart.patient.dateOfBirth} />
+            </div>
+            <div className="rounded-md border border-border bg-background p-3">
+              <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Phone className="size-3" aria-hidden="true" />
+                Phone
               </p>
+              <FieldValue value={chart.patient.phone} />
+            </div>
+            <div className="rounded-md border border-border bg-background p-3">
+              <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Mail className="size-3" aria-hidden="true" />
+                Email
+              </p>
+              <FieldValue value={chart.patient.email} />
+            </div>
+            <div className="rounded-md border border-border bg-background p-3 md:col-span-2">
+              <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Home className="size-3" aria-hidden="true" />
+                Address
+              </p>
+              <FieldValue value={chart.patient.formattedAddress} />
+            </div>
+            <div className="rounded-md border border-border bg-background p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">
+                    Assigned therapist
+                  </p>
+                  <p className="mt-1 truncate text-sm font-semibold">
+                    {chart.assignment?.therapistDisplayName ?? "Unassigned"}
+                  </p>
+                </div>
+                <PatientAssignmentEditor
+                  clerkUserId={clerkUserId}
+                  devRole={devRole}
+                  patientId={patientId as Id<"patients">}
+                  therapists={assignableTherapists}
+                  currentTherapistId={chart.assignment?.therapistId ?? null}
+                  allowUnassign={chart.viewerRole !== "therapist"}
+                />
+              </div>
             </div>
             <div className="rounded-md border border-border bg-background p-3">
               <p className="text-xs text-muted-foreground">Next session</p>
@@ -199,10 +314,17 @@ export default async function StaffPatientChartPage(props: {
         <section className="grid gap-4 lg:grid-cols-3">
           <Card className={openAlerts ? "border-destructive/40" : ""}>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <HeartPulse className="size-4" aria-hidden="true" />
-                Risk and screenings
-              </CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <HeartPulse className="size-4" aria-hidden="true" />
+                  Risk and screenings
+                </CardTitle>
+                <ClinicalChartActions
+                  clerkUserId={clerkUserId}
+                  devRole={devRole}
+                  patientId={patientId as Id<"patients">}
+                />
+              </div>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div className="flex items-center justify-between">
@@ -237,10 +359,17 @@ export default async function StaffPatientChartPage(props: {
 
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <FileText className="size-4" aria-hidden="true" />
-                Clinical record
-              </CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <FileText className="size-4" aria-hidden="true" />
+                  Clinical record
+                </CardTitle>
+                <ClinicalChartActions
+                  clerkUserId={clerkUserId}
+                  devRole={devRole}
+                  patientId={patientId as Id<"patients">}
+                />
+              </div>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div className="flex items-center justify-between">
@@ -335,6 +464,7 @@ export default async function StaffPatientChartPage(props: {
           <div className="space-y-6">
             <StaffPatientTimeline
               clerkUserId={clerkUserId}
+              devRole={devRole}
               patientId={patientId as Id<"patients">}
             />
           </div>
@@ -342,27 +472,52 @@ export default async function StaffPatientChartPage(props: {
           <aside className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Upcoming appointments</CardTitle>
+                <CardTitle className="text-base">
+                  Upcoming appointments
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
                 {chart.appointments.upcoming.length ? (
-                  chart.appointments.upcoming.map((appointment) => (
-                    <Link
-                      key={appointment.appointmentId}
-                      href={`/staff/session/${appointment.appointmentId}`}
-                      className="block rounded-md border p-3 hover:bg-muted/40"
-                    >
-                      <p className="font-medium">
-                        {formatDateTime(appointment.startsAt)}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {titleCase(appointment.visitType)} |{" "}
-                        {appointment.modality === "in_person"
-                          ? "In-person"
-                          : "Telehealth"}
-                      </p>
-                    </Link>
-                  ))
+                  chart.appointments.upcoming.map((appointment) => {
+                    const content = (
+                      <>
+                        <p className="font-medium">
+                          {formatDateTime(appointment.startsAt)}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {titleCase(appointment.visitType)} |{" "}
+                          {appointment.modality === "in_person"
+                            ? "In-person"
+                            : "Telehealth"}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Therapist: {appointment.therapistDisplayName}
+                        </p>
+                        {!appointment.canOpenSession ? (
+                          <Badge variant="secondary" className="mt-2">
+                            Assigned to another clinician
+                          </Badge>
+                        ) : null}
+                      </>
+                    );
+
+                    return appointment.canOpenSession ? (
+                      <Link
+                        key={appointment.appointmentId}
+                        href={`/staff/session/${appointment.appointmentId}`}
+                        className="block rounded-md border p-3 hover:bg-muted/40"
+                      >
+                        {content}
+                      </Link>
+                    ) : (
+                      <div
+                        key={appointment.appointmentId}
+                        className="rounded-md border bg-muted/20 p-3"
+                      >
+                        {content}
+                      </div>
+                    );
+                  })
                 ) : (
                   <p className="text-muted-foreground">
                     No upcoming appointments.

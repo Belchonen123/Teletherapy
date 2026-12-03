@@ -1,7 +1,8 @@
 "use client";
 
-import { ClerkProvider, useUser } from "@clerk/nextjs";
+import { ClerkProvider, useAuth, useUser } from "@clerk/nextjs";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
+import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { useMutation } from "convex/react";
 
@@ -50,7 +51,13 @@ function UserSignInSync() {
   return null;
 }
 
-function ConvexLayer({ children }: { children: ReactNode }) {
+function ConvexLayer({
+  children,
+  withClerk,
+}: {
+  children: ReactNode;
+  withClerk: boolean;
+}) {
   const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
   const convex = useMemo(
     () => (convexUrl ? new ConvexReactClient(convexUrl) : null),
@@ -61,11 +68,15 @@ function ConvexLayer({ children }: { children: ReactNode }) {
     return children;
   }
 
+  if (!withClerk) {
+    return <ConvexProvider client={convex}>{children}</ConvexProvider>;
+  }
+
   return (
-    <ConvexProvider client={convex}>
+    <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
       <UserSignInSync />
       {children}
-    </ConvexProvider>
+    </ConvexProviderWithClerk>
   );
 }
 
@@ -75,7 +86,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   if (!clerkPublishableKey) {
     return (
       <PostHogProvider>
-        <ConvexLayer>{children}</ConvexLayer>
+        <ConvexLayer withClerk={false}>{children}</ConvexLayer>
       </PostHogProvider>
     );
   }
@@ -101,7 +112,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
           },
         }}
       >
-        <ConvexLayer>{children}</ConvexLayer>
+        <ConvexLayer withClerk>{children}</ConvexLayer>
       </ClerkProvider>
     </PostHogProvider>
   );

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
-import { getCurrentRole } from "@/lib/auth/server";
+import { getCurrentRole, getDevRoleOverride } from "@/lib/auth/server";
 import { isStaffRole } from "@/lib/auth/roles";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,6 +14,7 @@ export default async function BillingScrubPage() {
   const user = await currentUser();
   if (!user) redirect("/staff/sign-in");
   const role = await getCurrentRole();
+  const devRole = await getDevRoleOverride();
   if (!role || !isStaffRole(role)) redirect("/account");
 
   const convex = getConvexServerClient();
@@ -21,11 +22,13 @@ export default async function BillingScrubPage() {
     api.billingBot.listApprovedChargesForStaff,
     {
       actorClerkUserId: user.id,
+      devRole,
       limit: 80,
     },
   );
   const impact = await convex.query(api.billingBot.getImpactReport, {
     actorClerkUserId: user.id,
+    devRole,
     days: 7,
   });
 
@@ -50,6 +53,9 @@ export default async function BillingScrubPage() {
               <Link href="/staff/billing/ar">A/R</Link>
             </Button>
             <Button asChild variant="outline">
+              <Link href="/staff/billing/replay-lab">Replay Lab</Link>
+            </Button>
+            <Button asChild variant="outline">
               <Link href="/staff">Staff</Link>
             </Button>
           </div>
@@ -58,6 +64,7 @@ export default async function BillingScrubPage() {
         <Card className="p-4">
           <BillingScrubClient
             clerkUserId={user.id}
+            devRole={devRole}
             initialCharges={charges}
             initialImpact={impact}
           />

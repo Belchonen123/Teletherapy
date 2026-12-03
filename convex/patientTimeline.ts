@@ -9,11 +9,23 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import { legacyAnthropicText } from "../lib/anthropic";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
+const appRole = v.union(
+  v.literal("patient"),
+  v.literal("therapist"),
+  v.literal("supervisor"),
+  v.literal("admin"),
+);
+
 function isStaff(role: AppRole) {
   return role === "therapist" || role === "supervisor" || role === "admin";
+}
+
+function effectiveStaffRole(actorRole: AppRole, devRole?: AppRole) {
+  return devRole && isStaff(devRole) ? devRole : actorRole;
 }
 
 function canSeeClinicalNotes(role: AppRole) {
@@ -47,9 +59,13 @@ async function ensureStaffCanAccessPatient(
   actor: Doc<"appUsers">,
   actorClerkUserId: string,
   patientId: Id<"patients">,
+  devRole?: AppRole,
 ) {
-  if (!isStaff(actor.role as AppRole)) throw new ConvexError("Forbidden");
-  if (actor.role === "supervisor" || actor.role === "admin") return;
+  const effectiveRole = effectiveStaffRole(actor.role as AppRole, devRole);
+  if (!isStaff(effectiveRole)) throw new ConvexError("Forbidden");
+  if (effectiveRole === "supervisor" || effectiveRole === "admin") {
+    return effectiveRole;
+  }
 
   const therapistId = await resolveTherapistIdForActor(ctx, actorClerkUserId);
   if (!therapistId) throw new ConvexError("Forbidden");
@@ -59,10 +75,15 @@ async function ensureStaffCanAccessPatient(
     .withIndex("by_patient", (q) => q.eq("patientId", patientId))
     .collect();
   const assigned = assignments.some(
-    (assignment) =>
-      assignment.active && assignment.therapistId === therapistId,
+    (assignment) => assignment.active && assignment.therapistId === therapistId,
   );
-  if (!assigned) throw new ConvexError("Forbidden");
+  const hasAppointment = await ctx.db
+    .query("appointments")
+    .withIndex("by_patient", (q) => q.eq("patientId", patientId))
+    .filter((q) => q.eq(q.field("therapistId"), therapistId))
+    .first();
+  if (!assigned && !hasAppointment) throw new ConvexError("Forbidden");
+  return effectiveRole;
 }
 
 type TimelineEvent = {
@@ -89,6 +110,7 @@ function withinRange(ts: number, args: { from?: number; to?: number }) {
 export const timelineForPatient = query({
   args: {
     actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
     patientId: v.id("patients"),
     from: v.optional(v.number()),
     to: v.optional(v.number()),
@@ -98,18 +120,19 @@ export const timelineForPatient = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Unauthorized");
-    await ensureStaffCanAccessPatient(
+    const effectiveRole = await ensureStaffCanAccessPatient(
       ctx,
       actor,
       args.actorClerkUserId,
       args.patientId,
+      args.devRole,
     );
 
     const include = new Set(
       (args.includeTypes ?? []).map((t) => t.toLowerCase()),
     );
     const wantsAll = include.size === 0;
-    const allowNotes = canSeeClinicalNotes(actor.role as AppRole);
+    const allowNotes = canSeeClinicalNotes(effectiveRole);
 
     const events: TimelineEvent[] = [];
 
@@ -333,53 +356,27 @@ export const timelineForPatient = query({
   },
 });
 
-function mustConfirmBaa() {
-  return (
-    (process.env.ANTHROPIC_BAA_CONFIRMED ?? "false").toLowerCase() === "true"
-  );
-}
-
-async function callClaude(args: { model: string; prompt: string }) {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) throw new Error("ANTHROPIC_API_KEY is not set.");
-  if (!mustConfirmBaa())
-    throw new Error(
-      "Anthropic BAA not confirmed (set ANTHROPIC_BAA_CONFIRMED=true).",
-    );
-
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": key,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: args.model,
-      max_tokens: 700,
-      messages: [{ role: "user", content: args.prompt }],
-    }),
-  });
-  if (!resp.ok) throw new Error(`Anthropic request failed (${resp.status}).`);
-  const body = (await resp.json()) as { content?: Array<{ text?: string }> };
-  const content = body.content?.[0]?.text;
-  if (typeof content !== "string")
-    throw new Error("Anthropic response missing text.");
-  return content.trim();
-}
-
 export const getRecentSessionSummary = query({
-  args: { actorClerkUserId: v.string(), patientId: v.id("patients") },
+  args: {
+    actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
+    patientId: v.id("patients"),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return null;
-    if (!isStaff(actor.role as AppRole)) return null;
-    if (!canSeeClinicalNotes(actor.role as AppRole)) return null;
+    const effectiveRole = effectiveStaffRole(
+      actor.role as AppRole,
+      args.devRole,
+    );
+    if (!isStaff(effectiveRole)) return null;
+    if (!canSeeClinicalNotes(effectiveRole)) return null;
     await ensureStaffCanAccessPatient(
       ctx,
       actor,
       args.actorClerkUserId,
       args.patientId,
+      args.devRole,
     );
 
     const therapistId = await resolveTherapistIdForActor(
@@ -404,17 +401,26 @@ export const getRecentSessionSummary = query({
 });
 
 export const getSummaryInput = query({
-  args: { actorClerkUserId: v.string(), patientId: v.id("patients") },
+  args: {
+    actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
+    patientId: v.id("patients"),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return null;
-    if (!isStaff(actor.role as AppRole)) return null;
-    if (!canSeeClinicalNotes(actor.role as AppRole)) return null;
+    const effectiveRole = effectiveStaffRole(
+      actor.role as AppRole,
+      args.devRole,
+    );
+    if (!isStaff(effectiveRole)) return null;
+    if (!canSeeClinicalNotes(effectiveRole)) return null;
     await ensureStaffCanAccessPatient(
       ctx,
       actor,
       args.actorClerkUserId,
       args.patientId,
+      args.devRole,
     );
 
     const therapistId = await resolveTherapistIdForActor(
@@ -463,10 +469,15 @@ export const getSummaryInput = query({
 });
 
 export const generateRecentSessionSummary = action({
-  args: { actorClerkUserId: v.string(), patientId: v.id("patients") },
+  args: {
+    actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
+    patientId: v.id("patients"),
+  },
   handler: async (ctx, args) => {
     const input = await ctx.runQuery(api.patientTimeline.getSummaryInput, {
       actorClerkUserId: args.actorClerkUserId,
+      devRole: args.devRole,
       patientId: args.patientId,
     });
     if (!input) throw new ConvexError("Forbidden");
@@ -485,7 +496,20 @@ export const generateRecentSessionSummary = action({
       JSON.stringify({ sessions: picked, versions }, null, 2),
     ].join("\n");
 
-    const summary = await callClaude({ model, prompt });
+    const summary = await legacyAnthropicText({
+      workerSlug: "scribe",
+      workflowKey: "patient_timeline.session_summary",
+      promptKey: "legacy.patient_timeline.session_summary.v1",
+      promptVersion: "v1",
+      model,
+      userContent: prompt,
+      maxTokens: 700,
+      temperature: 0.2,
+      entityType: "patient",
+      entityId: String(args.patientId),
+      logAction: async (actionInput) =>
+        await ctx.runMutation(internal.agentActions.logAction, actionInput),
+    });
 
     const now = Date.now();
     const expiresAt = now + 6 * 60 * 60 * 1000; // 6h cache
@@ -493,6 +517,7 @@ export const generateRecentSessionSummary = action({
 
     await ctx.runMutation(api.patientTimeline._writeRecentSummary, {
       actorClerkUserId: args.actorClerkUserId,
+      devRole: args.devRole,
       patientId: args.patientId,
       therapistId,
       model,
@@ -508,6 +533,7 @@ export const generateRecentSessionSummary = action({
 export const _writeRecentSummary = mutation({
   args: {
     actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
     patientId: v.id("patients"),
     therapistId: v.id("therapists"),
     model: v.string(),
@@ -518,14 +544,18 @@ export const _writeRecentSummary = mutation({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Unauthorized");
-    if (!isStaff(actor.role as AppRole)) throw new ConvexError("Forbidden");
-    if (!canSeeClinicalNotes(actor.role as AppRole))
-      throw new ConvexError("Forbidden");
+    const effectiveRole = effectiveStaffRole(
+      actor.role as AppRole,
+      args.devRole,
+    );
+    if (!isStaff(effectiveRole)) throw new ConvexError("Forbidden");
+    if (!canSeeClinicalNotes(effectiveRole)) throw new ConvexError("Forbidden");
     await ensureStaffCanAccessPatient(
       ctx,
       actor,
       args.actorClerkUserId,
       args.patientId,
+      args.devRole,
     );
 
     const now = Date.now();

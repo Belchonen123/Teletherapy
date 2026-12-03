@@ -5,11 +5,13 @@ import {
   internalQuery,
   mutation,
   query,
+  type ActionCtx,
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { legacyAnthropicText } from "../lib/anthropic";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 
@@ -106,37 +108,27 @@ type PersonalizationContext = {
 };
 
 async function generatePersonalizedCopy(args: {
+  ctx: ActionCtx;
   context: PersonalizationContext;
   stage: "sms_0" | "email_7" | "closing_30";
   language: string;
+  patientId: Id<"patients">;
 }) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  const baaOk = process.env.ANTHROPIC_BAA_CONFIRMED === "true";
   const model =
     process.env.ANTHROPIC_REENGAGEMENT_MODEL ?? "claude-3-5-sonnet-latest";
 
-  if (!apiKey || apiKey.includes("<") || !baaOk) {
-    return {
-      subject: "Checking in",
-      body: null as string | null,
-      usedAi: false as const,
-    };
-  }
-
   // Guardrails: message must be non-PHI, supportive, and actionable.
-  const payload = {
-    model,
-    max_tokens: 500,
-    temperature: 0.4,
-    system:
-      "You write re-engagement outreach for a HIPAA-regulated therapy platform. Output ONLY valid JSON. Do not include PHI. Do not include diagnoses, symptoms, trauma content, medications, or clinical details. Do not mention the patient's treatment goals explicitly; you may allude to 'your goals' in generic terms.",
-    messages: [
-      {
-        role: "user",
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({
+  const systemPrompt =
+    "You write re-engagement outreach for a HIPAA-regulated therapy platform. Output ONLY valid JSON. Do not include PHI. Do not include diagnoses, symptoms, trauma content, medications, or clinical details. Do not mention the patient's treatment goals explicitly; you may allude to 'your goals' in generic terms.";
+  try {
+    const text = await legacyAnthropicText({
+      workerSlug: "nora",
+      workflowKey: "reengagement.copy",
+      promptKey: "legacy.reengagement.copy.v1",
+      promptVersion: PROMPT_VERSION,
+      model,
+      systemPrompt,
+      userContent: JSON.stringify({
               promptVersion: PROMPT_VERSION,
               stage: args.stage,
               language: args.language,
@@ -160,41 +152,13 @@ async function generatePersonalizedCopy(args: {
                   "{ subject: string (for email), body: string (sms or email body) }",
               },
             }),
-          },
-        ],
-      },
-    ],
-  };
-
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    return {
-      subject: "Checking in",
-      body: null as string | null,
-      usedAi: false as const,
-    };
-  }
-
-  type AnthropicTextPart = { type: "text"; text: string };
-  type AnthropicResp = { content?: AnthropicTextPart[] };
-  const body = (await response.json()) as AnthropicResp;
-  const text = body.content?.find((p) => p.type === "text")?.text;
-  if (!text)
-    return {
-      subject: "Checking in",
-      body: null as string | null,
-      usedAi: false as const,
-    };
-  try {
+      maxTokens: 500,
+      temperature: 0.4,
+      entityType: "patient",
+      entityId: String(args.patientId),
+      logAction: async (input) =>
+        await args.ctx.runMutation(internal.agentActions.logAction, input),
+    });
     const parsed = JSON.parse(text) as { subject?: string; body?: string };
     const subject = String(parsed.subject || "Checking in").slice(0, 120);
     const out = String(parsed.body || "").slice(0, 2000);
@@ -678,6 +642,8 @@ export const internalDailyReengagement = internalAction({
         },
         stage,
         language: lang,
+        patientId: patient._id,
+        ctx,
       });
 
       const body = (ai.body ?? baseline).trim();

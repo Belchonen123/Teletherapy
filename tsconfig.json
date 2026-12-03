@@ -23,5 +23,13 @@
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    ".claude",
+    ".next",
+    ".vercel",
+    "_codex_backups",
+    "_codex_exports",
+    "logs"
+  ]
 }

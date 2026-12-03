@@ -40,6 +40,7 @@ type EventType =
   | "homework"
   | "crisis"
   | "appointment";
+type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 
 const allTypes: Array<{
   key: EventType;
@@ -87,9 +88,11 @@ function appointmentIdFromEvent(event: {
 export function StaffPatientTimeline({
   clerkUserId,
   patientId,
+  devRole,
 }: {
   clerkUserId: string;
   patientId: Id<"patients">;
+  devRole?: AppRole;
 }) {
   const [keyword, setKeyword] = useState("");
   const [types, setTypes] = useState<Set<EventType>>(
@@ -113,6 +116,7 @@ export function StaffPatientTimeline({
 
   const timeline = useQuery(api.patientTimeline.timelineForPatient, {
     actorClerkUserId: clerkUserId,
+    devRole,
     patientId,
     from,
     includeTypes,
@@ -121,6 +125,7 @@ export function StaffPatientTimeline({
 
   const cachedSummary = useQuery(api.patientTimeline.getRecentSessionSummary, {
     actorClerkUserId: clerkUserId,
+    devRole,
     patientId,
   });
   const generateSummary = useAction(
@@ -296,10 +301,7 @@ export function StaffPatientTimeline({
                           <Link
                             href={`/staff/session/${appointmentIdFromEvent(e)}`}
                           >
-                            <Video
-                              className="mr-2 size-4"
-                              aria-hidden="true"
-                            />
+                            <Video className="mr-2 size-4" aria-hidden="true" />
                             Join visit
                           </Link>
                         </Button>
@@ -307,10 +309,7 @@ export function StaffPatientTimeline({
                           <Link
                             href={`/staff/appointments/${appointmentIdFromEvent(e)}/edit`}
                           >
-                            <Edit3
-                              className="mr-2 size-4"
-                              aria-hidden="true"
-                            />
+                            <Edit3 className="mr-2 size-4" aria-hidden="true" />
                             Edit appointment
                           </Link>
                         </Button>
@@ -369,6 +368,7 @@ export function StaffPatientTimeline({
                     try {
                       await generateSummary({
                         actorClerkUserId: clerkUserId,
+                        devRole,
                         patientId,
                       });
                     } catch (e) {

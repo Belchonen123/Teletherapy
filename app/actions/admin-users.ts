@@ -2,14 +2,16 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { type AppRole, appRoles } from "@/lib/auth/roles";
-import { requireRole } from "@/lib/auth/server";
+import { getDevRoleOverride, requireRole } from "@/lib/auth/server";
 
 export async function updateUserRole(formData: FormData) {
   await requireRole("admin");
+  const devRole = await getDevRoleOverride();
 
   const { userId } = await auth();
   const targetClerkUserId = formData.get("targetClerkUserId");
@@ -25,9 +27,11 @@ export async function updateUserRole(formData: FormData) {
 
   await getConvexServerClient().mutation(api.auth.setUserRole, {
     actorClerkUserId: userId,
+    actorDevRole: devRole,
     targetClerkUserId,
     role: role as AppRole,
   });
 
   revalidatePath("/admin/users");
+  redirect("/admin/users");
 }

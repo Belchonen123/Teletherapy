@@ -1,0 +1,57 @@
+{
+  "syntheticOnly": true,
+  "description": "Optum sandbox validation mapper regression fixtures. These are synthetic and must never contain real PHI or secrets.",
+  "fixtures": [
+    {
+      "name": "known-good 9496 professional claim validation payload",
+      "input": {
+        "claimId": "vh796ehy0vwkmaps6vwx83c6tx86q6dx",
+        "externalClaimId": "synth-clean_teletherapy_90834-000002",
+        "payerName": "Optum Sandbox TEST",
+        "charges": [
+          {
+            "cpt": "90834",
+            "modifiers": ["95"],
+            "expectedReimbursementCents": 11200,
+            "placeOfService": "10"
+          }
+        ]
+      },
+      "observedOptumResult": {
+        "date": "2026-05-15",
+        "status": "SUCCESS",
+        "editStatus": "SUCCESS",
+        "payerId": "9496",
+        "payerName": "EXTRA HEALTHY INSURANCE"
+      },
+      "expected": {
+        "payload.tradingPartnerServiceId": "9496",
+        "payload.receiver.organizationName": "EXTRA HEALTHY INSURANCE",
+        "payload.submitter.organizationName": "REGIONAL PPO NETWORK",
+        "payload.providers.length": 2,
+        "payload.providers.0.providerType": "BillingProvider",
+        "payload.providers.0.npi": "1760854442",
+        "payload.providers.1.providerType": "RenderingProvider",
+        "payload.providers.1.npi": "1942788757",
+        "payload.subscriber.memberId": "0000000001",
+        "payload.claimInformation.patientControlNumber": "12345",
+        "payload.claimInformation.claimChargeAmount": "112.00",
+        "payload.claimInformation.placeOfServiceCode": "10",
+        "payload.claimInformation.claimFrequencyCode": "1",
+        "payload.claimInformation.healthCareCodeInformation.0.diagnosisCode": "F411",
+        "payload.claimInformation.serviceLines.length": 1,
+        "payload.claimInformation.serviceLines.0.serviceDate": "20050514",
+        "payload.claimInformation.serviceLines.0.professionalService.procedureCode": "90834",
+        "payload.claimInformation.serviceLines.0.professionalService.procedureModifier.0": "95",
+        "payload.claimInformation.serviceLines.0.professionalService.lineItemChargeAmount": "112.00",
+        "payload.claimInformation.serviceLines.0.professionalService.compositeDiagnosisCodePointers.diagnosisCodePointers.0": "1",
+        "payloadPreview.synthetic": true,
+        "payloadPreview.payerId": "9496",
+        "payloadPreview.payerName": "EXTRA HEALTHY INSURANCE",
+        "payloadPreview.internalPayerName": "Optum Sandbox TEST",
+        "payloadPreview.serviceLineCount": 1,
+        "payloadPreview.totalChargeAmount": "112.00"
+      }
+    }
+  ]
+}

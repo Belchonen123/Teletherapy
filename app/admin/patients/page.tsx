@@ -11,14 +11,70 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
+import type { Doc } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
-import { requireRole } from "@/lib/auth/server";
+import { decryptField } from "@/lib/field-encryption";
+import { getDevRoleOverride, requireRole } from "@/lib/auth/server";
+
+type PatientRow = Doc<"patients"> & {
+  linkedUserFirstName?: string;
+  linkedUserLastName?: string;
+  linkedUserEmail?: string;
+};
+
+function resolvePatientDisplayName(patient: {
+  displayName: string;
+  encryptedFirstName?: string;
+  encryptedLastName?: string;
+  encryptedPreferredName?: string;
+  linkedUserFirstName?: string;
+  linkedUserLastName?: string;
+  linkedUserEmail?: string;
+}) {
+  const storedName = patient.displayName.trim();
+
+  if (storedName && storedName !== "Encrypted patient intake") {
+    return storedName;
+  }
+
+  const preferredName = safeDecryptField(patient.encryptedPreferredName)?.trim();
+  if (preferredName) {
+    return preferredName;
+  }
+
+  const firstName = safeDecryptField(patient.encryptedFirstName)?.trim() ?? "";
+  const lastName = safeDecryptField(patient.encryptedLastName)?.trim() ?? "";
+  const legalName = `${firstName} ${lastName}`.trim();
+
+  if (legalName) {
+    return legalName;
+  }
+
+  const linkedName = [
+    patient.linkedUserFirstName?.trim(),
+    patient.linkedUserLastName?.trim(),
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return linkedName || patient.linkedUserEmail || "Patient name pending";
+}
+
+function safeDecryptField(value?: string) {
+  try {
+    return decryptField(value);
+  } catch {
+    return undefined;
+  }
+}
 
 export default async function AdminPatientsPage() {
-  await requireRole("admin");
+  const { clerkUserId } = await requireRole("admin");
+  const devRole = await getDevRoleOverride();
 
   const patients = await getConvexServerClient().query(
     api.screenings.listPatients,
+    { actorClerkUserId: clerkUserId, actorDevRole: devRole },
   );
 
   return (
@@ -56,10 +112,10 @@ export default async function AdminPatientsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {patients.map((patient) => (
+                  {(patients as PatientRow[]).map((patient) => (
                     <tr key={patient._id} className="border-b border-border/70">
                       <td className="py-4 pr-4 font-medium">
-                        {patient.displayName}
+                        {resolvePatientDisplayName(patient)}
                       </td>
                       <td className="px-4 py-4">
                         <Badge variant="secondary" className="capitalize">
@@ -82,7 +138,7 @@ export default async function AdminPatientsPage() {
                       </td>
                     </tr>
                   ))}
-                  {patients.length === 0 ? (
+                  {(patients as PatientRow[]).length === 0 ? (
                     <tr>
                       <td
                         colSpan={4}

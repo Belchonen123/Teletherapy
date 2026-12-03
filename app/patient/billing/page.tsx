@@ -1,5 +1,12 @@
 import Link from "next/link";
-import { DollarSign, CreditCard, ShieldCheck, FileImage } from "lucide-react";
+import {
+  CreditCard,
+  DollarSign,
+  FileImage,
+  FileText,
+  ShieldCheck,
+  WalletCards,
+} from "lucide-react";
 import { auth } from "@clerk/nextjs/server";
 
 import { api } from "@/convex/_generated/api";
@@ -8,6 +15,11 @@ import { requireRole } from "@/lib/auth/server";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatementPayButton } from "./ui";
+
+function money(cents?: number | null) {
+  return typeof cents === "number" ? `$${(cents / 100).toFixed(2)}` : "-";
+}
 
 function formatCoverageStatus(status: string) {
   return status
@@ -16,16 +28,22 @@ function formatCoverageStatus(status: string) {
     .join(" ");
 }
 
-function formatDate(timestamp?: number) {
-  if (!timestamp) {
-    return "Not confirmed";
-  }
-
+function formatDate(timestamp?: number | null) {
+  if (!timestamp) return "Not confirmed";
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
   }).format(timestamp);
+}
+
+function formatIsoDate(value?: string | null) {
+  if (!value) return "-";
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(`${value}T00:00:00Z`));
 }
 
 export default async function PatientBillingPage() {
@@ -40,28 +58,40 @@ export default async function PatientBillingPage() {
   }
 
   const convex = getConvexServerClient();
-  const balance = await convex.query(api.patientBilling.getBalanceForActor, {
-    actorClerkUserId: userId,
-  });
-  const insuranceRecords =
+  const [portalBilling, insuranceRecords] = await Promise.all([
+    convex.query(api.patientBilling.getPortalBillingForActor, {
+      actorClerkUserId: userId,
+    }),
     role === "patient"
-      ? await convex.query(api.insurance.listMine, {
+      ? convex.query(api.insurance.listMine, {
           actorClerkUserId: userId,
         })
-      : [];
+      : Promise.resolve([]),
+  ]);
 
-  const cents = balance?.balanceCents ?? 0;
+  const summary = portalBilling?.summary ?? {
+    owedCents: 0,
+    paidCents: 0,
+    writtenOffCents: 0,
+    balanceCents: 0,
+    aging: {
+      currentCents: 0,
+      d31to60Cents: 0,
+      d61to90Cents: 0,
+      over90Cents: 0,
+    },
+  };
+  const openStatements =
+    portalBilling?.statements.filter((statement) => statement.status === "open") ??
+    [];
   const sortedInsurance = [...insuranceRecords].sort((a, b) => {
-    if (a.coverageOrder === b.coverageOrder) {
-      return b.updatedAt - a.updatedAt;
-    }
-
+    if (a.coverageOrder === b.coverageOrder) return b.updatedAt - a.updatedAt;
     return a.coverageOrder === "primary" ? -1 : 1;
   });
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6">
-      <section className="mx-auto max-w-3xl space-y-5">
+      <section className="mx-auto max-w-5xl space-y-5">
         <div>
           <Badge variant="secondary" className="mb-3">
             Billing
@@ -70,38 +100,153 @@ export default async function PatientBillingPage() {
             Payments and statements
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Clear, plain-language billing. If something looks wrong, contact the
-            clinic.
+            View patient responsibility, outstanding statements, payments, and
+            insurance information.
           </p>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <DollarSign className="size-4" aria-hidden="true" />
+                Balance
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-semibold">
+                {money(summary.balanceCents)}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">Paid</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-semibold">{money(summary.paidCents)}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">Write-offs</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-semibold">
+                {money(summary.writtenOffCents)}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">Open statements</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-semibold">{openStatements.length}</p>
+            </CardContent>
+          </Card>
         </div>
 
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <DollarSign className="size-5" aria-hidden="true" />
-              Current balance
+              <FileText className="size-5" aria-hidden="true" />
+              Outstanding statements
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm text-muted-foreground">
-            <p className="text-2xl font-semibold text-foreground">
-              ${(cents / 100).toFixed(2)}
-            </p>
-            <p>
-              This includes any coinsurance or patient responsibility created
-              after payer processing.
-            </p>
-            <Button asChild disabled={cents <= 0}>
-              <Link href="/account">
-                <CreditCard className="mr-2 size-4" aria-hidden="true" />
-                Pay now
-              </Link>
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              Payment plans and one-click statement links are coming next;
-              Stripe must be fully configured first.
-            </p>
+          <CardContent className="space-y-3">
+            {openStatements.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No open statements are due.
+              </p>
+            ) : (
+              openStatements.map((statement) => (
+                <div key={String(statement._id)} className="rounded-md border p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="secondary">{statement.status}</Badge>
+                        <span className="text-sm font-medium">
+                          {money(statement.totalDueCents)}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Due {formatIsoDate(statement.dueDateIso)} |{" "}
+                        {statement.items.length} items
+                      </p>
+                    </div>
+                    <StatementPayButton
+                      statementId={String(statement._id)}
+                      disabled={statement.totalDueCents <= 0}
+                    />
+                  </div>
+                </div>
+              ))
+            )}
           </CardContent>
         </Card>
+
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CreditCard className="size-5" aria-hidden="true" />
+                Recent payments
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {portalBilling?.payments.length ? (
+                portalBilling.payments.slice(0, 8).map((payment) => (
+                  <div key={String(payment._id)} className="rounded-md border p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="secondary">{payment.status}</Badge>
+                      <span className="text-sm font-medium">
+                        {money(payment.amountCents)}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {payment.kind.replaceAll("_", " ")} |{" "}
+                      {formatDate(payment.succeededAt ?? payment.createdAt)}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">No payments yet.</p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <WalletCards className="size-5" aria-hidden="true" />
+                Payment plans
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {portalBilling?.paymentPlans.length ? (
+                portalBilling.paymentPlans.map((plan) => (
+                  <div key={String(plan._id)} className="rounded-md border p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="secondary">{plan.status}</Badge>
+                      <span className="text-sm font-medium">
+                        {money(plan.installmentCents)}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Every {plan.intervalDays} days | Next{" "}
+                      {formatDate(plan.nextChargeAt)}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No payment plan is active.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
         <Card>
           <CardHeader>
@@ -112,8 +257,8 @@ export default async function PatientBillingPage() {
                   Insurance
                 </CardTitle>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Coverage details used for eligibility checks, authorizations,
-                  and claims.
+                  Coverage details used for eligibility checks,
+                  authorizations, and claims.
                 </p>
               </div>
               <Button asChild variant="outline" size="sm">
@@ -125,10 +270,7 @@ export default async function PatientBillingPage() {
             {sortedInsurance.length > 0 ? (
               <div className="grid gap-3">
                 {sortedInsurance.map((record) => (
-                  <div
-                    key={record._id}
-                    className="rounded-md border border-border bg-background p-4"
-                  >
+                  <div key={record._id} className="rounded-md border p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -147,11 +289,6 @@ export default async function PatientBillingPage() {
                         <p className="mt-3 text-sm text-muted-foreground">
                           Last confirmed: {formatDate(record.confirmedAt)}
                         </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Member ID, payer, group, and plan names are stored
-                          encrypted and are reviewed from the insurance intake
-                          workflow.
-                        </p>
                       </div>
                       <div className="grid gap-2 text-sm text-muted-foreground sm:min-w-44">
                         <div className="flex items-center gap-2">
@@ -168,7 +305,7 @@ export default async function PatientBillingPage() {
                 ))}
               </div>
             ) : (
-              <div className="rounded-md border border-dashed border-border bg-background p-4">
+              <div className="rounded-md border border-dashed p-4">
                 <p className="font-medium">No insurance on file yet.</p>
                 <p className="mt-2 text-sm text-muted-foreground">
                   Add insurance, self-pay, or sliding-scale details before

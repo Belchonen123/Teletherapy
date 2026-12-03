@@ -503,10 +503,14 @@ export const internalWeeklySummary = internalAction({
     if (!to.length) return;
 
     const sinceMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const recent = await ctx.runQuery(internal.marketingBot.listReviewsSince, { sinceMs });
+    const recent: Array<{ starRating?: number; comment?: string }> =
+      await ctx.runQuery(
+      internal.marketingBot.listReviewsSince,
+      { sinceMs },
+    );
     const count = recent.length;
     const avg = count ? recent.reduce((a, r) => a + (r.starRating ?? 0), 0) / count : 0;
-    const negatives = recent.filter((r) => r.starRating <= 3);
+    const negatives = recent.filter((r) => (r.starRating ?? 0) <= 3);
 
     const { Resend } = await import("resend");
     const resend = new Resend(process.env.RESEND_API_KEY);

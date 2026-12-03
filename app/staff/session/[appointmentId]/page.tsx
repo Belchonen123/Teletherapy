@@ -18,6 +18,37 @@ import { getDevRoleOverride, requireRole } from "@/lib/auth/server";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { StaffVideoSessionClient } from "./session-client";
 
+function isAuthorizationError(error: unknown) {
+  return (
+    error instanceof Error &&
+    (error.message.includes("Not authorized") ||
+      error.message.includes("Session not available"))
+  );
+}
+
+function SessionUnavailable({ message }: { message: string }) {
+  return (
+    <main className="min-h-screen bg-background px-4 py-12 text-foreground sm:px-6">
+      <section className="mx-auto max-w-xl">
+        <Card>
+          <CardHeader>
+            <CardTitle>Session not available</CardTitle>
+            <CardDescription>{message}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link href="/staff">Back to today</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/staff/patients">Patient directory</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </section>
+    </main>
+  );
+}
+
 export default async function StaffSessionPage({
   params,
 }: {
@@ -36,33 +67,48 @@ export default async function StaffSessionPage({
   const { appointmentId } = await params;
   const devRole = await getDevRoleOverride();
   const convex = getConvexServerClient();
-  const sessionId = await convex.mutation(
-    api.video.getOrCreateSessionForAppointment,
-    {
+  let sessionId: Id<"sessions">;
+  let consent: Awaited<
+    ReturnType<typeof convex.query<typeof api.video.consentText>>
+  >;
+  let status: Awaited<
+    ReturnType<typeof convex.query<typeof api.video.getSessionStatus>>
+  >;
+  let homeworkSummary: Awaited<
+    ReturnType<typeof convex.query<typeof api.homework.summaryForAppointment>>
+  >;
+
+  try {
+    sessionId = await convex.mutation(
+      api.video.getOrCreateSessionForAppointment,
+      {
+        actorClerkUserId: userId,
+        appointmentId: appointmentId as Id<"appointments">,
+        devRole,
+      },
+    );
+    consent = await convex.query(api.video.consentText, {});
+    status = await convex.query(api.video.getSessionStatus, {
       actorClerkUserId: userId,
       appointmentId: appointmentId as Id<"appointments">,
       devRole,
-    },
-  );
-  const consent = await convex.query(api.video.consentText, {});
-  const status = await convex.query(api.video.getSessionStatus, {
-    actorClerkUserId: userId,
-    appointmentId: appointmentId as Id<"appointments">,
-    devRole,
-  });
-  const homeworkSummary = await convex.query(
-    api.homework.summaryForAppointment,
-    {
+    });
+    homeworkSummary = await convex.query(api.homework.summaryForAppointment, {
       actorClerkUserId: userId,
       appointmentId: appointmentId as Id<"appointments">,
-    },
-  );
+    });
+  } catch (error) {
+    if (isAuthorizationError(error)) {
+      return (
+        <SessionUnavailable message="This session is assigned to another clinician or is not available to your current staff role." />
+      );
+    }
+    throw error;
+  }
 
   if (!status) {
     return (
-      <main className="min-h-screen bg-background px-4 py-12 text-sm text-muted-foreground sm:px-6">
-        Session not available.
-      </main>
+      <SessionUnavailable message="The video room is not ready for this appointment yet." />
     );
   }
 

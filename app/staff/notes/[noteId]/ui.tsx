@@ -17,6 +17,8 @@ import {
   type NoteTemplateType,
 } from "@/lib/note-templates";
 import { searchIcd10Mh } from "@/lib/icd10-mental-health";
+import { AiDraftProvenance } from "@/components/staff/ai-draft-provenance";
+import { ScribePanel } from "@/components/staff/scribe-panel";
 
 type NoteDTO = {
   noteId: Id<"notes">;
@@ -164,14 +166,17 @@ export function StructuredNoteEditor({
         </div>
       ) : null}
 
+      <ScribePanel
+        clerkUserId={clerkUserId}
+        noteId={note.noteId}
+        disabled={busy || note.status === "signed_final"}
+      />
+
       {note.aiDraft ? (
-        <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm">
-          <p className="font-semibold">AI draft, please review and edit</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Drafted from transcript using {note.aiDraft.model ?? "Claude"}.
-            Every section must be reviewed before signing.
-          </p>
-        </div>
+        <AiDraftProvenance
+          model={note.aiDraft.model}
+          promptVersion={note.aiDraft.promptVersion}
+        />
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card p-3">

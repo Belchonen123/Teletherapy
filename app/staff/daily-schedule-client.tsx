@@ -42,6 +42,8 @@ type Schedule = NonNullable<{
     appointmentId: Id<"appointments">;
     patientId: Id<"patients">;
     patientDisplayName: string;
+    patientDateOfBirth: string | null;
+    patientDemographicsMissing: boolean;
     startsAt: number;
     endsAt: number;
     visitType: "initial" | "individual" | "family" | "group";
@@ -80,6 +82,14 @@ function formatLocalTime(utcMs: number, zone: string) {
   return DateTime.fromMillis(utcMs, { zone: "utc" })
     .setZone(zone)
     .toFormat("h:mm a");
+}
+
+function formatLocalRange(startUtcMs: number, endUtcMs: number, zone: string) {
+  return `${formatLocalTime(startUtcMs, zone)}-${formatLocalTime(endUtcMs, zone)}`;
+}
+
+function visitLabel(visitType: Appointment["visitType"]) {
+  return visitType.replaceAll("_", " ");
 }
 
 function minutesUntil(utcMs: number) {
@@ -375,9 +385,33 @@ export function DailyScheduleClient({
             {selected ? (
               <>
                 <div className="space-y-1">
+                  <p className="text-xs font-semibold uppercase text-muted-foreground">
+                    Selected visit
+                  </p>
                   <p className="text-sm font-semibold">
                     {selected.patientDisplayName}
                   </p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatLocalRange(
+                      selected.startsAt,
+                      selected.endsAt,
+                      schedule.therapistTimezone,
+                    )}{" "}
+                    | {visitLabel(selected.visitType)} |{" "}
+                    {selected.modality === "in_person"
+                      ? "In-person"
+                      : "Telehealth"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Session: {String(selected.appointmentId)}
+                  </p>
+                  {selected.patientDemographicsMissing ? (
+                    <div className="mt-2 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+                      Patient demographics are incomplete. DOB{" "}
+                      {selected.patientDateOfBirth ?? "not on file"} is the
+                      available identifier until intake is completed.
+                    </div>
+                  ) : null}
                   <p className="text-xs text-muted-foreground">
                     {formatLocalTime(
                       selected.startsAt,
@@ -402,8 +436,21 @@ export function DailyScheduleClient({
 
                 <div className="grid gap-2">
                   <p className="text-xs font-semibold text-muted-foreground">
-                    Quick links
+                    Session links
                   </p>
+                  <div className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+                    These links are for{" "}
+                    <span className="font-semibold text-foreground">
+                      {selected.patientDisplayName}
+                    </span>{" "}
+                    at{" "}
+                    {formatLocalRange(
+                      selected.startsAt,
+                      selected.endsAt,
+                      schedule.therapistTimezone,
+                    )}
+                    .
+                  </div>
                   <div className="grid gap-2">
                     <Button asChild variant="outline" className="justify-start">
                       <a href={`/staff/session/${selected.appointmentId}`}>
@@ -411,7 +458,25 @@ export function DailyScheduleClient({
                           className="mr-2 size-4"
                           aria-hidden="true"
                         />
-                        Start session
+                        Open therapist room
+                      </a>
+                    </Button>
+                    <Button asChild variant="outline" className="justify-start">
+                      <a href={`/patient/session/${selected.appointmentId}`}>
+                        <PlayCircle
+                          className="mr-2 size-4"
+                          aria-hidden="true"
+                        />
+                        Patient waiting-room link
+                      </a>
+                    </Button>
+                    <Button asChild variant="outline" className="justify-start">
+                      <a href={`/staff/patients/${selected.patientId}`}>
+                        <ClipboardPenLine
+                          className="mr-2 size-4"
+                          aria-hidden="true"
+                        />
+                        Open patient chart
                       </a>
                     </Button>
                     <Button asChild variant="outline" className="justify-start">
@@ -597,6 +662,7 @@ function ScheduleRow({
               label: `Auth units: ${appointment.authorizationUnitsRemaining}`,
             }
       : null;
+  const demographicsMissing = appointment.patientDemographicsMissing;
 
   return (
     <div
@@ -629,6 +695,12 @@ function ScheduleRow({
             {appointment.visitType} |{" "}
             {appointment.modality === "in_person" ? "In-person" : "Telehealth"}
           </p>
+          {demographicsMissing ? (
+            <p className="mt-1 text-xs opacity-80">
+              Demographics incomplete | DOB{" "}
+              {appointment.patientDateOfBirth ?? "not on file"}
+            </p>
+          ) : null}
           {appointment.noShowRisk === "high" ? (
             <p className="mt-1 text-xs text-destructive">
               High no-show risk

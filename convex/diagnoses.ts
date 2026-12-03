@@ -6,8 +6,9 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { legacyAnthropicText } from "../lib/anthropic";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 type Axis = "primary" | "secondary" | "tertiary";
@@ -224,8 +225,6 @@ export const suggestForNote = action({
       internalJobKey: expected,
     });
 
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) throw new ConvexError("Missing ANTHROPIC_API_KEY.");
     const model =
       process.env.ANTHROPIC_DIAGNOSIS_MODEL ?? "claude-3-5-sonnet-latest";
 
@@ -250,31 +249,21 @@ export const suggestForNote = action({
       "\n\nPrior diagnoses:\n" +
       JSON.stringify(prior).slice(0, 4000);
 
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "anthropic-version": "2023-06-01",
-        "x-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 900,
-        temperature: 0.2,
-        system,
-        messages: [{ role: "user", content: user }],
-      }),
+    const text = await legacyAnthropicText({
+      workerSlug: "scribe",
+      workflowKey: "diagnoses.suggest",
+      promptKey: "legacy.diagnoses.suggest.v1",
+      promptVersion: SUGGEST_PROMPT_VERSION,
+      model,
+      systemPrompt: system,
+      userContent: user,
+      maxTokens: 900,
+      temperature: 0.2,
+      entityType: "note",
+      entityId: String(args.noteId),
+      logAction: async (input) =>
+        await ctx.runMutation(internal.agentActions.logAction, input),
     });
-    if (!resp.ok) throw new ConvexError("Diagnosis suggestion failed.");
-
-    type AnthropicText = { type: "text"; text: string };
-    type AnthropicResp = { content?: AnthropicText[] };
-    const body = (await resp.json()) as AnthropicResp;
-    const text =
-      body.content
-        ?.map((p) => p.text)
-        .join("\n")
-        .trim() ?? "";
 
     let parsed: unknown;
     try {

@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 
-import { type Id } from "./_generated/dataModel";
+import { type Doc, type Id } from "./_generated/dataModel";
 import { type QueryCtx, query } from "./_generated/server";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
@@ -41,6 +41,17 @@ async function resolveTherapistIdForClerkUser(
   return therapist?._id ?? null;
 }
 
+function patientDisplayName(patient?: Doc<"patients"> | null) {
+  const raw = patient?.displayName?.trim();
+  if (raw && raw !== "Encrypted patient intake") {
+    return raw;
+  }
+  if (patient?.dateOfBirth) {
+    return `Patient DOB ${patient.dateOfBirth}`;
+  }
+  return "Patient demographics needed";
+}
+
 export const getPanelForTherapist = query({
   args: {
     actorClerkUserId: v.string(),
@@ -66,24 +77,72 @@ export const getPanelForTherapist = query({
         q.eq("therapistId", therapistId).eq("active", true),
       )
       .order("desc")
-      .take(limit);
+      .take(200);
+
+    const appointments = await ctx.db
+      .query("appointments")
+      .withIndex("by_therapist", (q) => q.eq("therapistId", therapistId))
+      .order("desc")
+      .take(500);
+
+    const patientIds = Array.from(
+      new Set([
+        ...assignments.map((assignment) => assignment.patientId),
+        ...appointments.map((appointment) => appointment.patientId),
+      ]),
+    ).slice(0, limit);
 
     const patients = await Promise.all(
-      assignments.map(async (assignment) => ({
-        assignment,
-        patient: await ctx.db.get(assignment.patientId),
+      patientIds.map(async (patientId) => ({
+        patientId,
+        patient: await ctx.db.get(patientId),
+        assignment:
+          assignments.find((row) => row.patientId === patientId) ?? null,
+        appointments: appointments.filter((row) => row.patientId === patientId),
       })),
     );
 
-    return patients.map(({ assignment, patient }) => ({
-      assignmentId: assignment._id,
-      patientId: assignment.patientId,
-      patientDisplayName: patient?.displayName ?? "Patient",
-      patientStatus: patient?.status ?? "intake",
-      lastSessionAt: assignment.lastSessionAt ?? null,
-      nextSessionAt: assignment.nextSessionAt ?? null,
-      active: assignment.active,
-    }));
+    const now = Date.now();
+
+    return patients
+      .map(
+        ({
+          assignment,
+          patient,
+          patientId,
+          appointments: patientAppointments,
+        }) => {
+          const sorted = [...patientAppointments].sort(
+            (a, b) => a.startsAt - b.startsAt,
+          );
+          const past = sorted.filter((appt) => appt.startsAt <= now);
+          const upcoming = sorted.find(
+            (appt) =>
+              appt.startsAt > now &&
+              appt.status !== "cancelled" &&
+              appt.status !== "no_show",
+          );
+          const last = past[past.length - 1] ?? null;
+
+          return {
+            assignmentId: assignment?._id ?? null,
+            patientId,
+            patientDisplayName: patientDisplayName(patient),
+            patientStatus: patient?.status ?? "intake",
+            lastSessionAt: assignment?.lastSessionAt ?? last?.startsAt ?? null,
+            nextSessionAt:
+              assignment?.nextSessionAt ?? upcoming?.startsAt ?? null,
+            active: assignment?.active ?? false,
+            panelSource: assignment ? "assigned" : "visit_history",
+            visitCount: patientAppointments.length,
+          };
+        },
+      )
+      .sort((a, b) => {
+        const nextDiff = (b.nextSessionAt ?? 0) - (a.nextSessionAt ?? 0);
+        if (nextDiff) return nextDiff;
+        return (b.lastSessionAt ?? 0) - (a.lastSessionAt ?? 0);
+      });
   },
 });
 
@@ -97,7 +156,9 @@ export const searchForStaff = query({
   handler: async (ctx, args) => {
     const appUser = await ctx.db
       .query("appUsers")
-      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", args.actorClerkUserId))
+      .withIndex("by_clerk_user_id", (q) =>
+        q.eq("clerkUserId", args.actorClerkUserId),
+      )
       .unique();
 
     const role = args.devRole ?? appUser?.role;
@@ -128,9 +189,21 @@ export const searchForStaff = query({
                 q.eq("therapistId", therapistId).eq("active", true),
               )
               .collect();
+            const appointments = await ctx.db
+              .query("appointments")
+              .withIndex("by_therapist", (q) =>
+                q.eq("therapistId", therapistId),
+              )
+              .take(500);
+            const patientIds = Array.from(
+              new Set([
+                ...assignments.map((assignment) => assignment.patientId),
+                ...appointments.map((appointment) => appointment.patientId),
+              ]),
+            );
 
             const patients = await Promise.all(
-              assignments.map((assignment) => ctx.db.get(assignment.patientId)),
+              patientIds.map((patientId) => ctx.db.get(patientId)),
             );
 
             return patients.filter(
@@ -145,11 +218,7 @@ export const searchForStaff = query({
           return true;
         }
 
-        return [
-          patient.displayName,
-          patient.status,
-          String(patient._id),
-        ]
+        return [patient.displayName, patient.status, String(patient._id)]
           .filter(Boolean)
           .some((value) => String(value).toLowerCase().includes(search));
       })
@@ -159,7 +228,7 @@ export const searchForStaff = query({
       .slice(0, limit)
       .map((patient) => ({
         patientId: patient._id,
-        patientDisplayName: patient.displayName ?? "Patient",
+        patientDisplayName: patientDisplayName(patient),
         patientStatus: patient.status ?? "intake",
       }));
   },

@@ -8,8 +8,9 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { resolveContextForActor } from "./patientAccess";
+import { legacyAnthropicText } from "../lib/anthropic";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 
@@ -798,43 +799,6 @@ export const summaryForAppointment = query({
   },
 });
 
-function mustConfirmBaa() {
-  return (
-    (process.env.ANTHROPIC_BAA_CONFIRMED ?? "false").toLowerCase() === "true"
-  );
-}
-
-async function callClaude(args: { model: string; prompt: string }) {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) throw new Error("ANTHROPIC_API_KEY is not set.");
-  if (!mustConfirmBaa())
-    throw new Error(
-      "Anthropic BAA not confirmed (set ANTHROPIC_BAA_CONFIRMED=true).",
-    );
-
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": key,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: args.model,
-      max_tokens: 400,
-      messages: [{ role: "user", content: args.prompt }],
-    }),
-  });
-  if (!resp.ok) {
-    throw new Error(`Anthropic request failed (${resp.status}).`);
-  }
-  const body = (await resp.json()) as { content?: Array<{ text?: string }> };
-  const content = body.content?.[0]?.text;
-  if (typeof content !== "string")
-    throw new Error("Anthropic response missing text.");
-  return content.trim();
-}
-
 export const getSummaryContextForStaff = query({
   args: {
     actorClerkUserId: v.string(),
@@ -949,7 +913,20 @@ export const generateAiSummary = action({
     ].join("\n");
 
     try {
-      const summary = await callClaude({ model, prompt });
+      const summary = await legacyAnthropicText({
+        workerSlug: "scribe",
+        workflowKey: "homework.summary",
+        promptKey: "legacy.homework.summary.v1",
+        promptVersion: "homework_summary_v1",
+        model,
+        userContent: prompt,
+        maxTokens: 400,
+        temperature: 0.2,
+        entityType: "homeworkAssignment",
+        entityId: String(args.assignmentId),
+        logAction: async (input) =>
+          await ctx.runMutation(internal.agentActions.logAction, input),
+      });
       await ctx.runMutation(api.homework.writeSummary, {
         actorClerkUserId: args.actorClerkUserId,
         assignmentId: args.assignmentId,

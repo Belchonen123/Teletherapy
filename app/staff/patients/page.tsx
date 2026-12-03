@@ -1,4 +1,10 @@
-import { ArrowLeft, CalendarClock, FileText, Search, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarClock,
+  FileText,
+  Search,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
@@ -44,8 +50,9 @@ export default async function StaffPatientsIndexPage() {
               My patients
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-              Active assignments from the therapist patient panel. Open a chart,
-              review upcoming sessions, or continue clinical documentation.
+              Patients assigned to this therapist or seen in this
+              therapist&rsquo;s visit history. Open a chart, review sessions, or
+              continue clinical documentation.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -95,7 +102,9 @@ export default async function StaffPatientsIndexPage() {
                             {patient.patientDisplayName}
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            Assigned patient profile
+                            {patient.panelSource === "assigned"
+                              ? "Assigned patient profile"
+                              : `${patient.visitCount} visits with this therapist`}
                           </p>
                         </td>
                         <td className="px-4 py-4">
@@ -112,7 +121,9 @@ export default async function StaffPatientsIndexPage() {
                         <td className="px-4 py-4">
                           <div className="flex flex-wrap gap-2">
                             <Button asChild size="sm" variant="outline">
-                              <Link href={`/staff/patients/${patient.patientId}`}>
+                              <Link
+                                href={`/staff/patients/${patient.patientId}`}
+                              >
                                 View chart
                               </Link>
                             </Button>

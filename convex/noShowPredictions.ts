@@ -8,7 +8,8 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import { legacyAnthropicText } from "../lib/anthropic";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 
@@ -112,72 +113,46 @@ export const computeForAppointment = action({
     );
     if (!appt) return;
 
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey || apiKey.includes("<")) {
-      // No AI key; fallback heuristic prediction.
-      const probability = appt.heuristicProbability;
-      await ctx.runMutation(api.noShowPredictions.savePrediction, {
-        appointmentId: appt.appointmentId,
-        patientId: appt.patientId,
-        therapistId: appt.therapistId,
-        probability,
-        model: "heuristic",
-        promptVersion: PROMPT_VERSION,
-        rationale: appt.heuristicRationale,
-        features: JSON.stringify(appt.features),
-        expiresAt: appt.expiresAt,
-      });
-      return;
-    }
-
     const model =
       process.env.ANTHROPIC_NOSHOW_MODEL ?? "claude-3-5-sonnet-latest";
-    const payload = {
-      model,
-      max_tokens: 500,
-      temperature: 0.2,
-      system:
-        "You are a clinical operations risk model. Output ONLY valid JSON. Do not include any PHI or identifying details. Use only the provided aggregate features.",
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: JSON.stringify({
-                instructions: {
-                  output: {
-                    shape:
-                      "{ probability: number (0..1), rationale: string (<= 250 chars, no PHI) }",
-                    rules: [
-                      "Probability is the chance the patient will not attend (no-show) without cancelling.",
-                      "Rationale must reference only aggregate features (counts, days, trends).",
-                      "Never mention diagnoses, free-text intake content, or anything personally identifying.",
-                    ],
-                  },
-                },
-                appointment: {
-                  startsAtUtcMs: appt.startsAtUtcMs,
-                },
-                features: appt.features,
-              }),
-            },
+    const userContent = JSON.stringify({
+      instructions: {
+        output: {
+          shape:
+            "{ probability: number (0..1), rationale: string (<= 250 chars, no PHI) }",
+          rules: [
+            "Probability is the chance the patient will not attend (no-show) without cancelling.",
+            "Rationale must reference only aggregate features (counts, days, trends).",
+            "Never mention diagnoses, free-text intake content, or anything personally identifying.",
           ],
         },
-      ],
-    };
-
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
       },
-      body: JSON.stringify(payload),
+      appointment: {
+        startsAtUtcMs: appt.startsAtUtcMs,
+      },
+      features: appt.features,
     });
 
-    if (!response.ok) {
+    let text = "";
+    try {
+      text = await legacyAnthropicText({
+        workerSlug: "outcomes",
+        workflowKey: "noshow.predict",
+        promptKey: "legacy.noshow.predict.v1",
+        promptVersion: PROMPT_VERSION,
+        model,
+        systemPrompt:
+          "You are a clinical operations risk model. Output ONLY valid JSON. Do not include any PHI or identifying details. Use only the provided aggregate features.",
+        userContent,
+        maxTokens: 500,
+        temperature: 0.2,
+        entityType: "appointment",
+        entityId: String(args.appointmentId),
+        includePhiPreamble: false,
+        logAction: async (input) =>
+          await ctx.runMutation(internal.agentActions.logAction, input),
+      });
+    } catch {
       await ctx.runMutation(api.noShowPredictions.savePrediction, {
         appointmentId: appt.appointmentId,
         patientId: appt.patientId,
@@ -191,12 +166,6 @@ export const computeForAppointment = action({
       });
       return;
     }
-
-    type AnthropicTextPart = { type: "text"; text: string };
-    type AnthropicResp = { content?: AnthropicTextPart[] };
-    const body = (await response.json()) as AnthropicResp;
-    const text = body.content?.find((p) => p.type === "text")?.text;
-    if (!text) return;
 
     try {
       const parsed = JSON.parse(text) as {

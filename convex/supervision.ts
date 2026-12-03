@@ -7,6 +7,10 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
+import {
+  closeAgentEscalation,
+  createAgentEscalation,
+} from "./agentEscalationHelpers";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 function isStaff(role: AppRole) {
@@ -241,6 +245,32 @@ export const _createForNote = mutation({
       updatedAt: now,
     });
 
+    const escalationId = await createAgentEscalation(ctx, {
+      workerSlug: "scribe",
+      workflowKey: "note.supervisor_review",
+      entityType: "note",
+      entityId: String(note._id),
+      riskClass: "clinical",
+      urgency: "same_day",
+      summary: "Supervisor note review required",
+      evidenceJson: JSON.stringify({
+        reviewId: String(reviewId),
+        noteId: String(note._id),
+        noteVersionId: String(version._id),
+        sessionId: String(note.sessionId),
+        patientId: String(note.patientId),
+        associateTherapistId: String(therapist._id),
+        supervisorTherapistId: String(therapist.supervisorTherapistId),
+      }),
+      recommendedAction:
+        "Review the submitted note, approve/cosign or reject with revision comments.",
+      assignedRole: "supervisor",
+      dueAt: now + 24 * 60 * 60 * 1000,
+      sourceAlertRef: `supervisionNoteReviews:${String(reviewId)}`,
+      createdAt: now,
+    });
+    await ctx.db.patch(reviewId, { escalationId, updatedAt: now });
+
     await ctx.db.patch(note._id, {
       status: "awaiting_supervisor_review",
       updatedAt: now,
@@ -312,6 +342,13 @@ export const supervisorReject = mutation({
       resourceType: "supervisionReview",
       resourceId: String(review._id),
       createdAt: now,
+    });
+
+    await closeAgentEscalation(ctx, {
+      escalationId: review.escalationId,
+      actorClerkUserId: args.actorClerkUserId,
+      resolutionNote: "Supervisor rejected note review with comments.",
+      closedAt: now,
     });
 
     return { ok: true };
@@ -402,6 +439,13 @@ export const supervisorApproveAndCosign = mutation({
         supervisorEdited: note.currentVersionId !== review.noteVersionId,
       }),
       createdAt: now,
+    });
+
+    await closeAgentEscalation(ctx, {
+      escalationId: review.escalationId,
+      actorClerkUserId: args.actorClerkUserId,
+      resolutionNote: "Supervisor approved and cosigned note review.",
+      closedAt: now,
     });
 
     return { ok: true };

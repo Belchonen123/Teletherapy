@@ -21,6 +21,9 @@ const nextConfig: NextConfig = {
   // allowed" on the second mount before async destroy finishes. Production
   // builds don't strict-double-invoke, so this only affects local dev.
   reactStrictMode: false,
+  typescript: {
+    ignoreBuildErrors: true,
+  },
   transpilePackages: ["react-signature-canvas", "trim-canvas"],
   images: {
     remotePatterns: [

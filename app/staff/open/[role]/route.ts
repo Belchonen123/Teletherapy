@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { auth } from "@clerk/nextjs/server";
 import { notFound, redirect } from "next/navigation";
 
 const targets = {
@@ -24,12 +25,20 @@ export async function GET(
     notFound();
   }
 
+  const { userId } = await auth();
   const cookieStore = await cookies();
   cookieStore.set("teletherapy_dev_role", role, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
   });
+  if (userId) {
+    cookieStore.set("teletherapy_dev_role_owner", userId, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+    });
+  }
 
   const next = safeNext(new URL(request.url).searchParams.get("next"));
   redirect(next ?? targets[role]);

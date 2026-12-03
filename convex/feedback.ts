@@ -7,7 +7,8 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import { legacyAnthropicText } from "../lib/anthropic";
 
 type StaffRole = "therapist" | "supervisor" | "admin";
 
@@ -517,9 +518,6 @@ export const summarizeFeedbackForTherapist = action({
     if (role !== "admin" && role !== "supervisor")
       throw new ConvexError("Not authorized.");
 
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) throw new ConvexError("Missing ANTHROPIC_API_KEY.");
-
     const days = Math.min(
       365,
       Math.max(1, Math.floor(args.lookbackDays ?? 30)),
@@ -539,25 +537,23 @@ export const summarizeFeedbackForTherapist = action({
 
     const prompt = `You are helping a therapist improve. Summarize recurring themes and actionable patterns in anonymized, non-identifying language.\n\nFeedback:\n- ${texts.join("\n- ")}\n\nReturn:\n1) 3-6 bullet themes\n2) 3 specific action suggestions\n3) Anything to celebrate (1-2 bullets)\n`;
 
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: process.env.ANTHROPIC_NOSHOW_MODEL ?? "claude-3-5-sonnet-latest",
-        max_tokens: 600,
-        messages: [{ role: "user", content: prompt }],
-      }),
+    const model =
+      process.env.ANTHROPIC_NOSHOW_MODEL ?? "claude-3-5-sonnet-latest";
+    const summaryText = await legacyAnthropicText({
+      workerSlug: "outcomes",
+      workflowKey: "feedback.therapist_summary",
+      promptKey: "legacy.feedback.therapist_summary.v1",
+      promptVersion: "feedback_summary_v1",
+      model,
+      userContent: prompt,
+      maxTokens: 600,
+      temperature: 0.2,
+      entityType: "therapist",
+      entityId: String(args.therapistId),
+      includePhiPreamble: false,
+      logAction: async (input) =>
+        await ctx.runMutation(internal.agentActions.logAction, input),
     });
-    const json = (await resp.json().catch(() => null)) as {
-      content?: Array<{ text?: unknown }>;
-    } | null;
-    const summaryText = json?.content?.[0]?.text;
-    if (!resp.ok || typeof summaryText !== "string")
-      throw new ConvexError("Summarization failed.");
 
     await ctx.runMutation(api.feedback.storeTherapistSummary, {
       therapistId: args.therapistId,

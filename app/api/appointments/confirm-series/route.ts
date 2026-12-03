@@ -13,6 +13,12 @@ const schema = z.object({
   seriesId: z.string().min(1),
 });
 
+type SeriesAppointmentSummary = {
+  status: string;
+  startsAt: number;
+  endsAt: number;
+};
+
 function buildSeriesIcs(args: {
   uidPrefix: string;
   events: Array<{
@@ -124,7 +130,8 @@ export async function POST(request: Request) {
     "Teletherapy <appointments@resend.dev>";
 
   const subject = `Recurring appointments confirmed (${summary.appointments.length} sessions)`;
-  const dateList = summary.appointments
+  const appointments = summary.appointments as SeriesAppointmentSummary[];
+  const dateList = appointments
     .filter((a) => a.status === "scheduled")
     .map((a) => new Date(a.startsAt).toUTCString())
     .slice(0, 20)
@@ -140,7 +147,7 @@ export async function POST(request: Request) {
 
   const ics = buildSeriesIcs({
     uidPrefix: `teletherapy-${randomUUID()}`,
-    events: summary.appointments
+    events: appointments
       .filter((a) => a.status === "scheduled")
       .map((a) => ({
         startUtcMs: a.startsAt,

@@ -15,6 +15,16 @@ const acknowledgeSchema = z.object({
   signatureDataUrl: z.string().startsWith("data:image/png;base64,"),
 });
 
+type PortalTreatmentGoal = {
+  title: string;
+  measure?: string;
+  baseline?: string;
+  target?: string;
+  targetDate?: number;
+  modalities?: string[];
+  frequency?: string;
+};
+
 function clientIp(request: Request) {
   return (
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
@@ -89,7 +99,7 @@ export async function POST(request: Request) {
       : undefined,
     summary: portal.plan.summary ?? "",
     diagnoses: portal.plan.diagnoses ?? [],
-    goals: portal.goals.map((g) => ({
+    goals: (portal.goals as PortalTreatmentGoal[]).map((g) => ({
       title: g.title,
       measure: g.measure ?? undefined,
       baseline: g.baseline ?? undefined,

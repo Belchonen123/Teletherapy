@@ -5,6 +5,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
+import { api } from "./_generated/api";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 
@@ -241,6 +242,11 @@ export const confirmSelection = mutation({
         .slice(0, 12)
         .map((s) => String(s).slice(0, 120)),
       createdAt: now,
+    });
+
+    await ctx.runMutation(api.claims.createDraftChargeFromSession, {
+      actorClerkUserId: args.actorClerkUserId,
+      sessionId: session._id,
     });
 
     // Also persist on handoff for continuity.

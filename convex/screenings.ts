@@ -1,7 +1,16 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 
 import { type Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
+import {
+  closeAgentEscalation,
+  createAgentEscalation,
+} from "./agentEscalationHelpers";
 import { resolvePatientIdForActor } from "./patientAccess";
 
 const phq9Severity = v.union(
@@ -69,6 +78,62 @@ async function audit(
     metadata: JSON.stringify(metadata),
     createdAt: Date.now(),
   });
+}
+
+async function createClinicalEscalation(
+  ctx: MutationCtx,
+  args: {
+    alertId: Id<"clinicalAlerts">;
+    patientId: Id<"patients">;
+    screeningId?: Id<"screenings">;
+    alertType: "phq9_q9_positive" | "cssrs_high_risk";
+    summary: string;
+    evidence: Record<string, unknown>;
+    createdAt: number;
+  },
+) {
+  return await createAgentEscalation(ctx, {
+    workerSlug: "iris",
+    workflowKey: "screening.crisis_detected",
+    entityType: "patient",
+    entityId: String(args.patientId),
+    riskClass: "clinical",
+    urgency: "urgent",
+    summary: args.summary,
+    evidenceJson: JSON.stringify({
+      alertId: String(args.alertId),
+      screeningId: args.screeningId ? String(args.screeningId) : null,
+      alertType: args.alertType,
+      ...args.evidence,
+    }),
+    recommendedAction:
+      "Review screening risk, contact the patient per crisis protocol, and document the clinical response.",
+    assignedRole: "supervisor",
+    dueAt: args.createdAt + 30 * 60 * 1000,
+    sourceAlertRef: `clinicalAlerts:${String(args.alertId)}`,
+    createdAt: args.createdAt,
+  });
+}
+
+async function requireAdminActor(
+  ctx: { db: QueryCtx["db"] },
+  actorClerkUserId: string,
+  actorDevRole?: "patient" | "therapist" | "supervisor" | "admin",
+) {
+  const actor = await ctx.db
+    .query("appUsers")
+    .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", actorClerkUserId))
+    .unique();
+
+  if (!actor || actor.deletedAt) {
+    throw new ConvexError("Unauthorized");
+  }
+
+  const actorRole = actorDevRole ?? actor.role;
+
+  if (actorRole !== "admin") {
+    throw new ConvexError("Forbidden");
+  }
 }
 
 export const latestPhq9 = query({
@@ -233,6 +298,21 @@ export const recordPhq9 = mutation({
         createdAt: now,
         updatedAt: now,
       });
+
+      const escalationId = await createClinicalEscalation(ctx, {
+        alertId,
+        patientId,
+        screeningId,
+        alertType: "phq9_q9_positive",
+        summary: "PHQ-9 item 9 positive safety review",
+        evidence: {
+          q9Score: args.q9Score,
+          totalScore: args.totalScore,
+          source: "completed_phq9",
+        },
+        createdAt: now,
+      });
+      await ctx.db.patch(alertId, { escalationId, updatedAt: now });
 
       await audit(
         ctx,
@@ -455,6 +535,20 @@ export const triggerCssrsAlert = mutation({
       updatedAt: now,
     });
 
+    const escalationId = await createClinicalEscalation(ctx, {
+      alertId,
+      patientId,
+      alertType: "cssrs_high_risk",
+      summary: "C-SSRS high-risk screening response",
+      evidence: {
+        riskLevel: args.riskLevel,
+        totalScore: args.totalScore,
+        responseCount: args.responses.length,
+      },
+      createdAt: now,
+    });
+    await ctx.db.patch(alertId, { escalationId, updatedAt: now });
+
     await audit(
       ctx,
       args.clerkUserId,
@@ -590,6 +684,21 @@ export const triggerPhq9SafetyAlert = mutation({
       updatedAt: now,
     });
 
+    const escalationId = await createClinicalEscalation(ctx, {
+      alertId,
+      patientId,
+      alertType: "phq9_q9_positive",
+      summary: "PHQ-9 item 9 positive safety review",
+      evidence: {
+        q9Score: args.q9Score,
+        totalScore: args.totalScore,
+        responseCount: args.responses.length,
+        source: "in_progress_phq9",
+      },
+      createdAt: now,
+    });
+    await ctx.db.patch(alertId, { escalationId, updatedAt: now });
+
     await audit(
       ctx,
       args.clerkUserId,
@@ -609,15 +718,67 @@ export const triggerPhq9SafetyAlert = mutation({
 });
 
 export const listPatients = query({
-  args: {},
-  handler: async (ctx) => {
-    return await ctx.db.query("patients").order("desc").take(100);
+  args: {
+    actorClerkUserId: v.string(),
+    actorDevRole: v.optional(
+      v.union(
+        v.literal("patient"),
+        v.literal("therapist"),
+        v.literal("supervisor"),
+        v.literal("admin"),
+      ),
+    ),
+  },
+  handler: async (ctx, args) => {
+    await requireAdminActor(ctx, args.actorClerkUserId, args.actorDevRole);
+
+    const patients = await ctx.db.query("patients").order("desc").take(100);
+
+    return await Promise.all(
+      patients.map(async (patient) => {
+        const linkedUser = patient.clerkUserId
+          ? await ctx.db
+              .query("appUsers")
+              .withIndex("by_clerk_user_id", (q) =>
+                q.eq("clerkUserId", patient.clerkUserId ?? ""),
+              )
+              .unique()
+          : null;
+
+        return {
+          _id: patient._id,
+          _creationTime: patient._creationTime,
+          clerkUserId: patient.clerkUserId,
+          displayName: patient.displayName,
+          status: patient.status,
+          encryptedFirstName: patient.encryptedFirstName,
+          encryptedLastName: patient.encryptedLastName,
+          encryptedPreferredName: patient.encryptedPreferredName,
+          linkedUserFirstName: linkedUser?.firstName,
+          linkedUserLastName: linkedUser?.lastName,
+          linkedUserEmail: linkedUser?.email,
+        };
+      }),
+    );
   },
 });
 
 export const patientChart = query({
-  args: { patientId: v.id("patients") },
+  args: {
+    actorClerkUserId: v.string(),
+    actorDevRole: v.optional(
+      v.union(
+        v.literal("patient"),
+        v.literal("therapist"),
+        v.literal("supervisor"),
+        v.literal("admin"),
+      ),
+    ),
+    patientId: v.id("patients"),
+  },
   handler: async (ctx, args) => {
+    await requireAdminActor(ctx, args.actorClerkUserId, args.actorDevRole);
+
     const patient = await ctx.db.get(args.patientId);
 
     if (!patient) {
@@ -642,8 +803,28 @@ export const patientChart = query({
           )
           .unique()
       : null;
+    const linkedUser = patient.clerkUserId
+      ? await ctx.db
+          .query("appUsers")
+          .withIndex("by_clerk_user_id", (q) =>
+            q.eq("clerkUserId", patient.clerkUserId ?? ""),
+          )
+          .unique()
+      : null;
 
-    return { patient, screenings, assignments, intakeResponse };
+    return {
+      patient,
+      screenings,
+      assignments,
+      intakeResponse,
+      linkedUser: linkedUser
+        ? {
+            firstName: linkedUser.firstName,
+            lastName: linkedUser.lastName,
+            email: linkedUser.email,
+          }
+        : null,
+    };
   },
 });
 
@@ -730,6 +911,13 @@ export const recordClinicalContact = mutation({
       status: "acknowledged",
       acknowledgedAt: alert.acknowledgedAt ?? args.contactedAt,
       updatedAt: Date.now(),
+    });
+
+    await closeAgentEscalation(ctx, {
+      escalationId: alert.escalationId,
+      actorClerkUserId: args.recordedByClerkUserId,
+      resolutionNote: "Clinical alert acknowledged through recorded contact.",
+      closedAt: args.contactedAt,
     });
 
     await audit(

@@ -18,8 +18,8 @@ export default async function StaffAuthBillingPage() {
   if (!role || !isStaffRole(role)) redirect("/account");
 
   const convex = getConvexServerClient();
-  const expiring = await convex.query(
-    api.authorizations.listExpiringSoonForStaff,
+  const alerts = await convex.query(
+    api.authorizations.listBurnDownAlertsForStaff,
     {
       actorClerkUserId: user.id,
       days: 14,
@@ -35,7 +35,7 @@ export default async function StaffAuthBillingPage() {
               Prior authorizations
             </h1>
             <p className="text-sm text-muted-foreground">
-              Re-authorization alerts surface 14 days before end date.
+              Burn-down alerts surface low units and re-authorization risk.
             </p>
           </div>
           <Button asChild variant="outline">
@@ -49,17 +49,37 @@ export default async function StaffAuthBillingPage() {
         </div>
 
         <Card className="p-4">
-          {expiring.length === 0 ? (
+          {alerts.length === 0 ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <CheckCircle2
                 className="size-4 text-emerald-600"
                 aria-hidden="true"
               />
-              No authorizations expiring in the next 14 days.
+              No active authorizations are under 20% units remaining or
+              expiring in the next 14 days.
             </div>
           ) : (
             <div className="space-y-3">
-              {expiring.map((row) => (
+              <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle
+                    className="mt-0.5 size-4 text-amber-700"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="font-medium">
+                      {alerts.length} authorization alert
+                      {alerts.length === 1 ? "" : "s"} need review
+                    </p>
+                    <p className="text-xs text-amber-900">
+                      Prioritize low remaining units before approving more
+                      charges against these authorizations.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {alerts.map((row) => (
                 <div
                   key={row.authorizationId}
                   className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-start sm:justify-between"
@@ -70,10 +90,20 @@ export default async function StaffAuthBillingPage() {
                         className="size-4 text-amber-600"
                         aria-hidden="true"
                       />
-                      <Badge variant="secondary">
-                        Expiring {row.endDateIso}
-                      </Badge>
+                      {row.reasons.lowUnits ? (
+                        <Badge variant="secondary">
+                          {Math.round(row.remainingPercent * 100)}% units left
+                        </Badge>
+                      ) : null}
+                      {row.reasons.expiringSoon ? (
+                        <Badge variant="secondary">
+                          Expires in {row.daysToExpiration}d
+                        </Badge>
+                      ) : null}
                       <Badge variant="outline">{row.payerName}</Badge>
+                      <span className="text-xs font-medium">
+                        {row.patientDisplayName}
+                      </span>
                       <span className="text-xs text-muted-foreground">
                         <CalendarClock
                           className="mr-1 inline-block size-3"
@@ -83,8 +113,9 @@ export default async function StaffAuthBillingPage() {
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      Service types: {row.serviceTypes.join(", ")} | Units:{" "}
-                      {row.authorizedUnits}
+                      Service types: {row.serviceTypes.join(", ")} | Units
+                      remaining: {row.unitsRemaining}/{row.unitsAuthorized} |
+                      Reserved: {row.unitsReserved}
                     </p>
                     {row.authorizationNumber ? (
                       <p className="text-xs text-muted-foreground">

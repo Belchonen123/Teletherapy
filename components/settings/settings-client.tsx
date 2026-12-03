@@ -628,19 +628,31 @@ export function SettingsClient({
                   managed by Clerk.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="grid gap-4 sm:grid-cols-2">
-                <Button asChild variant="outline">
-                  <a href="/account">
-                    <LockKeyhole className="h-4 w-4" />
-                    Change password
-                  </a>
-                </Button>
-                <Button asChild variant="outline">
-                  <a href="/account">
-                    <ShieldCheck className="h-4 w-4" />
-                    Manage MFA and passkeys
-                  </a>
-                </Button>
+              <CardContent className="grid gap-4">
+                <Alert>
+                  <ShieldCheck className="h-4 w-4" />
+                  <AlertTitle>Add a backup sign-in method</AlertTitle>
+                  <AlertDescription>
+                    Email codes can be delayed by filters or outages. Add SMS,
+                    an authenticator app, passkey, or trusted device if enabled
+                    in the account portal so you are not dependent on one
+                    delivery channel.
+                  </AlertDescription>
+                </Alert>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Button asChild variant="outline">
+                    <a href="/account">
+                      <LockKeyhole className="h-4 w-4" />
+                      Change password
+                    </a>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <a href="/account">
+                      <ShieldCheck className="h-4 w-4" />
+                      Manage MFA and passkeys
+                    </a>
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

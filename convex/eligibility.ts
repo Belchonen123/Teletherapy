@@ -7,7 +7,9 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import { createAgentEscalation } from "./agentEscalationHelpers";
 import { resolvePatientIdForActor } from "./patientAccess";
+import { coverageDisposition } from "../lib/agents/ezra-worker";
 
 type EligibilityStatus =
   | "eligible"
@@ -206,6 +208,8 @@ async function insertEligibilityCheck(args: {
   appointmentId?: Id<"appointments">;
   insuranceRecordId?: Id<"patientInsurance">;
   scenario: string;
+  workflowKey?: string;
+  escalateAllCoverageIssues?: boolean;
 }) {
   const startedAt = Date.now();
   const response = mockResponseForScenario(args.scenario);
@@ -239,6 +243,64 @@ async function insertEligibilityCheck(args: {
       expiresAt: response.expiresAt,
     }),
     checkedAt: response.checkedAt,
+    createdAt: response.checkedAt,
+  });
+
+  const disposition = coverageDisposition({
+    status: response.status,
+    reasonCode: response.reasonCode,
+    reasonText: response.reasonText,
+  });
+  const shouldEscalate =
+    disposition.shouldEscalate &&
+    (args.escalateAllCoverageIssues ||
+      response.status === "secondary_only" ||
+      response.status === "error");
+  let escalationId: Id<"agentEscalations"> | undefined;
+
+  if (shouldEscalate) {
+    escalationId = await createAgentEscalation(args.ctx, {
+      workerSlug: "ezra",
+      workflowKey: args.workflowKey ?? "eligibility.review",
+      entityType: "patient",
+      entityId: String(args.patientId),
+      riskClass: "coverage",
+      urgency: disposition.urgency,
+      summary: disposition.summary,
+      evidenceJson: JSON.stringify({
+        eligibilityCheckId: String(checkId),
+        patientId: String(args.patientId),
+        appointmentId: args.appointmentId ? String(args.appointmentId) : null,
+        insuranceRecordId: args.insuranceRecordId
+          ? String(args.insuranceRecordId)
+          : null,
+        trigger: args.trigger,
+        status: response.status,
+        reasonCode: response.reasonCode ?? null,
+        reasonText: response.reasonText ?? null,
+        outcome: disposition.outcome,
+      }),
+      recommendedAction: disposition.recommendedAction,
+      assignedRole: "admin",
+      dueAt: response.checkedAt + 24 * 60 * 60 * 1000,
+      sourceAlertRef: `eligibilityChecks:${String(checkId)}`,
+      createdAt: response.checkedAt,
+    });
+    await args.ctx.db.patch(checkId, { escalationId });
+  }
+
+  await args.ctx.db.insert("agentActions", {
+    workerSlug: "ezra",
+    workflowKey: args.workflowKey ?? "eligibility.check",
+    actionType: "tool_call",
+    toolSlug: "run_eligibility",
+    latencyMs: durationMs,
+    costCents: 0,
+    outcome: shouldEscalate ? "escalated" : "ok",
+    entityType: "patient",
+    entityId: String(args.patientId),
+    outputSummary: `${response.status}${response.reasonCode ? `:${response.reasonCode}` : ""}`,
+    escalationId,
     createdAt: response.checkedAt,
   });
 
@@ -356,6 +418,103 @@ export const recheckForPatient = mutation({
       insuranceRecordId: insurance?._id,
       scenario,
     });
+  },
+});
+
+export const runEzraSandboxReview = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    patientId: v.id("patients"),
+    trigger: v.optional(
+      v.union(v.literal("insurance_update"), v.literal("manual")),
+    ),
+    scenario: v.optional(mockScenario),
+  },
+  handler: async (ctx, args) => {
+    const actor = await getActor(ctx, args.actorClerkUserId);
+    if (!actor || actor.deletedAt) throw new ConvexError("Unauthorized.");
+    if (actor.role === "patient") throw new ConvexError("Not authorized.");
+
+    const worker = await ctx.db
+      .query("agentWorkers")
+      .withIndex("by_slug", (q) => q.eq("slug", "ezra"))
+      .unique();
+
+    if (!worker) {
+      await ctx.db.insert("agentActions", {
+        workerSlug: "ezra",
+        workflowKey: "eligibility.sandbox_review",
+        actionType: "worker_check",
+        costCents: 0,
+        outcome: "skipped",
+        errorMessage: "worker not found",
+        entityType: "patient",
+        entityId: String(args.patientId),
+        createdAt: Date.now(),
+      });
+      throw new ConvexError("Ezra worker is not seeded.");
+    }
+
+    const insurance = await getPrimaryInsurance(ctx, args.patientId);
+    if (!insurance || insurance.coverageStatus !== "insured") {
+      const now = Date.now();
+      const escalationId = await createAgentEscalation(ctx, {
+        workerSlug: "ezra",
+        workflowKey: "eligibility.sandbox_review",
+        entityType: "patient",
+        entityId: String(args.patientId),
+        riskClass: "coverage",
+        urgency: "same_day",
+        summary: "Ezra could not find confirmed primary insurance",
+        evidenceJson: JSON.stringify({
+          patientId: String(args.patientId),
+          insuranceRecordId: insurance ? String(insurance._id) : null,
+          coverageStatus: insurance?.coverageStatus ?? null,
+        }),
+        recommendedAction:
+          "Collect or confirm primary insurance before scheduling covered services.",
+        assignedRole: "admin",
+        dueAt: now + 24 * 60 * 60 * 1000,
+        sourceAlertRef: `patients:${String(args.patientId)}:eligibility`,
+        createdAt: now,
+      });
+      await ctx.db.insert("agentActions", {
+        workerSlug: "ezra",
+        workflowKey: "eligibility.sandbox_review",
+        actionType: "tool_call",
+        toolSlug: "run_eligibility",
+        costCents: 0,
+        outcome: "escalated",
+        entityType: "patient",
+        entityId: String(args.patientId),
+        outputSummary: "missing_primary_insurance",
+        escalationId,
+        createdAt: now,
+      });
+      return {
+        eligibilityCheckId: null,
+        escalationId,
+        status: "missing_insurance" as const,
+      };
+    }
+
+    const check = await insertEligibilityCheck({
+      ctx,
+      actorClerkUserId: args.actorClerkUserId,
+      patientId: args.patientId,
+      trigger: args.trigger ?? "manual",
+      insuranceRecordId: insurance._id,
+      scenario: args.scenario ?? insurance.eligibilityMockScenario ?? "auto",
+      workflowKey: "eligibility.sandbox_review",
+      escalateAllCoverageIssues: true,
+    });
+
+    return {
+      eligibilityCheckId: check._id,
+      escalationId: check.escalationId ?? null,
+      status: check.status,
+      reasonCode: check.reasonCode ?? null,
+    };
   },
 });
 

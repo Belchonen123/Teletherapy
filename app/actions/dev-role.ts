@@ -1,10 +1,12 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { auth } from "@clerk/nextjs/server";
 
 import { type AppRole, appRoles } from "@/lib/auth/roles";
 
 const cookieName = "teletherapy_dev_role";
+const ownerCookieName = "teletherapy_dev_role_owner";
 
 export async function switchDevRole(role: AppRole | "off") {
   if (process.env.NODE_ENV === "production") {
@@ -15,6 +17,7 @@ export async function switchDevRole(role: AppRole | "off") {
 
   if (role === "off") {
     cookieStore.delete(cookieName);
+    cookieStore.delete(ownerCookieName);
     return;
   }
 
@@ -22,11 +25,20 @@ export async function switchDevRole(role: AppRole | "off") {
     throw new Error("Invalid role.");
   }
 
+  const { userId } = await auth();
+
   cookieStore.set(cookieName, role, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
   });
+  if (userId) {
+    cookieStore.set(ownerCookieName, userId, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+    });
+  }
 }
 
 export async function setDevRoleIfDev(role: AppRole) {
@@ -39,10 +51,18 @@ export async function setDevRoleIfDev(role: AppRole) {
   }
 
   const cookieStore = await cookies();
+  const { userId } = await auth();
   cookieStore.set(cookieName, role, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
   });
+  if (userId) {
+    cookieStore.set(ownerCookieName, userId, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+    });
+  }
   return true;
 }

@@ -16,14 +16,71 @@ import { api } from "@/convex/_generated/api";
 import { type Id } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { decryptField } from "@/lib/field-encryption";
-import { requireRole } from "@/lib/auth/server";
+import { getDevRoleOverride, requireRole } from "@/lib/auth/server";
 import { auth } from "@clerk/nextjs/server";
+
+type ScreeningRow = {
+  _id: string;
+  completedAt: number;
+  screeningType: string;
+  totalScore: number;
+  severity: string;
+  durationMs?: number;
+};
 
 function formatDate(timestamp: number) {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(timestamp));
+}
+
+function resolvePatientDisplayName(patient: {
+  displayName: string;
+  encryptedFirstName?: string;
+  encryptedLastName?: string;
+  encryptedPreferredName?: string;
+  linkedUser?: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+  } | null;
+}) {
+  const storedName = patient.displayName.trim();
+
+  if (storedName && storedName !== "Encrypted patient intake") {
+    return storedName;
+  }
+
+  const preferredName = safeDecryptField(patient.encryptedPreferredName)?.trim();
+  if (preferredName) {
+    return preferredName;
+  }
+
+  const firstName = safeDecryptField(patient.encryptedFirstName)?.trim() ?? "";
+  const lastName = safeDecryptField(patient.encryptedLastName)?.trim() ?? "";
+  const legalName = `${firstName} ${lastName}`.trim();
+
+  if (legalName) {
+    return legalName;
+  }
+
+  const linkedName = [
+    patient.linkedUser?.firstName?.trim(),
+    patient.linkedUser?.lastName?.trim(),
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return linkedName || patient.linkedUser?.email || "Patient name pending";
+}
+
+function safeDecryptField(value?: string) {
+  try {
+    return decryptField(value);
+  } catch {
+    return undefined;
+  }
 }
 
 export default async function AdminPatientChartPage({
@@ -36,11 +93,16 @@ export default async function AdminPatientChartPage({
   if (!userId) {
     notFound();
   }
+  const devRole = await getDevRoleOverride();
 
   const { patientId } = await params;
   const chart = await getConvexServerClient().query(
     api.screenings.patientChart,
-    { patientId: patientId as Id<"patients"> },
+    {
+      actorClerkUserId: userId,
+      actorDevRole: devRole,
+      patientId: patientId as Id<"patients">,
+    },
   );
 
   if (!chart) {
@@ -59,7 +121,10 @@ export default async function AdminPatientChartPage({
             Patient chart
           </Badge>
           <h1 className="text-3xl font-semibold tracking-normal">
-            {chart.patient.displayName}
+            {resolvePatientDisplayName({
+              ...chart.patient,
+              linkedUser: chart.linkedUser,
+            })}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Screening trends, assignments, and re-screening tasks.
@@ -128,7 +193,7 @@ export default async function AdminPatientChartPage({
             )}
             {chart.intakeResponse ? (
               <div className="flex flex-wrap gap-2">
-                {chart.intakeResponse.symptoms.map((symptom) => (
+                {chart.intakeResponse.symptoms.map((symptom: string) => (
                   <Badge
                     key={symptom}
                     variant="secondary"
@@ -137,7 +202,7 @@ export default async function AdminPatientChartPage({
                     {symptom}
                   </Badge>
                 ))}
-                {chart.intakeResponse.specialtyInterests.map((interest) => (
+                {chart.intakeResponse.specialtyInterests.map((interest: string) => (
                   <Badge
                     key={interest}
                     variant="secondary"
@@ -187,7 +252,7 @@ export default async function AdminPatientChartPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {chart.screenings.map((screening) => (
+                  {(chart.screenings as ScreeningRow[]).map((screening) => (
                     <tr
                       key={screening._id}
                       className="border-b border-border/70"

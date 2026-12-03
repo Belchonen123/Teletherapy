@@ -6,10 +6,30 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
+import { makeFunctionReference } from "convex/server";
 import type { Id } from "./_generated/dataModel";
 import { api } from "./_generated/api";
+import {
+  denialCategoryFromEraLine,
+  normalize835Report as normalize835ReportPayload,
+  reportStatusFromLines,
+  type Normalized835Line,
+  type Normalized835Report,
+} from "../lib/billing/era-normalizer";
+import { calculatePatientResponsibilityFromEraLine } from "../lib/billing/patient-responsibility";
+import { hashX12Payload } from "../lib/x12/hash-payload";
+import { createAgentEscalation } from "./agentEscalationHelpers";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
+
+const createDenialFromEraLineRef = makeFunctionReference<
+  "mutation",
+  {
+    actorClerkUserId: string;
+    remittanceLineId: Id<"remittanceLines">;
+  },
+  unknown
+>("denialReplay:createDenialFromEraLine");
 
 function isStaff(role: AppRole) {
   return role === "therapist" || role === "supervisor" || role === "admin";
@@ -65,6 +85,63 @@ function fnv1aHex(input: string) {
   }
   // Convert to unsigned 32-bit hex.
   return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+function safePreview(value?: string) {
+  if (!value) return undefined;
+  return value
+    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[redacted-ssn]")
+    .replace(/\b\d{2}\/\d{2}\/\d{4}\b/g, "[redacted-date]")
+    .replace(/\bTEST-MBR-\d+\b/g, "TEST-MBR-[id]")
+    .slice(0, 1000);
+}
+
+function shortText(value?: string) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed.slice(0, 500) : undefined;
+}
+
+function parsePayloadInput(args: { raw835?: string; payloadJson?: string }) {
+  if (args.raw835?.trim()) return args.raw835;
+  if (!args.payloadJson?.trim()) {
+    throw new ConvexError("Provide raw835 or payloadJson.");
+  }
+  try {
+    return JSON.parse(args.payloadJson) as unknown;
+  } catch {
+    throw new ConvexError("payloadJson must be valid JSON.");
+  }
+}
+
+async function requireStaff(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
+  const actor = await getAppUser(ctx, clerkUserId);
+  if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
+  if (!isStaff(actor.role as AppRole)) {
+    throw new ConvexError("Not authorized.");
+  }
+  return actor;
+}
+
+function remittanceModeValidator() {
+  return v.union(
+    v.literal("mock"),
+    v.literal("optum_sandbox"),
+    v.literal("stedi_test"),
+    v.literal("availity_demo"),
+    v.literal("production"),
+  );
+}
+
+function remittanceLineStatusValidator() {
+  return v.union(
+    v.literal("paid"),
+    v.literal("partial"),
+    v.literal("denied"),
+    v.literal("cob"),
+    v.literal("overpayment"),
+    v.literal("unmatched"),
+    v.literal("review"),
+  );
 }
 
 type ParsedLineAdj = { group: string; code: string; amountCents: number };
@@ -229,12 +306,182 @@ function categorizeDenial(args: {
   return "other" as const;
 }
 
-async function findClaimByExternalId(ctx: QueryCtx, externalId: string) {
+async function findClaimByExternalId(
+  ctx: QueryCtx | MutationCtx,
+  externalId: string,
+) {
   const byExt = await ctx.db
     .query("claims")
     .filter((q) => q.eq(q.field("externalClaimId"), externalId))
     .take(1);
   return byExt[0] ?? null;
+}
+
+async function findClaimForRemittanceLine(
+  ctx: QueryCtx | MutationCtx,
+  line: Normalized835Line,
+) {
+  if (line.claimId) {
+    const claim = await ctx.db.get(line.claimId as Id<"claims">);
+    if (claim) return claim;
+  }
+  const byExternal = await ctx.db
+    .query("claims")
+    .filter((q) => q.eq(q.field("externalClaimId"), line.externalClaimId))
+    .take(1);
+  return byExternal[0] ?? null;
+}
+
+function claimStatusFromRemittance(line: Normalized835Line) {
+  if (line.status === "paid") return "paid" as const;
+  if (line.status === "partial") return "accepted_by_payer" as const;
+  if (line.status === "denied") return "denied" as const;
+  if (line.status === "cob") return "accepted_by_payer" as const;
+  return undefined;
+}
+
+async function insertRemittanceReport(
+  ctx: MutationCtx,
+  args: {
+    actorClerkUserId: string;
+    vendor: string;
+    mode:
+      | "mock"
+      | "optum_sandbox"
+      | "stedi_test"
+      | "availity_demo"
+      | "production";
+    report: Normalized835Report;
+  },
+) {
+  const status = reportStatusFromLines(args.report.lines);
+  return await ctx.db.insert("remittanceReports", {
+    vendor: args.vendor.slice(0, 80),
+    mode: args.mode,
+    eraTraceId: args.report.traceId.slice(0, 120),
+    checkOrEftNumber: shortText(args.report.checkOrEftNumber),
+    payerName: shortText(args.report.payerName),
+    receivedAt: args.report.receivedAt,
+    totalPaidCents: Math.max(0, Math.round(args.report.totalPaidCents)),
+    status,
+    rawPayloadHash: shortText(args.report.rawPayloadHash),
+    payloadPreview: safePreview(args.report.payloadPreview),
+    createdByClerkUserId: args.actorClerkUserId,
+    createdAt: Date.now(),
+  });
+}
+
+async function insertRemittanceLines(
+  ctx: MutationCtx,
+  args: {
+    reportId: Id<"remittanceReports">;
+    report: Normalized835Report;
+  },
+) {
+  const lineIds: Id<"remittanceLines">[] = [];
+  for (const line of args.report.lines) {
+    const claim = await findClaimForRemittanceLine(ctx, line);
+    const lineId = await ctx.db.insert("remittanceLines", {
+      remittanceReportId: args.reportId,
+      claimId: claim?._id,
+      externalClaimId: line.externalClaimId.slice(0, 120),
+      serviceDate: shortText(line.serviceDate),
+      cpt: shortText(line.cpt),
+      billedCents: Math.max(0, Math.round(line.billedCents)),
+      allowedCents:
+        line.allowedCents === undefined
+          ? undefined
+          : Math.max(0, Math.round(line.allowedCents)),
+      paidCents: Math.max(0, Math.round(line.paidCents)),
+      adjustmentCents:
+        line.adjustmentCents === undefined
+          ? undefined
+          : Math.round(line.adjustmentCents),
+      patientResponsibilityCents:
+        line.patientResponsibilityCents === undefined
+          ? undefined
+          : Math.max(0, Math.round(line.patientResponsibilityCents)),
+      carcCodes: line.carcCodes.map((code) => code.slice(0, 20)),
+      rarcCodes: line.rarcCodes.map((code) => code.slice(0, 20)),
+      status: claim ? line.status : "unmatched",
+      createdAt: Date.now(),
+    });
+    lineIds.push(lineId);
+  }
+  return lineIds;
+}
+
+async function createDenialAppealIfNeeded(
+  ctx: MutationCtx,
+  args: {
+    actorClerkUserId: string;
+    claimId: Id<"claims">;
+    line: Normalized835Line;
+    reportId: Id<"remittanceReports">;
+  },
+) {
+  const claim = await ctx.db.get(args.claimId);
+  if (!claim || args.line.status !== "denied") return null;
+  const existing = await ctx.db
+    .query("appeals")
+    .withIndex("by_claim", (q) => q.eq("claimId", args.claimId))
+    .unique();
+  if (existing) return existing._id;
+
+  const now = Date.now();
+  const deadline = new Date(now);
+  deadline.setUTCDate(deadline.getUTCDate() + 120);
+  const category = denialCategoryFromEraLine(args.line);
+  const appealId = await ctx.db.insert("appeals", {
+    claimId: args.claimId,
+    payerName: claim.payerName,
+    status: "draft",
+    category,
+    denialCodesJson: JSON.stringify({
+      carc: args.line.carcCodes,
+      rarc: args.line.rarcCodes,
+    }),
+    denialReasonText: `Denied on 835 ERA: ${args.line.carcCodes.join(", ") || "no CARC"}`,
+    dateOfServiceUtcMs: claim.earliestDosUtcMs,
+    deniedAmountCents: Math.max(0, args.line.billedCents - args.line.paidCents),
+    timelyFilingDeadlineIso: deadline.toISOString().slice(0, 10),
+    filedAt: undefined,
+    decidedAt: undefined,
+    draftLetterText: undefined,
+    draftModel: undefined,
+    draftPromptVersion: undefined,
+    draftGeneratedAt: undefined,
+    lastEditedAt: undefined,
+    lastEditedByClerkUserId: undefined,
+    batchId: String(args.reportId),
+    createdByClerkUserId: args.actorClerkUserId,
+    createdAt: now,
+    updatedAt: now,
+  });
+  await ctx.db.insert("appealEvents", {
+    appealId,
+    actorClerkUserId: args.actorClerkUserId,
+    eventType: "created_from_era",
+    metadataJson: JSON.stringify({
+      remittanceReportId: String(args.reportId),
+      externalClaimId: args.line.externalClaimId,
+      carcCodes: args.line.carcCodes,
+      rarcCodes: args.line.rarcCodes,
+    }),
+    createdAt: now,
+  });
+  await audit(
+    ctx,
+    args.actorClerkUserId,
+    "appeal.created_from_era",
+    "appeal",
+    String(appealId),
+    {
+      claimId: String(args.claimId),
+      remittanceReportId: String(args.reportId),
+    },
+  );
+  return appealId;
 }
 
 async function getPolicy(ctx: QueryCtx) {
@@ -297,6 +544,34 @@ export const ingest835 = mutation({
     if (!parsed || parseError) {
       return { eraFileId, parsedOk: false };
     }
+
+    const normalizedReport = normalize835ReportPayload(args.raw835);
+    const remittanceReportId = await insertRemittanceReport(ctx, {
+      actorClerkUserId: args.actorClerkUserId,
+      vendor: "legacy_835",
+      mode: "mock",
+      report: normalizedReport,
+    });
+    const remittanceLineIds = await insertRemittanceLines(ctx, {
+      reportId: remittanceReportId,
+      report: normalizedReport,
+    });
+    await ctx.db.insert("clearinghouseTransactions", {
+      vendor: "legacy_835",
+      mode: "mock",
+      transactionType: "835",
+      direction: "inbound",
+      relatedBatchId: undefined,
+      relatedClaimId: undefined,
+      payloadHash: normalizedReport.rawPayloadHash ?? fnv1aHex(args.raw835),
+      payloadPreview: safePreview(normalizedReport.payloadPreview),
+      responseStatus: reportStatusFromLines(normalizedReport.lines),
+      responsePreview: safePreview(normalizedReport.payloadPreview),
+      externalTransactionId: normalizedReport.traceId,
+      idempotencyKey: `legacy-835:${eraFileId}:${normalizedReport.traceId}`,
+      createdByClerkUserId: args.actorClerkUserId,
+      createdAt: receivedAt,
+    });
 
     const policy = await getPolicy(ctx);
     const writeOffThreshold = Math.max(
@@ -393,6 +668,7 @@ export const ingest835 = mutation({
       // We store it on charges (split evenly for now) so statements can be generated.
       if (
         claim &&
+        (claim.payerSequence ?? "primary") === "primary" &&
         typeof clp.patientRespCents === "number" &&
         clp.patientRespCents > 0 &&
         claimChargeIds.length
@@ -404,6 +680,61 @@ export const ingest835 = mutation({
           await ctx.db.patch(chargeId, {
             patientOwesCents: (charge.patientOwesCents ?? 0) + each,
             updatedAt: receivedAt,
+          });
+        }
+
+        const firstCharge = await ctx.db.get(claimChargeIds[0]);
+        const secondaryPolicies = firstCharge
+          ? await ctx.db
+              .query("patientInsurance")
+              .withIndex("by_patient", (q) =>
+                q.eq("patientId", firstCharge.patientId),
+              )
+              .filter((q) => q.eq(q.field("coverageOrder"), "secondary"))
+              .collect()
+          : [];
+        const hasSecondaryPolicy = secondaryPolicies.some(
+          (policy) => policy.coverageStatus === "insured",
+        );
+        const existingSecondary = await ctx.db
+          .query("claims")
+          .withIndex("by_previous_claim", (q) =>
+            q.eq("previousClaimId", claim._id),
+          )
+          .filter((q) => q.eq(q.field("payerSequence"), "secondary"))
+          .take(1);
+
+        if (hasSecondaryPolicy && existingSecondary.length === 0) {
+          const secondaryClaimId = await ctx.db.insert("claims", {
+            chargeIds: claimChargeIds,
+            status: "draft",
+            previousClaimId: claim._id,
+            payerSequence: "secondary",
+            clearinghouse: claim.clearinghouse,
+            payerName: "Secondary payer",
+            payerCategory: "unknown",
+            edi837p: "DRAFT SECONDARY CLAIM - awaiting submission",
+            edi277ca: undefined,
+            submittedAt: undefined,
+            acceptedAt: undefined,
+            rejectedAt: undefined,
+            externalClaimId: undefined,
+            rejectionReason: undefined,
+            earliestDosUtcMs: claim.earliestDosUtcMs,
+            daysFromDosToSubmission: undefined,
+            createdByClerkUserId: args.actorClerkUserId,
+            createdAt: receivedAt,
+            updatedAt: receivedAt,
+          });
+          await ctx.db.insert("claimEvents", {
+            claimId: secondaryClaimId,
+            actorClerkUserId: args.actorClerkUserId,
+            eventType: "secondary_draft_created",
+            metadataJson: JSON.stringify({
+              primaryClaimId: String(claim._id),
+              patientResponsibilityCents: clp.patientRespCents,
+            }),
+            createdAt: receivedAt,
           });
         }
       }
@@ -492,7 +823,403 @@ export const ingest835 = mutation({
       }
     }
 
-    return { eraFileId, parsedOk: true };
+    return { eraFileId, parsedOk: true, remittanceReportId, remittanceLineIds };
+  },
+});
+
+export const normalize835Report = query({
+  args: {
+    actorClerkUserId: v.string(),
+    raw835: v.optional(v.string()),
+    payloadJson: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    await requireStaff(ctx, args.actorClerkUserId);
+    return normalize835ReportPayload(parsePayloadInput(args));
+  },
+});
+
+export const ingestMock835 = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    payloadJson: v.string(),
+    vendor: v.optional(v.string()),
+    mode: v.optional(remittanceModeValidator()),
+  },
+  handler: async (ctx, args) => {
+    await requireStaff(ctx, args.actorClerkUserId);
+    const report = normalize835ReportPayload(parsePayloadInput(args));
+    const remittanceReportId = await insertRemittanceReport(ctx, {
+      actorClerkUserId: args.actorClerkUserId,
+      vendor: args.vendor ?? "mock",
+      mode: args.mode ?? "mock",
+      report,
+    });
+    const remittanceLineIds = await insertRemittanceLines(ctx, {
+      reportId: remittanceReportId,
+      report,
+    });
+
+    await ctx.db.insert("clearinghouseTransactions", {
+      vendor: args.vendor ?? "mock",
+      mode: args.mode ?? "mock",
+      transactionType: "835",
+      direction: "inbound",
+      relatedBatchId: undefined,
+      relatedClaimId: undefined,
+      payloadHash:
+        report.rawPayloadHash ?? hashX12Payload(args.payloadJson).slice(0, 120),
+      payloadPreview: safePreview(report.payloadPreview),
+      responseStatus: reportStatusFromLines(report.lines),
+      responsePreview: safePreview(report.payloadPreview),
+      externalTransactionId: report.traceId,
+      idempotencyKey: `mock-835:${report.traceId}`,
+      createdByClerkUserId: args.actorClerkUserId,
+      createdAt: Date.now(),
+    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "remittance_report.mock_835_ingested",
+      "remittanceReport",
+      String(remittanceReportId),
+      {
+        traceId: report.traceId,
+        lineCount: remittanceLineIds.length,
+        totalPaidCents: report.totalPaidCents,
+      },
+    );
+    return { remittanceReportId, remittanceLineIds, parsed: report };
+  },
+});
+
+export const matchEraLinesToClaims = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    remittanceReportId: v.id("remittanceReports"),
+  },
+  handler: async (ctx, args) => {
+    await requireStaff(ctx, args.actorClerkUserId);
+    const lines = await ctx.db
+      .query("remittanceLines")
+      .withIndex("by_report", (q) =>
+        q.eq("remittanceReportId", args.remittanceReportId),
+      )
+      .collect();
+    let matchedCount = 0;
+    for (const line of lines) {
+      if (line.claimId) continue;
+      const claim = await findClaimByExternalId(ctx, line.externalClaimId);
+      if (!claim) continue;
+      await ctx.db.patch(line._id, {
+        claimId: claim._id,
+        status: line.status === "unmatched" ? "review" : line.status,
+      });
+      matchedCount += 1;
+    }
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "remittance_lines.matched",
+      "remittanceReport",
+      String(args.remittanceReportId),
+      { matchedCount },
+    );
+    return { matchedCount };
+  },
+});
+
+export const calculatePatientResponsibilityFromEra = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    remittanceLineId: v.id("remittanceLines"),
+    applyToCharges: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    await requireStaff(ctx, args.actorClerkUserId);
+    const line = await ctx.db.get(args.remittanceLineId);
+    if (!line) throw new ConvexError("Remittance line not found.");
+    const result = calculatePatientResponsibilityFromEraLine({
+      externalClaimId: line.externalClaimId,
+      claimId: line.claimId ? String(line.claimId) : undefined,
+      cpt: line.cpt,
+      serviceDate: line.serviceDate,
+      billedCents: line.billedCents,
+      allowedCents: line.allowedCents,
+      paidCents: line.paidCents,
+      adjustmentCents: line.adjustmentCents,
+      patientResponsibilityCents: line.patientResponsibilityCents,
+      carcCodes: line.carcCodes ?? [],
+      rarcCodes: line.rarcCodes ?? [],
+      status: line.status,
+    });
+
+    if (
+      args.applyToCharges &&
+      line.claimId &&
+      result.patientResponsibilityCents > 0
+    ) {
+      const claim = await ctx.db.get(line.claimId);
+      const chargeIds = claim?.chargeIds ?? [];
+      if (chargeIds.length > 0) {
+        const each = Math.ceil(
+          result.patientResponsibilityCents / chargeIds.length,
+        );
+        for (const chargeId of chargeIds) {
+          const charge = await ctx.db.get(chargeId);
+          if (!charge) continue;
+          await ctx.db.patch(chargeId, {
+            patientOwesCents: (charge.patientOwesCents ?? 0) + each,
+            updatedAt: Date.now(),
+          });
+        }
+      }
+    }
+    return result;
+  },
+});
+
+export const postEraPayments = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    remittanceReportId: v.id("remittanceReports"),
+  },
+  handler: async (ctx, args) => {
+    await requireStaff(ctx, args.actorClerkUserId);
+    const report = await ctx.db.get(args.remittanceReportId);
+    if (!report) throw new ConvexError("Remittance report not found.");
+    const lines = await ctx.db
+      .query("remittanceLines")
+      .withIndex("by_report", (q) =>
+        q.eq("remittanceReportId", args.remittanceReportId),
+      )
+      .collect();
+
+    let postedCount = 0;
+    let reviewCount = 0;
+    const now = Date.now();
+    for (const line of lines) {
+      if (!line.claimId) {
+        reviewCount += 1;
+        continue;
+      }
+      const claim = await ctx.db.get(line.claimId);
+      if (!claim) {
+        reviewCount += 1;
+        continue;
+      }
+
+      const normalizedLine: Normalized835Line = {
+        externalClaimId: line.externalClaimId,
+        claimId: String(line.claimId),
+        cpt: line.cpt,
+        serviceDate: line.serviceDate,
+        billedCents: line.billedCents,
+        allowedCents: line.allowedCents,
+        paidCents: line.paidCents,
+        adjustmentCents: line.adjustmentCents,
+        patientResponsibilityCents: line.patientResponsibilityCents,
+        carcCodes: line.carcCodes ?? [],
+        rarcCodes: line.rarcCodes ?? [],
+        status: line.status,
+      };
+      const nextStatus = claimStatusFromRemittance(normalizedLine);
+      if (nextStatus) {
+        await ctx.db.patch(claim._id, {
+          status: nextStatus,
+          denialCategory:
+            line.status === "denied"
+              ? denialCategoryFromEraLine(normalizedLine)
+              : claim.denialCategory,
+          denialCodesJson:
+            line.status === "denied"
+              ? JSON.stringify({
+                  carc: line.carcCodes ?? [],
+                  rarc: line.rarcCodes ?? [],
+                })
+              : claim.denialCodesJson,
+          denialReasonText:
+            line.status === "denied"
+              ? "Denied on canonical 835 remittance line."
+              : claim.denialReasonText,
+          denialReceivedAt:
+            line.status === "denied"
+              ? report.receivedAt
+              : claim.denialReceivedAt,
+          updatedAt: now,
+        });
+      }
+
+      const chargeIds = claim.chargeIds ?? [];
+      const eachPaid = chargeIds.length
+        ? Math.floor(line.paidCents / chargeIds.length)
+        : 0;
+      const responsibility =
+        calculatePatientResponsibilityFromEraLine(
+          normalizedLine,
+        ).patientResponsibilityCents;
+      const eachResponsibility =
+        chargeIds.length && responsibility > 0
+          ? Math.ceil(responsibility / chargeIds.length)
+          : 0;
+
+      for (const chargeId of chargeIds) {
+        const charge = await ctx.db.get(chargeId);
+        if (!charge) continue;
+        await ctx.db.insert("chargePaymentPostings", {
+          chargeId,
+          eraServiceLineId: undefined,
+          postedByClerkUserId: args.actorClerkUserId,
+          source: "era",
+          paidCents: eachPaid,
+          adjustmentCents: line.adjustmentCents,
+          adjustmentReason: undefined,
+          patientResponsibilityCents: eachResponsibility || undefined,
+          writeOffCents: undefined,
+          denialCodesJson:
+            line.status === "denied"
+              ? JSON.stringify({
+                  carc: line.carcCodes ?? [],
+                  rarc: line.rarcCodes ?? [],
+                })
+              : undefined,
+          note: `Canonical remittance line ${String(line._id)}`,
+          postedAt: now,
+        });
+        await ctx.db.patch(chargeId, {
+          status:
+            line.status === "paid"
+              ? "paid"
+              : line.status === "denied"
+                ? "denied"
+                : line.status === "partial"
+                  ? "accepted"
+                  : charge.status,
+          paidAt: line.status === "paid" ? now : charge.paidAt,
+          deniedAt: line.status === "denied" ? now : charge.deniedAt,
+          patientOwesCents:
+            eachResponsibility > 0
+              ? (charge.patientOwesCents ?? 0) + eachResponsibility
+              : charge.patientOwesCents,
+          updatedAt: now,
+        });
+      }
+
+      if (line.status === "denied") {
+        await createDenialAppealIfNeeded(ctx, {
+          actorClerkUserId: args.actorClerkUserId,
+          claimId: line.claimId,
+          line: normalizedLine,
+          reportId: args.remittanceReportId,
+        });
+      }
+      if (line.status === "denied" || line.status === "partial") {
+        await ctx.runMutation(createDenialFromEraLineRef, {
+          actorClerkUserId: args.actorClerkUserId,
+          remittanceLineId: line._id,
+        });
+      }
+      if (line.status === "cob" || line.status === "overpayment") {
+        await createAgentEscalation(ctx, {
+          workerSlug: "dina",
+          workflowKey: "billing.era_human_review",
+          entityType: "claim",
+          entityId: String(line.claimId),
+          riskClass: line.status === "cob" ? "coverage" : "billing",
+          urgency: "same_day",
+          summary: `${line.status} remittance line requires human review.`,
+          evidenceJson: JSON.stringify({
+            remittanceReportId: String(args.remittanceReportId),
+            remittanceLineId: String(line._id),
+            externalClaimId: line.externalClaimId,
+            status: line.status,
+          }),
+          recommendedAction:
+            line.status === "overpayment"
+              ? "Review overpayment/refund risk manually. Do not auto-refund."
+              : "Review coordination of benefits and patient insurance before rebilling.",
+          assignedRole: "billing",
+          createdAt: now,
+        });
+      }
+      postedCount += 1;
+    }
+
+    await ctx.db.patch(args.remittanceReportId, {
+      status: reviewCount > 0 ? "review" : "posted",
+    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "remittance_report.posted",
+      "remittanceReport",
+      String(args.remittanceReportId),
+      { postedCount, reviewCount },
+    );
+    return { postedCount, reviewCount };
+  },
+});
+
+export const createDenialWorkItemsFromEra = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    remittanceReportId: v.id("remittanceReports"),
+  },
+  handler: async (ctx, args) => {
+    await requireStaff(ctx, args.actorClerkUserId);
+    const lines = await ctx.db
+      .query("remittanceLines")
+      .withIndex("by_report", (q) =>
+        q.eq("remittanceReportId", args.remittanceReportId),
+      )
+      .collect();
+    const created: Id<"appeals">[] = [];
+    for (const line of lines) {
+      if (line.status !== "denied" || !line.claimId) continue;
+      const appealId = await createDenialAppealIfNeeded(ctx, {
+        actorClerkUserId: args.actorClerkUserId,
+        claimId: line.claimId,
+        reportId: args.remittanceReportId,
+        line: {
+          externalClaimId: line.externalClaimId,
+          claimId: String(line.claimId),
+          cpt: line.cpt,
+          serviceDate: line.serviceDate,
+          billedCents: line.billedCents,
+          allowedCents: line.allowedCents,
+          paidCents: line.paidCents,
+          adjustmentCents: line.adjustmentCents,
+          patientResponsibilityCents: line.patientResponsibilityCents,
+          carcCodes: line.carcCodes ?? [],
+          rarcCodes: line.rarcCodes ?? [],
+          status: line.status,
+        },
+      });
+      await ctx.runMutation(createDenialFromEraLineRef, {
+        actorClerkUserId: args.actorClerkUserId,
+        remittanceLineId: line._id,
+      });
+      if (appealId) created.push(appealId);
+    }
+    return { createdAppealIds: created };
+  },
+});
+
+export const listUnmatchedEraLines = query({
+  args: {
+    actorClerkUserId: v.string(),
+    status: v.optional(remittanceLineStatusValidator()),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    await requireStaff(ctx, args.actorClerkUserId);
+    const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 50)));
+    const status = args.status ?? "unmatched";
+    return await ctx.db
+      .query("remittanceLines")
+      .withIndex("by_status", (q) => q.eq("status", status).gte("createdAt", 0))
+      .order("desc")
+      .take(limit);
   },
 });
 
@@ -513,6 +1240,181 @@ export const listUnmatched = query({
       .order("desc")
       .take(limit);
     return rows;
+  },
+});
+
+export const listRecentFiles = query({
+  args: { actorClerkUserId: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const actor = await getAppUser(ctx, args.actorClerkUserId);
+    if (!actor || actor.deletedAt) return [];
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
+
+    const limit = Math.max(1, Math.min(50, Math.floor(args.limit ?? 10)));
+    return await ctx.db
+      .query("eraFiles")
+      .withIndex("by_received_at", (q) => q.gte("receivedAt", 0))
+      .order("desc")
+      .take(limit);
+  },
+});
+
+export const listRecentPayments = query({
+  args: { actorClerkUserId: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const actor = await getAppUser(ctx, args.actorClerkUserId);
+    if (!actor || actor.deletedAt) return [];
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
+
+    const limit = Math.max(1, Math.min(100, Math.floor(args.limit ?? 25)));
+    return await ctx.db
+      .query("eraClaimPayments")
+      .withIndex("by_created_at", (q) => q.gte("createdAt", 0))
+      .order("desc")
+      .take(limit);
+  },
+});
+
+export const manualMatchClaimPayment = mutation({
+  args: {
+    actorClerkUserId: v.string(),
+    eraClaimPaymentId: v.id("eraClaimPayments"),
+    claimId: v.id("claims"),
+  },
+  handler: async (ctx, args) => {
+    const actor = await getAppUser(ctx, args.actorClerkUserId);
+    if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
+    if (!isStaff(actor.role as AppRole))
+      throw new ConvexError("Not authorized.");
+
+    const payment = await ctx.db.get(args.eraClaimPaymentId);
+    if (!payment) throw new ConvexError("ERA payment not found.");
+    if (payment.matched)
+      throw new ConvexError("ERA payment is already matched.");
+
+    const claim = await ctx.db.get(args.claimId);
+    if (!claim) throw new ConvexError("Claim not found.");
+    if (claim.status === "voided")
+      throw new ConvexError("Cannot match ERA payment to a voided claim.");
+
+    const now = Date.now();
+    const nextStatus =
+      payment.status === "paid"
+        ? "paid"
+        : payment.status === "denied"
+          ? "denied"
+          : payment.status === "reversed"
+            ? "rejected_by_payer"
+            : "accepted_by_payer";
+
+    await ctx.db.patch(payment._id, {
+      claimId: claim._id,
+      matched: true,
+      matchNote: "Manually matched by billing staff.",
+    });
+    await ctx.db.patch(claim._id, {
+      status: nextStatus,
+      updatedAt: now,
+      denialReasonText:
+        payment.status === "denied"
+          ? "Denied (manually matched ERA)"
+          : claim.denialReasonText,
+      denialReceivedAt:
+        payment.status === "denied" ? now : claim.denialReceivedAt,
+    });
+
+    const services = await ctx.db
+      .query("eraServiceLines")
+      .withIndex("by_era_claim_payment", (q) =>
+        q.eq("eraClaimPaymentId", payment._id),
+      )
+      .collect();
+    const claimChargeIds = claim.chargeIds as Id<"charges">[];
+
+    if (services.length === 0 && claimChargeIds.length) {
+      const each = Math.floor(payment.totalPaidCents / claimChargeIds.length);
+      for (const chargeId of claimChargeIds) {
+        const charge = await ctx.db.get(chargeId);
+        if (!charge) continue;
+        await ctx.db.insert("chargePaymentPostings", {
+          chargeId,
+          eraServiceLineId: undefined,
+          postedByClerkUserId: args.actorClerkUserId,
+          paidCents: each,
+          adjustmentCents: undefined,
+          postedAt: now,
+        });
+        await ctx.db.patch(chargeId, {
+          status:
+            payment.status === "paid"
+              ? "paid"
+              : payment.status === "denied"
+                ? "denied"
+                : charge.status,
+          paidAt: payment.status === "paid" ? now : charge.paidAt,
+          deniedAt: payment.status === "denied" ? now : charge.deniedAt,
+          patientOwesCents:
+            typeof payment.patientResponsibilityCents === "number"
+              ? Math.ceil(
+                  payment.patientResponsibilityCents / claimChargeIds.length,
+                )
+              : charge.patientOwesCents,
+          updatedAt: now,
+        });
+      }
+    }
+
+    for (const service of services) {
+      const chargeId = claimChargeIds.length === 1 ? claimChargeIds[0] : null;
+      await ctx.db.patch(service._id, {
+        claimId: claim._id,
+        chargeId: chargeId ?? service.chargeId,
+        matched: Boolean(chargeId),
+        matchNote: chargeId
+          ? "Manually matched by billing staff."
+          : "Claim matched manually; service line still needs charge match.",
+      });
+      if (!chargeId) continue;
+      const charge = await ctx.db.get(chargeId);
+      if (!charge) continue;
+      await ctx.db.insert("chargePaymentPostings", {
+        chargeId,
+        eraServiceLineId: service._id,
+        postedByClerkUserId: args.actorClerkUserId,
+        paidCents: service.linePaidCents,
+        adjustmentCents: undefined,
+        postedAt: now,
+      });
+      await ctx.db.patch(chargeId, {
+        status: service.linePaidCents > 0 ? "paid" : charge.status,
+        paidAt: service.linePaidCents > 0 ? now : charge.paidAt,
+        updatedAt: now,
+      });
+    }
+
+    await ctx.db.insert("claimEvents", {
+      claimId: claim._id,
+      actorClerkUserId: args.actorClerkUserId,
+      eventType: "era_manually_matched",
+      metadataJson: JSON.stringify({
+        eraClaimPaymentId: String(payment._id),
+        status: payment.status,
+        totalPaidCents: payment.totalPaidCents,
+      }),
+      createdAt: now,
+    });
+    await audit(
+      ctx,
+      args.actorClerkUserId,
+      "era.manually_matched",
+      "eraClaimPayment",
+      String(payment._id),
+      { claimId: String(claim._id) },
+    );
+
+    return { eraClaimPaymentId: payment._id, claimId: claim._id };
   },
 });
 

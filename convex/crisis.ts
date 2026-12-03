@@ -8,6 +8,10 @@ import {
 } from "./_generated/server";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import {
+  closeAgentEscalation,
+  createAgentEscalation,
+} from "./agentEscalationHelpers";
 
 import { classifyCrisisSignals } from "./crisisClassifier";
 
@@ -103,6 +107,34 @@ async function supervisorPhones(ctx: QueryCtx) {
     if (settings?.phone) phones.push(settings.phone);
   }
   return Array.from(new Set(phones)).slice(0, 25);
+}
+
+async function closeCrisisEscalationForEvent(
+  ctx: MutationCtx,
+  args: {
+    crisisEventId: Id<"crisisEvents">;
+    actorClerkUserId: string;
+    resolutionNote: string;
+    closedAt: number;
+  },
+) {
+  const alerts = await ctx.db
+    .query("staffAlerts")
+    .withIndex("by_kind", (q) => q.eq("kind", "crisis"))
+    .collect();
+  const alert = alerts.find((row) => row.crisisEventId === args.crisisEventId);
+  await closeAgentEscalation(ctx, {
+    escalationId: alert?.escalationId,
+    actorClerkUserId: args.actorClerkUserId,
+    resolutionNote: args.resolutionNote,
+    closedAt: args.closedAt,
+  });
+  if (alert) {
+    await ctx.db.patch(alert._id, {
+      ackAt: alert.ackAt ?? args.closedAt,
+      ackByClerkUserId: alert.ackByClerkUserId ?? args.actorClerkUserId,
+    });
+  }
 }
 
 export const startMonitoringIfNeeded = mutation({
@@ -350,7 +382,7 @@ export const _createStaffAlert = mutation({
     createdAt: v.number(),
   },
   handler: async (ctx, args) => {
-    await ctx.db.insert("staffAlerts", {
+    const alertId = await ctx.db.insert("staffAlerts", {
       kind: "crisis",
       crisisEventId: args.crisisEventId,
       sessionId: args.sessionId,
@@ -358,6 +390,29 @@ export const _createStaffAlert = mutation({
       therapistId: args.therapistId,
       createdAt: args.createdAt,
     });
+    const escalationId = await createAgentEscalation(ctx, {
+      workerSlug: "scribe",
+      workflowKey: "session.crisis_detected",
+      entityType: "session",
+      entityId: String(args.sessionId),
+      riskClass: "clinical",
+      urgency: "urgent",
+      summary: "Mid-session crisis flag requires supervisor review",
+      evidenceJson: JSON.stringify({
+        staffAlertId: String(alertId),
+        crisisEventId: String(args.crisisEventId),
+        sessionId: String(args.sessionId),
+        patientId: String(args.patientId),
+        therapistId: String(args.therapistId),
+      }),
+      recommendedAction:
+        "Open the session crisis event, confirm immediate safety steps, and document the outcome.",
+      assignedRole: "supervisor",
+      dueAt: args.createdAt + 15 * 60 * 1000,
+      sourceAlertRef: `staffAlerts:${String(alertId)}`,
+      createdAt: args.createdAt,
+    });
+    await ctx.db.patch(alertId, { escalationId });
   },
 });
 
@@ -584,6 +639,13 @@ export const dismissEvent = mutation({
       }).slice(0, 5000),
       createdAt: now,
     });
+
+    await closeCrisisEscalationForEvent(ctx, {
+      crisisEventId: ev._id,
+      actorClerkUserId: args.actorClerkUserId,
+      resolutionNote: `Crisis event dismissed: ${args.reason.trim().slice(0, 500)}`,
+      closedAt: now,
+    });
   },
 });
 
@@ -643,6 +705,13 @@ export const resolveEvent = mutation({
       resourceId: String(ev._id),
       metadata: JSON.stringify({ outcome: args.outcome }).slice(0, 5000),
       createdAt: now,
+    });
+
+    await closeCrisisEscalationForEvent(ctx, {
+      crisisEventId: ev._id,
+      actorClerkUserId: args.actorClerkUserId,
+      resolutionNote: `Crisis event resolved: ${args.outcome}`,
+      closedAt: now,
     });
   },
 });

@@ -120,6 +120,10 @@ function buildMinorProfileDisplayName(args: {
   return `${first} ${last}`.trim() || "Encrypted patient intake";
 }
 
+function shouldReplaceDisplayName(displayName: string | undefined) {
+  return !displayName?.trim() || displayName === "Encrypted patient intake";
+}
+
 export const resolveContextForActor = query({
   args: {
     actorClerkUserId: v.string(),
@@ -224,13 +228,13 @@ export const saveRegistration = mutation({
       savedForLaterAt: args.savedForLater ? now : undefined,
       status: args.completed ? ("active" as const) : ("intake" as const),
       updatedAt: now,
-      displayName:
-        existing?.displayName ??
-        buildMinorProfileDisplayName({
-          preferredName: args.preferredName,
-          firstName: args.firstName,
-          lastName: args.lastName,
-        }),
+      displayName: shouldReplaceDisplayName(existing?.displayName)
+        ? buildMinorProfileDisplayName({
+            preferredName: args.preferredName,
+            firstName: args.firstName,
+            lastName: args.lastName,
+          })
+        : (existing?.displayName ?? "Patient"),
       isMinor,
       minorStateCode,
       minorConfidentialityAge,

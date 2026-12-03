@@ -1,3 +1,15 @@
 .next
 dev-*.log
 .claude
+node_modules
+logs
+_codex_backups
+_codex_exports
+CODE_REVIEW*.md
+CODE_REVIEW*.diff
+EXTERNAL_CODE_REVIEW_SINGLE_FILE.md
+PROJECT_CODE.md
+*.log
+*.err.log
+*.out.log
+*.tsbuildinfo

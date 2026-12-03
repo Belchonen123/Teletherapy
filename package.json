@@ -6,6 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "validate:x12-parsers": "node scripts/validate-x12-parsers.mjs",
+    "validate:optum-mapper": "node scripts/validate-optum-mapper.mjs",
     "lint": "eslint",
     "format": "prettier --check .",
     "format:write": "prettier --write ."

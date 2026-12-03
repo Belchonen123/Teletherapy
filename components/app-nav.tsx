@@ -9,10 +9,13 @@ import {
   BarChart3,
   CalendarCheck,
   ClipboardList,
+  ClipboardCheck,
   FileText,
   HeartPulse,
+  Inbox,
   LayoutDashboard,
   MessageSquare,
+  PhoneCall,
   Settings,
   ShieldCheck,
   Stethoscope,
@@ -27,27 +30,38 @@ type NavItem = {
   label: string;
   href: string;
   icon: ComponentType<{ className?: string }>;
+  badge?: "agentInbox";
 };
 
 const patientLinks: NavItem[] = [
   { label: "Home", href: "/account", icon: HeartPulse },
   { label: "Intake", href: "/patient/register", icon: ClipboardList },
-  { label: "Therapist directory", href: "/patient/find-care", icon: Stethoscope },
+  {
+    label: "Therapist directory",
+    href: "/patient/find-care",
+    icon: Stethoscope,
+  },
   { label: "Visits", href: "/patient/appointments", icon: CalendarCheck },
   { label: "Messages", href: "/patient/messages", icon: MessageSquare },
 ];
 
 const therapistLinks: NavItem[] = [
   { label: "Today", href: "/staff", icon: Stethoscope },
-  { label: "Visits", href: "/staff/appointments", icon: Video },
+  { label: "Maya", href: "/staff/maya", icon: PhoneCall },
+  { label: "Intake queue", href: "/staff/intake-queue", icon: ClipboardList },
+  { label: "Ezra", href: "/staff/ezra", icon: ClipboardCheck },
+  { label: "Nora", href: "/staff/nora", icon: CalendarCheck },
+  { label: "Schedule", href: "/staff/schedule", icon: CalendarCheck },
+  { label: "Inbox", href: "/staff/agent-inbox", icon: Inbox, badge: "agentInbox" },
   { label: "Patient directory", href: "/staff/patients", icon: Users },
-  { label: "Schedule", href: "/staff/availability", icon: CalendarCheck },
+  { label: "My availability", href: "/staff/availability", icon: Video },
   { label: "Notes", href: "/staff/notes", icon: FileText },
   { label: "Roles", href: "/staff/portal", icon: LayoutDashboard },
 ];
 
 const supervisorLinks: NavItem[] = [
   { label: "Supervision", href: "/staff/supervision", icon: ShieldCheck },
+  { label: "Inbox", href: "/staff/agent-inbox", icon: Inbox, badge: "agentInbox" },
   { label: "Alerts", href: "/staff/alerts", icon: HeartPulse },
   { label: "Notes aging", href: "/admin/reports/notes-aging", icon: FileText },
   { label: "Patient directory", href: "/staff/patients", icon: Users },
@@ -57,7 +71,13 @@ const supervisorLinks: NavItem[] = [
 const adminLinks: NavItem[] = [
   { label: "Admin", href: "/admin", icon: Settings },
   { label: "Users", href: "/admin/users", icon: Users },
+  { label: "Maya", href: "/staff/maya", icon: PhoneCall },
+  { label: "Intake queue", href: "/staff/intake-queue", icon: ClipboardList },
+  { label: "Ezra", href: "/staff/ezra", icon: ClipboardCheck },
+  { label: "Nora", href: "/staff/nora", icon: CalendarCheck },
+  { label: "Inbox", href: "/staff/agent-inbox", icon: Inbox, badge: "agentInbox" },
   { label: "Billing", href: "/staff/billing/ar", icon: BarChart3 },
+  { label: "Replay Lab", href: "/staff/billing/replay-lab", icon: ClipboardCheck },
   { label: "Waitlist", href: "/admin/waitlist", icon: ClipboardList },
   { label: "Patient directory", href: "/admin/patients", icon: Users },
   { label: "Therapists", href: "/admin/therapists", icon: Stethoscope },
@@ -65,8 +85,16 @@ const adminLinks: NavItem[] = [
 ];
 
 const staffPortalLinks: NavItem[] = [
-  { label: "Therapist", href: "/staff/open/therapist?next=/staff", icon: Stethoscope },
-  { label: "Supervisor", href: "/staff/open/supervisor?next=/staff/supervision", icon: ShieldCheck },
+  {
+    label: "Therapist",
+    href: "/staff/open/therapist?next=/staff",
+    icon: Stethoscope,
+  },
+  {
+    label: "Supervisor",
+    href: "/staff/open/supervisor?next=/staff/supervision",
+    icon: ShieldCheck,
+  },
   { label: "Admin", href: "/staff/open/admin?next=/admin", icon: Settings },
 ];
 
@@ -92,7 +120,9 @@ function shouldHideNav(pathname: string | null) {
     return true;
   }
 
-  return hiddenPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  return hiddenPrefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
 }
 
 function getNavItems(pathname: string | null) {
@@ -112,11 +142,19 @@ function getNavItems(pathname: string | null) {
     return staffPortalLinks;
   }
 
-  if (pathname.startsWith("/admin") || pathname.startsWith("/staff/billing") || pathname.startsWith("/staff/credentialing")) {
+  if (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/staff/billing") ||
+    pathname.startsWith("/staff/credentialing")
+  ) {
     return adminLinks;
   }
 
-  if (pathname.startsWith("/staff/supervision") || pathname.startsWith("/staff/alerts") || pathname.startsWith("/staff/reports")) {
+  if (
+    pathname.startsWith("/staff/supervision") ||
+    pathname.startsWith("/staff/alerts") ||
+    pathname.startsWith("/staff/reports")
+  ) {
     return supervisorLinks;
   }
 
@@ -124,7 +162,11 @@ function getNavItems(pathname: string | null) {
     return therapistLinks;
   }
 
-  if (pathname.startsWith("/patient") || pathname.startsWith("/intake") || pathname.startsWith("/account")) {
+  if (
+    pathname.startsWith("/patient") ||
+    pathname.startsWith("/intake") ||
+    pathname.startsWith("/account")
+  ) {
     return patientLinks;
   }
 
@@ -140,11 +182,19 @@ function getWorkspaceLabel(pathname: string | null) {
     return "Role selector";
   }
 
-  if (pathname.startsWith("/admin") || pathname.startsWith("/staff/billing") || pathname.startsWith("/staff/credentialing")) {
+  if (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/staff/billing") ||
+    pathname.startsWith("/staff/credentialing")
+  ) {
     return "Admin account";
   }
 
-  if (pathname.startsWith("/staff/supervision") || pathname.startsWith("/staff/alerts") || pathname.startsWith("/staff/reports")) {
+  if (
+    pathname.startsWith("/staff/supervision") ||
+    pathname.startsWith("/staff/alerts") ||
+    pathname.startsWith("/staff/reports")
+  ) {
     return "Supervisor account";
   }
 
@@ -152,7 +202,11 @@ function getWorkspaceLabel(pathname: string | null) {
     return "Therapist account";
   }
 
-  if (pathname.startsWith("/patient") || pathname.startsWith("/intake") || pathname.startsWith("/account")) {
+  if (
+    pathname.startsWith("/patient") ||
+    pathname.startsWith("/intake") ||
+    pathname.startsWith("/account")
+  ) {
     return "Patient account";
   }
 
@@ -164,11 +218,19 @@ function getWorkspaceKind(pathname: string | null) {
     return null;
   }
 
-  if (pathname.startsWith("/admin") || pathname.startsWith("/staff/billing") || pathname.startsWith("/staff/credentialing")) {
+  if (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/staff/billing") ||
+    pathname.startsWith("/staff/credentialing")
+  ) {
     return "admin" as const;
   }
 
-  if (pathname.startsWith("/staff/supervision") || pathname.startsWith("/staff/alerts") || pathname.startsWith("/staff/reports")) {
+  if (
+    pathname.startsWith("/staff/supervision") ||
+    pathname.startsWith("/staff/alerts") ||
+    pathname.startsWith("/staff/reports")
+  ) {
     return "supervisor" as const;
   }
 
@@ -176,14 +238,26 @@ function getWorkspaceKind(pathname: string | null) {
     return "therapist" as const;
   }
 
-  if (pathname.startsWith("/patient") || pathname.startsWith("/intake") || pathname.startsWith("/account")) {
+  if (
+    pathname.startsWith("/patient") ||
+    pathname.startsWith("/intake") ||
+    pathname.startsWith("/account")
+  ) {
     return "patient" as const;
   }
 
   return null;
 }
 
-function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
+function NavLink({
+  item,
+  pathname,
+  badgeCount,
+}: {
+  item: NavItem;
+  pathname: string;
+  badgeCount?: number;
+}) {
   const active = isActive(pathname, item.href);
   const Icon = item.icon;
 
@@ -192,12 +266,18 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
       href={item.href}
       className={cn(
         "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        active && "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
+        active &&
+          "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
       )}
       aria-current={active ? "page" : undefined}
     >
       <Icon className="size-4" aria-hidden="true" />
       <span>{item.label}</span>
+      {item.badge === "agentInbox" && badgeCount ? (
+        <span className="ml-0.5 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] leading-none text-destructive-foreground">
+          {badgeCount > 99 ? "99+" : badgeCount}
+        </span>
+      ) : null}
     </Link>
   );
 }
@@ -212,6 +292,19 @@ export function AppNav() {
       ? {
           clerkUserId: user.id,
           workspace: workspaceKind,
+        }
+      : "skip",
+  );
+  const agentInboxCount = useQuery(
+    api.agentEscalations.unreadCount,
+    isLoaded &&
+      isSignedIn &&
+      user?.id &&
+      workspaceKind &&
+      workspaceKind !== "patient"
+      ? {
+          actorClerkUserId: user.id,
+          role: workspaceKind,
         }
       : "skip",
   );
@@ -243,8 +336,12 @@ export function AppNav() {
               <HeartPulse className="size-5" aria-hidden="true" />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold leading-tight">Teletherapy</span>
-              <span className="block truncate text-xs text-muted-foreground">Clinic workspace</span>
+              <span className="block truncate text-sm font-semibold leading-tight">
+                Teletherapy
+              </span>
+              <span className="block truncate text-xs text-muted-foreground">
+                Clinic workspace
+              </span>
             </span>
           </Link>
 
@@ -256,7 +353,8 @@ export function AppNav() {
               href="/settings"
               className={cn(
                 "hidden h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex",
-                pathname === "/settings" && "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
+                pathname === "/settings" &&
+                  "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
               )}
               aria-current={pathname === "/settings" ? "page" : undefined}
             >
@@ -275,7 +373,12 @@ export function AppNav() {
           className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1"
         >
           {navItems.map((item) => (
-            <NavLink key={item.href} item={item} pathname={pathname ?? ""} />
+            <NavLink
+              key={item.href}
+              item={item}
+              pathname={pathname ?? ""}
+              badgeCount={agentInboxCount ?? 0}
+            />
           ))}
         </nav>
       </div>

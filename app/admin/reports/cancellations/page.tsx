@@ -15,6 +15,11 @@ import { api } from "@/convex/_generated/api";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { requireRole } from "@/lib/auth/server";
 
+type CancellationReasonRow = {
+  reason: string;
+  count: number;
+};
+
 export default async function AdminCancellationReportPage({
   searchParams,
 }: {
@@ -76,7 +81,7 @@ export default async function AdminCancellationReportPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {report.rows.map((row) => (
+                    {(report.rows as CancellationReasonRow[]).map((row) => (
                       <tr
                         key={row.reason}
                         className="border-b border-border/70"

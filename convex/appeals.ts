@@ -7,7 +7,9 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import { legacyAnthropicText } from "../lib/anthropic";
+import { closeAgentEscalation } from "./agentEscalationHelpers";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 function isStaff(role: AppRole) {
@@ -82,6 +84,12 @@ export const upsertForDeniedClaim = mutation({
           updatedAt: now,
         });
       }
+      await closeAgentEscalation(ctx, {
+        escalationId: claim.escalationId,
+        actorClerkUserId: args.actorClerkUserId,
+        resolutionNote: "Appeal work item exists for denied claim.",
+        closedAt: now,
+      });
       return { appealId: existing._id };
     }
 
@@ -113,6 +121,12 @@ export const upsertForDeniedClaim = mutation({
 
     await audit(ctx, args.actorClerkUserId, appealId, "created", {
       claimId: claim._id,
+    });
+    await closeAgentEscalation(ctx, {
+      escalationId: claim.escalationId,
+      actorClerkUserId: args.actorClerkUserId,
+      resolutionNote: "Appeal draft created for denied claim.",
+      closedAt: now,
     });
     return { appealId };
   },
@@ -209,7 +223,24 @@ export const listForStaff = query({
           .order("desc")
           .take(limit);
 
-    return rows;
+    return await Promise.all(
+      rows.map(async (appeal) => {
+        const claim = await ctx.db.get(appeal.claimId);
+        const firstChargeId = claim?.chargeIds[0] ?? null;
+        const firstCharge = firstChargeId ? await ctx.db.get(firstChargeId) : null;
+        const patient = firstCharge ? await ctx.db.get(firstCharge.patientId) : null;
+
+        return {
+          ...appeal,
+          claimStatus: claim?.status ?? null,
+          externalClaimId: claim?.externalClaimId ?? null,
+          patientId: firstCharge?.patientId ?? null,
+          patientDisplayName: patient?.displayName ?? "Unknown patient",
+          chargeCount: claim?.chargeIds.length ?? 0,
+          earliestDosUtcMs: claim?.earliestDosUtcMs ?? appeal.dateOfServiceUtcMs ?? null,
+        };
+      }),
+    );
   },
 });
 
@@ -274,31 +305,24 @@ export const generateAppealDraft = action({
       ].join("\n");
 
       try {
-        const res = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-api-key": process.env.ANTHROPIC_API_KEY,
-            "anthropic-version": "2023-06-01",
-          },
-          body: JSON.stringify({
-            model,
-            max_tokens: 700,
-            temperature: 0.2,
-            messages: [{ role: "user", content: prompt }],
-          }),
+        const text = await legacyAnthropicText({
+          workerSlug: "dina",
+          workflowKey: "denials.draft_appeal",
+          promptKey: "legacy.denials.draft_appeal.v1",
+          promptVersion: "appeal_draft_v1",
+          model,
+          systemPrompt:
+            "You draft professional payer appeal letters. Output plain text only.",
+          userContent: prompt,
+          maxTokens: 700,
+          temperature: 0.2,
+          entityType: "appeal",
+          entityId: String(args.appealId),
+          logAction: async (input) =>
+            await ctx.runMutation(internal.agentActions.logAction, input),
         });
-        if (res.ok) {
-          const json = (await res.json()) as unknown;
-          const text =
-            typeof (json as { content?: Array<{ text?: unknown }> })
-              .content?.[0]?.text === "string"
-              ? ((json as { content: Array<{ text: string }> }).content[0]
-                  .text as string)
-              : undefined;
-          if (typeof text === "string" && text.trim().length > 0) {
-            draft = text.trim();
-          }
+        if (text.trim().length > 0) {
+          draft = text.trim();
         }
       } catch {
         // Fallback to baseLetter.

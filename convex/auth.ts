@@ -317,13 +317,15 @@ export const listUsers = query({
 export const setUserRole = mutation({
   args: {
     actorClerkUserId: v.string(),
+    actorDevRole: v.optional(appRole),
     targetClerkUserId: v.string(),
     role: appRole,
   },
   handler: async (ctx, args) => {
     const actor = await findByClerkUserId(ctx, args.actorClerkUserId);
+    const actorRole = args.actorDevRole ?? actor?.role;
 
-    if (actor?.role !== "admin") {
+    if (actorRole !== "admin") {
       throw new Error("Only admins can change user roles.");
     }
 

@@ -336,6 +336,7 @@ export default defineSchema({
     resolvedAt: v.optional(v.number()),
     firstClinicalContactAt: v.optional(v.number()),
     responseTimeMs: v.optional(v.number()),
+    escalationId: v.optional(v.id("agentEscalations")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -386,6 +387,11 @@ export default defineSchema({
     dateOfBirth: v.optional(v.string()),
     email: v.optional(v.string()),
     phone: v.optional(v.string()),
+    addressLine1: v.optional(v.string()),
+    addressLine2: v.optional(v.string()),
+    city: v.optional(v.string()),
+    stateOfResidence: v.optional(v.string()),
+    postalCode: v.optional(v.string()),
     encryptedFirstName: v.optional(v.string()),
     encryptedLastName: v.optional(v.string()),
     encryptedPreferredName: v.optional(v.string()),
@@ -1109,6 +1115,7 @@ export default defineSchema({
     durationMs: v.optional(v.number()),
     // Stored for audit/dispute resolution. Placeholder mock responses should avoid PHI.
     responseJson: v.optional(v.string()),
+    escalationId: v.optional(v.id("agentEscalations")),
     checkedAt: v.number(),
     createdAt: v.number(),
   })
@@ -1316,6 +1323,7 @@ export default defineSchema({
     createdAt: v.number(),
     ackAt: v.optional(v.number()),
     ackByClerkUserId: v.optional(v.string()),
+    escalationId: v.optional(v.id("agentEscalations")),
   })
     .index("by_created_at", ["createdAt"])
     .index("by_kind", ["kind", "createdAt"]),
@@ -1630,6 +1638,7 @@ export default defineSchema({
     dueAt: v.number(),
     sessionDate: v.optional(v.number()),
     signedAt: v.optional(v.number()),
+    escalationId: v.optional(v.id("agentEscalations")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -1888,6 +1897,7 @@ export default defineSchema({
     lastFollowUpAt: v.optional(v.union(v.number(), v.null())),
     createdByClerkUserId: v.string(),
     updatedByClerkUserId: v.string(),
+    escalationId: v.optional(v.id("agentEscalations")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -2213,6 +2223,7 @@ export default defineSchema({
     timeToDecisionMs: v.optional(v.number()),
     supervisorEdited: v.optional(v.boolean()),
     editDeltaChars: v.optional(v.number()),
+    escalationId: v.optional(v.id("agentEscalations")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -2265,6 +2276,7 @@ export default defineSchema({
     // Prior auth linking (when applicable)
     authorizationId: v.optional(v.id("authorizations")),
     authorizationNumber: v.optional(v.string()),
+    holdCodes: v.optional(v.array(v.string())),
 
     // Amounts (placeholder; fee schedule integration comes later)
     expectedReimbursementCents: v.optional(v.number()),
@@ -2313,6 +2325,15 @@ export default defineSchema({
       v.literal("rejected_by_payer"),
       v.literal("paid"),
       v.literal("denied"),
+      v.literal("voided"),
+    ),
+    previousClaimId: v.optional(v.id("claims")),
+    payerSequence: v.optional(
+      v.union(
+        v.literal("primary"),
+        v.literal("secondary"),
+        v.literal("tertiary"),
+      ),
     ),
     clearinghouse: v.string(), // placeholder: "office_ally_mock"
     payerName: v.optional(v.string()),
@@ -2345,6 +2366,7 @@ export default defineSchema({
     denialCodesJson: v.optional(v.string()), // array of { system: "CARC"|"RARC", code, group?, description?, amountCents? }
     denialReasonText: v.optional(v.string()),
     denialReceivedAt: v.optional(v.number()),
+    escalationId: v.optional(v.id("agentEscalations")),
 
     // Submission metadata
     submittedAt: v.optional(v.number()),
@@ -2362,6 +2384,7 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_status", ["status", "updatedAt"])
+    .index("by_previous_claim", ["previousClaimId", "updatedAt"])
     .index("by_payer_status", ["payerName", "status", "updatedAt"])
     .index("by_created_at", ["createdAt"])
     .index("by_submitted_at", ["submittedAt"]),
@@ -2377,6 +2400,25 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_payer", ["payerName", "status", "updatedAt"])
+    .index("by_status", ["status", "updatedAt"]),
+
+  feeScheduleRates: defineTable({
+    payerCategory: v.union(
+      v.literal("medicaid"),
+      v.literal("commercial"),
+      v.literal("self_pay"),
+    ),
+    payerName: v.optional(v.string()),
+    state: v.optional(v.string()),
+    cpt: v.string(),
+    modifiers: v.array(v.string()),
+    rateCents: v.number(),
+    status: v.union(v.literal("active"), v.literal("archived")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_lookup", ["payerCategory", "cpt", "status"])
+    .index("by_payer", ["payerName", "payerCategory", "status"])
     .index("by_status", ["status", "updatedAt"]),
 
   billingScrubRuns: defineTable({
@@ -2407,6 +2449,73 @@ export default defineSchema({
     .index("by_actor", ["actorClerkUserId", "createdAt"])
     .index("by_payer", ["payerName", "createdAt"])
     .index("by_saved_revenue", ["savedRevenueCents", "createdAt"]),
+
+  claimRepairAttempts: defineTable({
+    claimId: v.id("claims"),
+    actorClerkUserId: v.string(),
+    attemptNumber: v.number(),
+    status: v.union(
+      v.literal("clean"),
+      v.literal("repaired_clean"),
+      v.literal("blocked_human_review"),
+      v.literal("unsafe_to_repair"),
+    ),
+    repairAttemptCount: v.number(),
+    repairsApplied: v.array(v.string()),
+    scrubFailureReasons: v.array(v.string()),
+    scrubRunIds: v.array(v.string()),
+    routedToHumanAt: v.optional(v.number()),
+    escalationId: v.optional(v.id("agentEscalations")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_claim", ["claimId", "createdAt"])
+    .index("by_status", ["status", "createdAt"])
+    .index("by_created_at", ["createdAt"]),
+
+  denialReplayOutcomes: defineTable({
+    claimId: v.id("claims"),
+    remittanceLineId: v.optional(v.id("remittanceLines")),
+    appealId: v.optional(v.id("appeals")),
+    escalationId: v.optional(v.id("agentEscalations")),
+    category: v.union(
+      v.literal("eligibility"),
+      v.literal("authorization"),
+      v.literal("coding"),
+      v.literal("documentation"),
+      v.literal("medical_necessity"),
+      v.literal("timely_filing"),
+      v.literal("COB"),
+      v.literal("duplicate"),
+      v.literal("other"),
+    ),
+    recoveryLane: v.union(
+      v.literal("corrected_claim"),
+      v.literal("retro_auth"),
+      v.literal("appeal"),
+      v.literal("patient_responsibility_review"),
+      v.literal("writeoff_review"),
+      v.literal("human_investigation"),
+    ),
+    recommendationSummary: v.string(),
+    recommendedAction: v.string(),
+    humanOnlyReasons: v.array(v.string()),
+    evidencePacketJson: v.string(),
+    status: v.union(
+      v.literal("recommended"),
+      v.literal("task_created"),
+      v.literal("escalated"),
+      v.literal("closed"),
+    ),
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_claim", ["claimId", "createdAt"])
+    .index("by_remittance_line", ["remittanceLineId", "createdAt"])
+    .index("by_category", ["category", "createdAt"])
+    .index("by_recovery_lane", ["recoveryLane", "createdAt"])
+    .index("by_status", ["status", "createdAt"]),
 
   billingScrubWeeklyReports: defineTable({
     windowStartMs: v.number(),
@@ -2461,6 +2570,7 @@ export default defineSchema({
     patientId: v.id("patients"),
     clerkUserId: v.string(),
     statementId: v.optional(v.id("patientStatements")),
+    paymentPlanId: v.optional(v.id("paymentPlans")),
     appointmentId: v.optional(v.id("appointments")),
     kind: v.union(
       v.literal("copay"),
@@ -2578,6 +2688,265 @@ export default defineSchema({
   })
     .index("by_claim", ["claimId", "createdAt"])
     .index("by_created_at", ["createdAt"]),
+
+  clearinghouseTransactions: defineTable({
+    vendor: v.string(),
+    mode: v.union(
+      v.literal("mock"),
+      v.literal("optum_sandbox"),
+      v.literal("stedi_test"),
+      v.literal("availity_demo"),
+      v.literal("production"),
+    ),
+    transactionType: v.union(
+      v.literal("837p"),
+      v.literal("999"),
+      v.literal("277ca"),
+      v.literal("835"),
+      v.literal("validation"),
+      v.literal("status"),
+    ),
+    direction: v.union(v.literal("outbound"), v.literal("inbound")),
+    relatedClaimId: v.optional(v.id("claims")),
+    relatedBatchId: v.optional(v.string()),
+    payloadHash: v.string(),
+    payloadPreview: v.optional(v.string()),
+    responseStatus: v.optional(v.string()),
+    responsePreview: v.optional(v.string()),
+    externalTransactionId: v.optional(v.string()),
+    idempotencyKey: v.string(),
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_claim", ["relatedClaimId", "createdAt"])
+    .index("by_vendor_mode", ["vendor", "mode", "createdAt"])
+    .index("by_external_transaction_id", ["externalTransactionId"])
+    .index("by_created_at", ["createdAt"]),
+
+  claimBatches: defineTable({
+    batchControlNumber: v.string(),
+    mode: v.union(
+      v.literal("mock"),
+      v.literal("optum_sandbox"),
+      v.literal("stedi_test"),
+      v.literal("availity_demo"),
+      v.literal("production"),
+    ),
+    vendor: v.string(),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("generated"),
+      v.literal("submitted"),
+      v.literal("file_accepted"),
+      v.literal("file_rejected"),
+      v.literal("partially_accepted"),
+      v.literal("completed"),
+      v.literal("cancelled"),
+    ),
+    generated837PayloadHash: v.optional(v.string()),
+    generated837PayloadPreview: v.optional(v.string()),
+    submittedAt: v.optional(v.number()),
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status", "updatedAt"])
+    .index("by_vendor_mode", ["vendor", "mode", "createdAt"])
+    .index("by_created_at", ["createdAt"]),
+
+  claimBatchItems: defineTable({
+    batchId: v.id("claimBatches"),
+    claimId: v.id("claims"),
+    externalClaimId: v.string(),
+    itemStatus: v.union(
+      v.literal("queued"),
+      v.literal("generated"),
+      v.literal("submitted"),
+      v.literal("accepted"),
+      v.literal("rejected"),
+      v.literal("paid"),
+      v.literal("denied"),
+      v.literal("cancelled"),
+    ),
+    rejectionCategory: v.optional(v.string()),
+    rejectionReason: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_batch", ["batchId", "createdAt"])
+    .index("by_claim", ["claimId", "createdAt"])
+    .index("by_status", ["itemStatus", "updatedAt"])
+    .index("by_external_claim_id", ["externalClaimId"]),
+
+  claimAcknowledgments: defineTable({
+    claimId: v.optional(v.id("claims")),
+    batchId: v.id("claimBatches"),
+    ackType: v.union(v.literal("999"), v.literal("277ca")),
+    status: v.union(
+      v.literal("accepted"),
+      v.literal("rejected"),
+      v.literal("pending"),
+      v.literal("unknown"),
+    ),
+    rejectionCategory: v.optional(v.string()),
+    rejectionReason: v.optional(v.string()),
+    payerControlNumber: v.optional(v.string()),
+    clearinghouseTraceId: v.optional(v.string()),
+    rawPayloadHash: v.optional(v.string()),
+    payloadPreview: v.optional(v.string()),
+    receivedAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_batch", ["batchId", "createdAt"])
+    .index("by_claim", ["claimId", "createdAt"])
+    .index("by_status", ["status", "createdAt"]),
+
+  remittanceReports: defineTable({
+    vendor: v.string(),
+    mode: v.union(
+      v.literal("mock"),
+      v.literal("optum_sandbox"),
+      v.literal("stedi_test"),
+      v.literal("availity_demo"),
+      v.literal("production"),
+    ),
+    eraTraceId: v.string(),
+    checkOrEftNumber: v.optional(v.string()),
+    payerName: v.optional(v.string()),
+    receivedAt: v.number(),
+    totalPaidCents: v.number(),
+    status: v.union(
+      v.literal("received"),
+      v.literal("parsed"),
+      v.literal("posted"),
+      v.literal("partially_posted"),
+      v.literal("review"),
+    ),
+    rawPayloadHash: v.optional(v.string()),
+    payloadPreview: v.optional(v.string()),
+    createdByClerkUserId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_status", ["status", "createdAt"])
+    .index("by_vendor_mode", ["vendor", "mode", "createdAt"])
+    .index("by_created_at", ["createdAt"]),
+
+  remittanceLines: defineTable({
+    remittanceReportId: v.id("remittanceReports"),
+    claimId: v.optional(v.id("claims")),
+    externalClaimId: v.string(),
+    serviceDate: v.optional(v.string()),
+    cpt: v.optional(v.string()),
+    billedCents: v.number(),
+    allowedCents: v.optional(v.number()),
+    paidCents: v.number(),
+    adjustmentCents: v.optional(v.number()),
+    patientResponsibilityCents: v.optional(v.number()),
+    carcCodes: v.optional(v.array(v.string())),
+    rarcCodes: v.optional(v.array(v.string())),
+    status: v.union(
+      v.literal("paid"),
+      v.literal("partial"),
+      v.literal("denied"),
+      v.literal("cob"),
+      v.literal("overpayment"),
+      v.literal("unmatched"),
+      v.literal("review"),
+    ),
+    createdAt: v.number(),
+  })
+    .index("by_report", ["remittanceReportId", "createdAt"])
+    .index("by_claim", ["claimId", "createdAt"])
+    .index("by_status", ["status", "createdAt"])
+    .index("by_external_claim_id", ["externalClaimId"]),
+
+  clearinghouseReplayScenarios: defineTable({
+    scenarioKey: v.string(),
+    title: v.string(),
+    description: v.string(),
+    mode: v.union(
+      v.literal("mock"),
+      v.literal("optum_sandbox"),
+      v.literal("stedi_test"),
+      v.literal("availity_demo"),
+      v.literal("production"),
+    ),
+    expected999Status: v.union(
+      v.literal("accepted"),
+      v.literal("rejected"),
+      v.literal("pending"),
+      v.literal("unknown"),
+    ),
+    expected277caStatus: v.union(
+      v.literal("accepted"),
+      v.literal("rejected"),
+      v.literal("pending"),
+      v.literal("unknown"),
+    ),
+    expected835Status: v.union(
+      v.literal("paid"),
+      v.literal("partial"),
+      v.literal("denied"),
+      v.literal("cob"),
+      v.literal("overpayment"),
+      v.literal("unmatched"),
+      v.literal("review"),
+    ),
+    active: v.boolean(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_scenario_key", ["scenarioKey"])
+    .index("by_status", ["active", "updatedAt"])
+    .index("by_created_at", ["createdAt"]),
+
+  clearinghouseReplayRuns: defineTable({
+    scenarioKey: v.string(),
+    startedAt: v.number(),
+    completedAt: v.optional(v.number()),
+    status: v.union(
+      v.literal("running"),
+      v.literal("passed"),
+      v.literal("failed"),
+      v.literal("partial"),
+    ),
+    expectedBatchStatus: v.optional(v.string()),
+    actualBatchStatus: v.optional(v.string()),
+    expectedClaimStatus: v.optional(v.string()),
+    actualClaimStatus: v.optional(v.string()),
+    expected999Status: v.optional(v.string()),
+    actual999Status: v.optional(v.string()),
+    expected277caStatus: v.optional(v.string()),
+    actual277caStatus: v.optional(v.string()),
+    expected835Status: v.optional(v.string()),
+    actual835Status: v.optional(v.string()),
+    expectedHumanReview: v.optional(v.string()),
+    actualHumanReview: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    createdByClerkUserId: v.string(),
+  })
+    .index("by_scenario_started", ["scenarioKey", "startedAt"])
+    .index("by_status_started", ["status", "startedAt"])
+    .index("by_created_by_started", ["createdByClerkUserId", "startedAt"])
+    .index("by_started", ["startedAt"]),
+
+  clearinghouseReplayRunSteps: defineTable({
+    replayRunId: v.id("clearinghouseReplayRuns"),
+    stepKey: v.string(),
+    stepLabel: v.string(),
+    expected: v.optional(v.string()),
+    actual: v.optional(v.string()),
+    status: v.union(
+      v.literal("passed"),
+      v.literal("failed"),
+      v.literal("skipped"),
+      v.literal("running"),
+    ),
+    errorMessage: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_run", ["replayRunId", "createdAt"])
+    .index("by_run_step", ["replayRunId", "stepKey"]),
 
   appeals: defineTable({
     claimId: v.id("claims"),
@@ -2710,14 +3079,53 @@ export default defineSchema({
     .index("by_charge", ["chargeId", "createdAt"])
     .index("by_claim", ["claimId", "createdAt"]),
 
+  paymentPostingBatches: defineTable({
+    batchNumber: v.string(),
+    postedDateIso: v.string(),
+    status: v.union(
+      v.literal("open"),
+      v.literal("balanced"),
+      v.literal("closed"),
+    ),
+    totalReceivedCents: v.number(),
+    postedTotalCents: v.number(),
+    differenceCents: v.number(),
+    note: v.optional(v.string()),
+    createdByClerkUserId: v.string(),
+    closedByClerkUserId: v.optional(v.string()),
+    closedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status", "updatedAt"])
+    .index("by_posted_date", ["postedDateIso", "updatedAt"])
+    .index("by_batch_number", ["batchNumber"]),
+
   chargePaymentPostings: defineTable({
+    batchId: v.optional(v.id("paymentPostingBatches")),
     chargeId: v.id("charges"),
     eraServiceLineId: v.optional(v.id("eraServiceLines")),
     postedByClerkUserId: v.string(),
+    source: v.optional(v.union(v.literal("era"), v.literal("manual"))),
     paidCents: v.number(),
     adjustmentCents: v.optional(v.number()),
+    adjustmentReason: v.optional(
+      v.union(
+        v.literal("contractual"),
+        v.literal("bad_debt"),
+        v.literal("small_balance"),
+        v.literal("provider_error"),
+        v.literal("payer_error"),
+        v.literal("timely_filing_lost"),
+      ),
+    ),
+    patientResponsibilityCents: v.optional(v.number()),
+    writeOffCents: v.optional(v.number()),
+    denialCodesJson: v.optional(v.string()),
+    note: v.optional(v.string()),
     postedAt: v.number(),
   })
+    .index("by_batch", ["batchId", "postedAt"])
     .index("by_charge", ["chargeId", "postedAt"])
     .index("by_era_service_line", ["eraServiceLineId", "postedAt"])
     .index("by_posted_at", ["postedAt"]),
@@ -2887,4 +3295,363 @@ export default defineSchema({
   })
     .index("by_resource", ["resourceType", "resourceId"])
     .index("by_created_at", ["createdAt"]),
+
+  leads: defineTable({
+    phone: v.string(),
+    displayName: v.optional(v.string()),
+    source: v.union(v.literal("call"), v.literal("web"), v.literal("referral")),
+    status: v.union(
+      v.literal("new"),
+      v.literal("intake_sent"),
+      v.literal("intake_started"),
+      v.literal("converted"),
+      v.literal("lost"),
+    ),
+    riskFlag: v.optional(
+      v.union(
+        v.literal("green"),
+        v.literal("yellow"),
+        v.literal("red"),
+        v.literal("unknown"),
+      ),
+    ),
+    lastContactedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_phone", ["phone"])
+    .index("by_status_updated", ["status", "updatedAt"]),
+
+  callSessions: defineTable({
+    leadId: v.optional(v.id("leads")),
+    patientId: v.optional(v.id("patients")),
+    channel: v.union(
+      v.literal("retell_inbound"),
+      v.literal("retell_outbound"),
+      v.literal("manual"),
+    ),
+    phone: v.string(),
+    startedAt: v.number(),
+    endedAt: v.optional(v.number()),
+    transcriptStorageId: v.optional(v.id("_storage")),
+    summaryText: v.optional(v.string()),
+    riskClassification: v.union(
+      v.literal("green"),
+      v.literal("yellow"),
+      v.literal("red"),
+      v.literal("unknown"),
+    ),
+    retellCallId: v.optional(v.string()),
+    escalationId: v.optional(v.id("agentEscalations")),
+    createdAt: v.number(),
+  })
+    .index("by_created_at", ["createdAt"])
+    .index("by_phone_created", ["phone", "createdAt"])
+    .index("by_lead_created", ["leadId", "createdAt"]),
+
+  intakeLinks: defineTable({
+    leadId: v.optional(v.id("leads")),
+    patientId: v.optional(v.id("patients")),
+    tokenHash: v.string(),
+    sentVia: v.union(v.literal("sms"), v.literal("email")),
+    sentAt: v.number(),
+    opened: v.boolean(),
+    openedAt: v.optional(v.number()),
+    completedAt: v.optional(v.number()),
+    expiresAt: v.number(),
+  })
+    .index("by_token_hash", ["tokenHash"])
+    .index("by_lead", ["leadId", "sentAt"])
+    .index("by_patient", ["patientId", "sentAt"]),
+
+  communicationEvents: defineTable({
+    entityType: v.string(),
+    entityId: v.string(),
+    channel: v.union(v.literal("sms"), v.literal("email"), v.literal("call")),
+    direction: v.union(v.literal("in"), v.literal("out")),
+    provider: v.string(),
+    providerMessageId: v.optional(v.string()),
+    status: v.union(
+      v.literal("queued"),
+      v.literal("sent"),
+      v.literal("delivered"),
+      v.literal("failed"),
+      v.literal("sandboxed"),
+    ),
+    bodyPreview: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_entity", ["entityType", "entityId", "createdAt"])
+    .index("by_created_at", ["createdAt"]),
+
+  intakeSessions: defineTable({
+    leadId: v.optional(v.id("leads")),
+    patientId: v.optional(v.id("patients")),
+    status: v.union(
+      v.literal("started"),
+      v.literal("abandoned"),
+      v.literal("completed"),
+      v.literal("escalated"),
+    ),
+    currentStepKey: v.string(),
+    channelStarted: v.union(
+      v.literal("voice"),
+      v.literal("sms"),
+      v.literal("web"),
+      v.literal("staff"),
+    ),
+    resumeTokenHash: v.string(),
+    lastActivityAt: v.number(),
+    completedAt: v.optional(v.number()),
+    riskLevel: v.optional(
+      v.union(v.literal("green"), v.literal("yellow"), v.literal("red")),
+    ),
+    escalationId: v.optional(v.id("agentEscalations")),
+    createdByAgentActionId: v.optional(v.id("agentActions")),
+    createdAt: v.number(),
+  })
+    .index("by_resume_token", ["resumeTokenHash"])
+    .index("by_patient_activity", ["patientId", "lastActivityAt"])
+    .index("by_status_activity", ["status", "lastActivityAt"]),
+
+  intakeSteps: defineTable({
+    sessionId: v.id("intakeSessions"),
+    stepKey: v.string(),
+    answerJson: v.string(),
+    validationStatus: v.union(
+      v.literal("valid"),
+      v.literal("needs_retry"),
+      v.literal("needs_review"),
+    ),
+    modelUsed: v.optional(v.string()),
+    confidence: v.optional(v.number()),
+    submittedAt: v.number(),
+  })
+    .index("by_session", ["sessionId", "submittedAt"])
+    .index("by_session_step", ["sessionId", "stepKey"]),
+
+  agentWorkers: defineTable({
+    slug: v.string(),
+    displayName: v.string(),
+    role: v.string(),
+    status: v.union(
+      v.literal("inactive"),
+      v.literal("shadow"),
+      v.literal("draft"),
+      v.literal("assist"),
+      v.literal("approval"),
+      v.literal("autopilot_sampling"),
+    ),
+    allowedToolSlugs: v.array(v.string()),
+    forbiddenActions: v.array(v.string()),
+    ownerClerkUserId: v.string(),
+    costCeilingCentsDaily: v.optional(v.number()),
+    activePromptVersionKey: v.optional(v.string()),
+    activeModel: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_slug", ["slug"])
+    .index("by_status", ["status"]),
+
+  agentTools: defineTable({
+    slug: v.string(),
+    workerSlugs: v.array(v.string()),
+    inputSchemaJson: v.string(),
+    outputSchemaJson: v.string(),
+    sideEffectType: v.union(
+      v.literal("none"),
+      v.literal("notify"),
+      v.literal("write"),
+      v.literal("external_call"),
+      v.literal("financial"),
+      v.literal("clinical"),
+    ),
+    requiresApproval: v.boolean(),
+    permissionScope: v.string(),
+    status: v.union(
+      v.literal("active"),
+      v.literal("disabled"),
+      v.literal("deprecated"),
+    ),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_slug", ["slug"]),
+
+  agentPrompts: defineTable({
+    key: v.string(),
+    workerSlug: v.string(),
+    version: v.string(),
+    systemPromptRef: v.string(),
+    outputShape: v.optional(v.string()),
+    changelog: v.optional(v.string()),
+    approvedByClerkUserId: v.optional(v.string()),
+    approvedAt: v.optional(v.number()),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("active"),
+      v.literal("retired"),
+    ),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_worker", ["workerSlug", "status"]),
+
+  agentActions: defineTable({
+    workerSlug: v.string(),
+    workflowKey: v.string(),
+    actionType: v.string(),
+    toolSlug: v.optional(v.string()),
+    promptKey: v.optional(v.string()),
+    promptVersion: v.optional(v.string()),
+    model: v.optional(v.string()),
+    inputTokens: v.optional(v.number()),
+    outputTokens: v.optional(v.number()),
+    cachedInputTokens: v.optional(v.number()),
+    latencyMs: v.optional(v.number()),
+    costCents: v.number(),
+    confidence: v.optional(v.number()),
+    outcome: v.union(
+      v.literal("ok"),
+      v.literal("error"),
+      v.literal("escalated"),
+      v.literal("skipped"),
+    ),
+    errorMessage: v.optional(v.string()),
+    entityType: v.optional(v.string()),
+    entityId: v.optional(v.string()),
+    inputHash: v.optional(v.string()),
+    outputHash: v.optional(v.string()),
+    outputSummary: v.optional(v.string()),
+    escalationId: v.optional(v.id("agentEscalations")),
+    humanReviewClerkUserId: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_worker_created", ["workerSlug", "createdAt"])
+    .index("by_workflow_created", ["workflowKey", "createdAt"])
+    .index("by_entity", ["entityType", "entityId"])
+    .index("by_outcome_created", ["outcome", "createdAt"]),
+
+  agentCost: defineTable({
+    workerSlug: v.string(),
+    workflowKey: v.string(),
+    entityType: v.optional(v.string()),
+    entityId: v.optional(v.string()),
+    model: v.optional(v.string()),
+    vendor: v.optional(v.string()),
+    actionId: v.optional(v.id("agentActions")),
+    costCents: v.number(),
+    latencyMs: v.optional(v.number()),
+    inputUnits: v.optional(v.number()),
+    outputUnits: v.optional(v.number()),
+    outcome: v.union(
+      v.literal("success"),
+      v.literal("failed"),
+      v.literal("escalated"),
+      v.literal("human_review"),
+      v.literal("avoided"),
+    ),
+    createdAt: v.number(),
+  })
+    .index("by_worker_created", ["workerSlug", "createdAt"])
+    .index("by_workflow_created", ["workflowKey", "createdAt"])
+    .index("by_entity", ["entityType", "entityId", "createdAt"])
+    .index("by_model_vendor", ["vendor", "model", "createdAt"])
+    .index("by_outcome_created", ["outcome", "createdAt"])
+    .index("by_action", ["actionId"]),
+
+  agentEscalations: defineTable({
+    workerSlug: v.string(),
+    workflowKey: v.string(),
+    entityType: v.string(),
+    entityId: v.string(),
+    riskClass: v.union(
+      v.literal("clinical"),
+      v.literal("identity"),
+      v.literal("billing"),
+      v.literal("coverage"),
+      v.literal("legal"),
+      v.literal("technical"),
+      v.literal("compliance"),
+    ),
+    urgency: v.union(
+      v.literal("routine"),
+      v.literal("same_day"),
+      v.literal("urgent"),
+    ),
+    summary: v.string(),
+    evidenceJson: v.string(),
+    recommendedAction: v.string(),
+    status: v.union(
+      v.literal("open"),
+      v.literal("in_review"),
+      v.literal("approved"),
+      v.literal("edited"),
+      v.literal("rejected"),
+      v.literal("escalated"),
+      v.literal("closed"),
+    ),
+    assignedRole: v.string(),
+    assignedClerkUserId: v.optional(v.string()),
+    resolvedByClerkUserId: v.optional(v.string()),
+    resolutionNote: v.optional(v.string()),
+    resolvedAt: v.optional(v.number()),
+    dueAt: v.optional(v.number()),
+    sourceAlertRef: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status_due", ["status", "dueAt"])
+    .index("by_assigned_status", ["assignedClerkUserId", "status"])
+    .index("by_entity", ["entityType", "entityId"])
+    .index("by_worker_status", ["workerSlug", "status"])
+    .index("by_role_status", ["assignedRole", "status", "createdAt"]),
+
+  memoryEpisodic: defineTable({
+    entityType: v.string(),
+    entityId: v.string(),
+    workerSlug: v.string(),
+    workflowKey: v.string(),
+    eventType: v.string(),
+    summary: v.string(),
+    sourceRefsJson: v.string(),
+    occurredAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_entity_occurred", ["entityType", "entityId", "occurredAt"])
+    .index("by_worker_occurred", ["workerSlug", "occurredAt"]),
+
+  memorySemantic: defineTable({
+    entityType: v.string(),
+    entityId: v.string(),
+    factKey: v.string(),
+    factValue: v.string(),
+    confidence: v.number(),
+    source: v.string(),
+    verifiedByClerkUserId: v.optional(v.string()),
+    verifiedAt: v.optional(v.number()),
+    supersedesId: v.optional(v.id("memorySemantic")),
+    status: v.union(v.literal("active"), v.literal("retired")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_entity_key", ["entityType", "entityId", "factKey"])
+    .index("by_status", ["status", "updatedAt"]),
+
+  memoryProcedural: defineTable({
+    workflowKey: v.string(),
+    scopeKey: v.string(),
+    ruleText: v.string(),
+    inputsJson: v.optional(v.string()),
+    ownerRole: v.string(),
+    version: v.string(),
+    effectiveAt: v.number(),
+    expiresAt: v.optional(v.number()),
+    status: v.union(v.literal("active"), v.literal("retired")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_workflow_scope", ["workflowKey", "scopeKey", "status"])
+    .index("by_status", ["status", "effectiveAt"]),
 });

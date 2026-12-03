@@ -9,7 +9,7 @@ import { getCurrentRole } from "@/lib/auth/server";
 import { appRoles, type AppRole } from "@/lib/auth/roles";
 
 function destinationFor(role: AppRole) {
-  if (role === "admin") return "/staff/billing/ar";
+  if (role === "admin") return "/admin";
   if (role === "patient") return "/account";
   return "/staff";
 }

@@ -56,10 +56,13 @@ export default async function ProviderCredentialingPage({
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
-              <Link href="/staff/credentialing">Credentialing</Link>
+              <Link href="/staff/credentialing">Credentialing list</Link>
             </Button>
             <Button asChild variant="outline">
-              <Link href="/staff">Staff</Link>
+              <Link href="/staff/billing/scrub">Billing Bot</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/staff">Staff dashboard</Link>
             </Button>
           </div>
         </div>

@@ -8,12 +8,34 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import {
+  PHI_PREAMBLE,
+  instrumentedMessage,
+} from "../lib/anthropic";
+import {
+  buildUserContent,
+  PROMPT_KEY,
+  PROMPT_MODEL,
+  PROMPT_VERSION,
+  SYSTEM_PROMPT,
+} from "../lib/anthropic/billing/review";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 
 function isStaff(role: AppRole) {
   return role === "therapist" || role === "supervisor" || role === "admin";
 }
+
+function effectiveStaffRole(actorRole: AppRole, devRole?: AppRole) {
+  return devRole && isStaff(devRole) ? devRole : actorRole;
+}
+
+const appRole = v.union(
+  v.literal("patient"),
+  v.literal("therapist"),
+  v.literal("supervisor"),
+  v.literal("admin"),
+);
 
 async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
   return await ctx.db
@@ -240,77 +262,113 @@ function deterministicScrub(args: {
 }
 
 async function callClaudeScrub(args: {
+  ctx: MutationCtx;
   payerName: string | null;
   rulesJson: string | null;
   denialSummaryJson: string | null;
   chargesJson: string;
+  entityId: string;
 }) {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) throw new Error("ANTHROPIC_API_KEY is not set.");
-  if (!baaConfirmed()) throw new Error("Anthropic BAA not confirmed.");
+  const worker = await args.ctx.db
+    .query("agentWorkers")
+    .withIndex("by_slug", (q) => q.eq("slug", "clara"))
+    .unique();
+  if (!worker || worker.status === "inactive") {
+    await logAgentAction(args.ctx, {
+      workerSlug: "clara",
+      workflowKey: "billing.review",
+      actionType: "skip",
+      promptKey: PROMPT_KEY,
+      promptVersion: PROMPT_VERSION,
+      model: worker?.activeModel ?? PROMPT_MODEL,
+      outcome: "skipped",
+      errorMessage: worker ? "worker inactive" : "worker not found",
+      entityType: "chargeBatch",
+      entityId: args.entityId,
+    });
+    return { model: worker?.activeModel ?? PROMPT_MODEL, text: "[]" };
+  }
+
+  const activePrompt = await args.ctx.db
+    .query("agentPrompts")
+    .withIndex("by_key", (q) => q.eq("key", PROMPT_KEY))
+    .first();
+  if (!activePrompt || activePrompt.status !== "active") {
+    throw new Error("Active billing review prompt not found.");
+  }
 
   const model =
-    process.env.ANTHROPIC_BILLING_SCRUB_MODEL ?? "claude-3-5-sonnet-latest";
+    process.env.ANTHROPIC_BILLING_SCRUB_MODEL ??
+    worker.activeModel ??
+    PROMPT_MODEL;
 
-  const prompt = [
-    "You are BillingBot, a behavioral health claims scrubber for US outpatient psychotherapy claims.",
-    "",
-    "Goal: Identify issues that will likely cause denials or clearinghouse rejections BEFORE submission.",
-    "",
-    "Rules to apply (general):",
-    "- Telehealth psychotherapy typically requires modifier 95 on the CPT.",
-    "- Telehealth POS should be 10 (patient home) or 02 (other telehealth).",
-    "- Claims usually require at least one ICD-10 diagnosis code; behavioral health often starts with F-codes (but do not enforce F-code as absolute).",
-    "- Flag mismatched diagnosis-to-CPT relationships when the combination is implausible for behavioral health therapy (e.g. somatic-only diagnosis with psychotherapy CPT) as a WARNING, not a blocker.",
-    "- Flag timely filing risks based on age of DOS and payer idiosyncrasies if provided.",
-    "",
-    "Output format: return ONLY valid JSON as an array of objects.",
-    "Each object MUST have: severity ('blocker'|'warning'), code (short), message (human readable), and may include chargeId and suggestedFix.",
-    "Do NOT include any prose outside JSON.",
-    "",
-    `Payer: ${args.payerName ?? "Unknown"}`,
-    args.rulesJson
-      ? `PayerRulesJson: ${args.rulesJson}`
-      : "PayerRulesJson: null",
-    args.denialSummaryJson
-      ? `RecentDenialSummaryJson: ${args.denialSummaryJson}`
-      : "RecentDenialSummaryJson: null",
-    `ChargesJson: ${args.chargesJson}`,
-  ].join("\n");
-
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": key,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: 900,
-      temperature: 0,
-      messages: [{ role: "user", content: prompt }],
-    }),
+  const result = await instrumentedMessage({
+    workerSlug: "clara",
+    workflowKey: "billing.review",
+    promptKey: PROMPT_KEY,
+    promptVersion: PROMPT_VERSION,
+    model,
+    systemPrompt: `${PHI_PREAMBLE}\n\n${SYSTEM_PROMPT}`,
+    userContent: buildUserContent(args),
+    maxTokens: 900,
+    temperature: 0,
+    entityType: "chargeBatch",
+    entityId: args.entityId,
+    logAction: async (input) => await logAgentAction(args.ctx, input),
   });
 
-  if (!resp.ok) throw new Error(`Anthropic request failed (${resp.status}).`);
-  const body = (await resp.json()) as {
-    content?: Array<{ type: string; text?: string }>;
-  };
-  const content = body.content?.find((p) => p.type === "text")?.text;
-  if (typeof content !== "string")
-    throw new Error("Anthropic response missing text.");
+  if (!result.text) throw new Error("Anthropic response missing text.");
+  return { model, text: result.text };
+}
 
-  return { model, text: content };
+async function logAgentAction(
+  ctx: MutationCtx,
+  input: {
+    workerSlug: string;
+    workflowKey: string;
+    actionType: string;
+    toolSlug?: string;
+    promptKey?: string;
+    promptVersion?: string;
+    model?: string;
+    inputTokens?: number;
+    outputTokens?: number;
+    cachedInputTokens?: number;
+    latencyMs?: number;
+    costCents?: number;
+    confidence?: number;
+    outcome: "ok" | "error" | "escalated" | "skipped";
+    errorMessage?: string;
+    entityType?: string;
+    entityId?: string;
+    inputHash?: string;
+    outputHash?: string;
+    outputSummary?: string;
+    escalationId?: Id<"agentEscalations">;
+    humanReviewClerkUserId?: string;
+  },
+) {
+  return await ctx.db.insert("agentActions", {
+    ...input,
+    costCents: input.actionType === "model_call" ? (input.costCents ?? 0) : 0,
+    createdAt: Date.now(),
+  });
 }
 
 export const listApprovedChargesForStaff = query({
-  args: { actorClerkUserId: v.string(), limit: v.optional(v.number()) },
+  args: {
+    actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
+    limit: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    if (!isStaff(actor.role as AppRole))
-      throw new ConvexError("Not authorized.");
+    const effectiveRole = effectiveStaffRole(
+      actor.role as AppRole,
+      args.devRole,
+    );
+    if (!isStaff(effectiveRole)) throw new ConvexError("Not authorized.");
 
     const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 50)));
     const rows = await ctx.db
@@ -321,7 +379,26 @@ export const listApprovedChargesForStaff = query({
       .order("desc")
       .take(limit);
 
-    return rows;
+    const therapists = await Promise.all(
+      Array.from(new Set(rows.map((row) => String(row.therapistId)))).map(
+        async (therapistId) => {
+          const row = await ctx.db.get(therapistId as Id<"therapists">);
+          return { therapistId, row };
+        },
+      ),
+    );
+    const therapistById = new Map(
+      therapists.map((therapist) => [therapist.therapistId, therapist.row]),
+    );
+
+    return rows.map((row) => {
+      const therapist = therapistById.get(String(row.therapistId));
+      return {
+        ...row,
+        therapistDisplayName: therapist?.displayName ?? "Unknown provider",
+        therapistEmail: therapist?.email ?? null,
+      };
+    });
   },
 });
 
@@ -380,6 +457,7 @@ export const upsertPayerScrubRules = mutation({
 export const runScrub = mutation({
   args: {
     actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
     chargeIds: v.array(v.id("charges")),
     payerName: v.optional(v.string()),
     payerCategory: v.optional(
@@ -392,14 +470,18 @@ export const runScrub = mutation({
       ),
     ),
     allowAi: v.optional(v.boolean()),
+    allowSyntheticReplayStatuses: v.optional(v.boolean()),
     overridden: v.optional(v.boolean()),
     overrideReason: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) throw new ConvexError("Not authorized.");
-    if (!isStaff(actor.role as AppRole))
-      throw new ConvexError("Not authorized.");
+    const effectiveRole = effectiveStaffRole(
+      actor.role as AppRole,
+      args.devRole,
+    );
+    if (!isStaff(effectiveRole)) throw new ConvexError("Not authorized.");
 
     const chargeIds = Array.from(new Set(args.chargeIds));
     if (chargeIds.length === 0) throw new ConvexError("No charges selected.");
@@ -407,12 +489,31 @@ export const runScrub = mutation({
     const charges = await Promise.all(
       chargeIds.map(async (id) => ({ id, row: await ctx.db.get(id) })),
     );
-    const approved = charges
-      .filter(
-        (c) =>
-          c.row && (c.row.status === "approved" || c.row.status === "draft"),
-      )
-      .map((c) => c.row!);
+    const active = charges.filter((c) => c.row).map((c) => c.row!);
+    let syntheticReplayChargeIds = new Set<string>();
+    if (args.allowSyntheticReplayStatuses) {
+      const selectedChargeIds = new Set(chargeIds.map((id) => String(id)));
+      const syntheticClaims = (
+        await ctx.db
+          .query("claims")
+          .withIndex("by_created_at", (q) => q.gte("createdAt", 0))
+          .order("desc")
+          .take(500)
+      ).filter((claim) => claim.externalClaimId?.startsWith("synth-"));
+      syntheticReplayChargeIds = new Set(
+        syntheticClaims.flatMap((claim) =>
+          claim.chargeIds
+            .map((chargeId) => String(chargeId))
+            .filter((chargeId) => selectedChargeIds.has(chargeId)),
+        ),
+      );
+    }
+    const approved = active.filter(
+      (charge) =>
+        charge.status === "approved" ||
+        charge.status === "draft" ||
+        syntheticReplayChargeIds.has(String(charge._id)),
+    );
     if (approved.length === 0)
       throw new ConvexError("No eligible charges found.");
 
@@ -499,6 +600,7 @@ export const runScrub = mutation({
       aiEnabled = true;
       try {
         const ai = await callClaudeScrub({
+          ctx,
           payerName,
           rulesJson: payerRules?.rulesJson ?? null,
           denialSummaryJson: denialSummary
@@ -516,6 +618,7 @@ export const runScrub = mutation({
               patientAtHome: c.patientAtHome,
             })),
           ).slice(0, 12000),
+          entityId: chargeIds.map(String).join(",").slice(0, 500),
         });
         aiModel = ai.model;
         const aiFindings = safeJsonParseArray(ai.text);
@@ -591,12 +694,19 @@ export const runScrub = mutation({
 });
 
 export const getRecentRunsForStaff = query({
-  args: { actorClerkUserId: v.string(), limit: v.optional(v.number()) },
+  args: {
+    actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
+    limit: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    if (!isStaff(actor.role as AppRole))
-      throw new ConvexError("Not authorized.");
+    const effectiveRole = effectiveStaffRole(
+      actor.role as AppRole,
+      args.devRole,
+    );
+    if (!isStaff(effectiveRole)) throw new ConvexError("Not authorized.");
 
     const limit = Math.max(1, Math.min(100, Math.floor(args.limit ?? 25)));
     return await ctx.db
@@ -608,12 +718,19 @@ export const getRecentRunsForStaff = query({
 });
 
 export const getImpactReport = query({
-  args: { actorClerkUserId: v.string(), days: v.optional(v.number()) },
+  args: {
+    actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
+    days: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return null;
-    if (!isStaff(actor.role as AppRole))
-      throw new ConvexError("Not authorized.");
+    const effectiveRole = effectiveStaffRole(
+      actor.role as AppRole,
+      args.devRole,
+    );
+    if (!isStaff(effectiveRole)) throw new ConvexError("Not authorized.");
 
     const days = Math.max(1, Math.min(60, Math.floor(args.days ?? 7)));
     const since = Date.now() - days * 24 * 60 * 60 * 1000;

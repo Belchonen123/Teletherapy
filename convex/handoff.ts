@@ -7,8 +7,9 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { legacyAnthropicText } from "../lib/anthropic";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 
@@ -359,8 +360,6 @@ export const generateRecapDraft = action({
       .slice(-80);
     const transcript = raw.join("\n").slice(0, 12_000);
 
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) throw new ConvexError("Missing ANTHROPIC_API_KEY.");
     const model =
       process.env.ANTHROPIC_HANDOFF_MODEL ?? "claude-3-5-sonnet-latest";
 
@@ -375,29 +374,20 @@ export const generateRecapDraft = action({
       "Transcript excerpt:\n" +
       transcript;
 
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "anthropic-version": "2023-06-01",
-        "x-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 600,
-        temperature: 0.4,
-        messages: [{ role: "user", content: prompt }],
-      }),
+    const text = await legacyAnthropicText({
+      workerSlug: "scribe",
+      workflowKey: "handoff.recap_draft",
+      promptKey: "legacy.handoff.recap_draft.v1",
+      promptVersion: "handoff_recap_v1",
+      model,
+      userContent: prompt,
+      maxTokens: 600,
+      temperature: 0.4,
+      entityType: "session",
+      entityId: String(args.sessionId),
+      logAction: async (input) =>
+        await ctx.runMutation(internal.agentActions.logAction, input),
     });
-    if (!resp.ok) throw new ConvexError("AI recap draft failed.");
-    type AnthropicText = { type: "text"; text: string };
-    type AnthropicResp = { content?: AnthropicText[] };
-    const body = (await resp.json()) as AnthropicResp;
-    const text =
-      body.content
-        ?.map((p) => p.text)
-        .join("\n")
-        .trim() ?? "";
     return { draft: text.slice(0, 4000) };
   },
 });

@@ -15,6 +15,22 @@ function isStaff(role: AppRole) {
   return role === "therapist" || role === "supervisor" || role === "admin";
 }
 
+function patientDisplayName(patient?: Doc<"patients"> | null) {
+  const raw = patient?.displayName?.trim();
+  if (raw && raw !== "Encrypted patient intake") {
+    return raw;
+  }
+  if (patient?.dateOfBirth) {
+    return `Patient DOB ${patient.dateOfBirth}`;
+  }
+  return "Patient demographics needed";
+}
+
+function patientDemographicsMissing(patient?: Doc<"patients"> | null) {
+  const raw = patient?.displayName?.trim();
+  return !raw || raw === "Encrypted patient intake";
+}
+
 async function getAppUser(ctx: QueryCtx | MutationCtx, clerkUserId: string) {
   return await ctx.db
     .query("appUsers")
@@ -226,7 +242,9 @@ export const getDayForTherapist = query({
           return {
             appointmentId: a._id,
             patientId: a.patientId,
-            patientDisplayName: p?.displayName ?? "Patient",
+            patientDisplayName: patientDisplayName(p),
+            patientDateOfBirth: p?.dateOfBirth ?? null,
+            patientDemographicsMissing: patientDemographicsMissing(p),
             startsAt: a.startsAt,
             endsAt: a.endsAt,
             visitType: a.visitType,
@@ -291,7 +309,9 @@ export const getPrepForAppointment = query({
       .unique();
 
     return {
-      patientDisplayName: patient.displayName ?? "Patient",
+      patientDisplayName: patientDisplayName(patient),
+      patientDateOfBirth: patient.dateOfBirth ?? null,
+      patientDemographicsMissing: patientDemographicsMissing(patient),
       stats: {
         noShowCount: stats?.noShowCount ?? 0,
         lateCancelCount: stats?.lateCancelCount ?? 0,

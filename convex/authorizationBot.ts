@@ -12,6 +12,22 @@ import {
 } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
+import {
+  PHI_PREAMBLE,
+  instrumentedMessage,
+} from "../lib/anthropic";
+import {
+  closeAgentEscalation,
+  createAgentEscalation,
+} from "./agentEscalationHelpers";
+import {
+  buildUserContent,
+  parseOutput,
+  PROMPT_KEY,
+  PROMPT_MODEL,
+  PROMPT_VERSION,
+  SYSTEM_PROMPT,
+} from "../lib/anthropic/billing/prior-auth-narrative";
 
 // Crypto usage requires Convex Node runtime. This file must stay non-Node so it can
 // define queries/mutations. Prior auth narrative encryption is a follow-up hardening
@@ -19,8 +35,6 @@ import { internal } from "./_generated/api";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 type AuthPacketChannel = "fax" | "portal" | "manual";
-
-const PROMPT_VERSION = "prior_auth_v1_2026-05-07";
 
 function isStaff(role: AppRole) {
   return role === "therapist" || role === "supervisor" || role === "admin";
@@ -143,6 +157,8 @@ async function loadGoalTitles(
 }
 
 async function generateAiMedicalNecessity(args: {
+  ctx: MutationCtx;
+  patientId: Id<"patients">;
   state: string;
   payerName: string;
   diagnoses: Array<{
@@ -158,102 +174,120 @@ async function generateAiMedicalNecessity(args: {
     completedAt: number;
   }>;
 }) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  const baaOk = process.env.ANTHROPIC_BAA_CONFIRMED === "true";
-  if (!apiKey || apiKey.includes("<") || !baaOk) {
-    return {
-      usedAi: false as const,
-      medicalNecessity: defaultMedicalNecessityTemplate({
-        state: args.state,
-        payerName: args.payerName,
-      }),
-    };
-  }
-
-  const model = process.env.ANTHROPIC_AUTH_MODEL ?? "claude-3-5-sonnet-latest";
-  const payload = {
-    model,
-    max_tokens: 900,
-    temperature: 0.2,
-    system:
-      "You draft prior authorization medical necessity narratives. Output ONLY valid JSON. Include only info provided. Do not add new diagnoses, medications, or events. Keep language clinical, concise, and payer-friendly.",
-    messages: [
-      {
-        role: "user",
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({
-              promptVersion: PROMPT_VERSION,
-              instructions: {
-                output: {
-                  shape: "{ medicalNecessity: string }",
-                  rules: [
-                    "Use the patient's diagnoses, treatment goals, and progress snapshot only.",
-                    "Do not include psychotherapy note details or verbatim session transcript content.",
-                    "Do not hallucinate: if info is missing, state it as 'not available in the provided record snapshot'.",
-                    "Mention state and payer requirements as generic framing, not as legal advice.",
-                  ],
-                },
-              },
-              state: args.state,
-              payerName: args.payerName,
-              diagnoses: args.diagnoses,
-              treatmentGoals: args.goalTitles,
-              progressSnapshot: args.progress,
-            }),
-          },
-        ],
-      },
-    ],
-  };
-
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(payload),
+  const fallback = () => ({
+    usedAi: false as const,
+    medicalNecessity: defaultMedicalNecessityTemplate({
+      state: args.state,
+      payerName: args.payerName,
+    }),
   });
-  if (!resp.ok) {
-    return {
-      usedAi: false as const,
-      medicalNecessity: defaultMedicalNecessityTemplate({
-        state: args.state,
-        payerName: args.payerName,
-      }),
-    };
+
+  const worker = await args.ctx.db
+    .query("agentWorkers")
+    .withIndex("by_slug", (q) => q.eq("slug", "clara"))
+    .unique();
+  if (!worker || worker.status === "inactive") {
+    await logAgentAction(args.ctx, {
+      workerSlug: "clara",
+      workflowKey: "prior_auth.draft_narrative",
+      actionType: "skip",
+      promptKey: PROMPT_KEY,
+      promptVersion: PROMPT_VERSION,
+      model: worker?.activeModel ?? PROMPT_MODEL,
+      outcome: "skipped",
+      errorMessage: worker ? "worker inactive" : "worker not found",
+      entityType: "patient",
+      entityId: String(args.patientId),
+    });
+    return fallback();
   }
 
-  type AnthropicTextPart = { type: "text"; text: string };
-  type AnthropicResp = { content?: AnthropicTextPart[] };
-  const body = (await resp.json()) as AnthropicResp;
-  const text = body.content?.find((p) => p.type === "text")?.text;
-  if (!text) {
-    return {
-      usedAi: false as const,
-      medicalNecessity: defaultMedicalNecessityTemplate({
-        state: args.state,
-        payerName: args.payerName,
-      }),
-    };
+  const activePrompt = await args.ctx.db
+    .query("agentPrompts")
+    .withIndex("by_key", (q) => q.eq("key", PROMPT_KEY))
+    .first();
+  if (!activePrompt || activePrompt.status !== "active") {
+    throw new ConvexError("Active prior auth prompt not found.");
   }
+
+  const model =
+    process.env.ANTHROPIC_AUTH_MODEL ?? worker.activeModel ?? PROMPT_MODEL;
+  const result = await instrumentedMessage({
+    workerSlug: "clara",
+    workflowKey: "prior_auth.draft_narrative",
+    promptKey: PROMPT_KEY,
+    promptVersion: PROMPT_VERSION,
+    model,
+    systemPrompt: `${PHI_PREAMBLE}\n\n${SYSTEM_PROMPT}`,
+    userContent: buildUserContent(args),
+    maxTokens: 900,
+    temperature: 0.2,
+    entityType: "patient",
+    entityId: String(args.patientId),
+    logAction: async (input) => await logAgentAction(args.ctx, input),
+  });
+
+  if (!result.text) {
+    return fallback();
+  }
+
   try {
-    const parsed = JSON.parse(text) as { medicalNecessity?: string };
-    const out = String(parsed.medicalNecessity ?? "").trim();
+    const parsed = parseOutput(result.text);
+    const out = parsed.medicalNecessity.trim();
     if (!out) throw new Error("empty");
     return { usedAi: true as const, medicalNecessity: out.slice(0, 5000) };
-  } catch {
+  } catch (err) {
+    await logAgentAction(args.ctx, {
+      workerSlug: "clara",
+      workflowKey: "prior_auth.draft_narrative",
+      actionType: "parse_error",
+      promptKey: PROMPT_KEY,
+      promptVersion: PROMPT_VERSION,
+      model,
+      outcome: "error",
+      errorMessage:
+        err instanceof Error ? err.message : "Prior auth parse failed.",
+      entityType: "patient",
+      entityId: String(args.patientId),
+    });
     return {
-      usedAi: false as const,
-      medicalNecessity: defaultMedicalNecessityTemplate({
-        state: args.state,
-        payerName: args.payerName,
-      }),
+      ...fallback(),
     };
   }
+}
+
+async function logAgentAction(
+  ctx: MutationCtx,
+  input: {
+    workerSlug: string;
+    workflowKey: string;
+    actionType: string;
+    toolSlug?: string;
+    promptKey?: string;
+    promptVersion?: string;
+    model?: string;
+    inputTokens?: number;
+    outputTokens?: number;
+    cachedInputTokens?: number;
+    latencyMs?: number;
+    costCents?: number;
+    confidence?: number;
+    outcome: "ok" | "error" | "escalated" | "skipped";
+    errorMessage?: string;
+    entityType?: string;
+    entityId?: string;
+    inputHash?: string;
+    outputHash?: string;
+    outputSummary?: string;
+    escalationId?: Id<"agentEscalations">;
+    humanReviewClerkUserId?: string;
+  },
+) {
+  return await ctx.db.insert("agentActions", {
+    ...input,
+    costCents: input.actionType === "model_call" ? (input.costCents ?? 0) : 0,
+    createdAt: Date.now(),
+  });
 }
 
 export const draftPacketForAuthorization = mutation({
@@ -282,6 +316,8 @@ export const draftPacketForAuthorization = mutation({
     const progress = await loadProgressSnapshot(ctx, auth.patientId);
 
     const ai = await generateAiMedicalNecessity({
+      ctx,
+      patientId: auth.patientId,
       state,
       payerName: auth.payerName,
       diagnoses,
@@ -315,6 +351,32 @@ export const draftPacketForAuthorization = mutation({
       createdAt: now,
       updatedAt: now,
     });
+
+    const escalationId = await createAgentEscalation(ctx, {
+      workerSlug: "clara",
+      workflowKey: "prior_auth.clinician_signoff",
+      entityType: "patient",
+      entityId: String(auth.patientId),
+      riskClass: "clinical",
+      urgency: "same_day",
+      summary: "Prior authorization packet awaiting clinician sign-off",
+      evidenceJson: JSON.stringify({
+        packetId: String(packetId),
+        authorizationId: String(auth._id),
+        patientId: String(auth.patientId),
+        payerName: auth.payerName,
+        state,
+        submissionChannel: args.submissionChannel ?? "manual",
+        aiUsed: ai.usedAi,
+      }),
+      recommendedAction:
+        "Review the medical necessity draft and packet details before submission.",
+      assignedRole: "therapist",
+      dueAt: now + 48 * 60 * 60 * 1000,
+      sourceAlertRef: `priorAuthPackets:${String(packetId)}`,
+      createdAt: now,
+    });
+    await ctx.db.patch(packetId, { escalationId, updatedAt: now });
 
     await ctx.scheduler.runAfter(
       0,
@@ -438,6 +500,12 @@ export const markPacketSubmitted = mutation({
       eventType: "submitted",
       note: args.note?.trim().slice(0, 2000) ?? null,
       createdAt: now,
+    });
+    await closeAgentEscalation(ctx, {
+      escalationId: packet.escalationId,
+      actorClerkUserId: args.actorClerkUserId,
+      resolutionNote: "Prior authorization packet submitted after review.",
+      closedAt: now,
     });
     return { ok: true };
   },

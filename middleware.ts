@@ -80,7 +80,11 @@ function getEffectiveRole(req: NextRequest, claims: unknown) {
   const publicMetadata =
     typeof claims === "object" && claims !== null && "publicMetadata" in claims
       ? (claims as { publicMetadata?: { role?: unknown } }).publicMetadata
-      : undefined;
+      : typeof claims === "object" &&
+          claims !== null &&
+          "public_metadata" in claims
+        ? (claims as { public_metadata?: { role?: unknown } }).public_metadata
+        : undefined;
 
   return normalizeRole(publicMetadata?.role);
 }

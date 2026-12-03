@@ -1,5 +1,19 @@
 import { ConvexError, v } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+
+function patientDisplayName(patient?: Doc<"patients"> | null) {
+  const raw = patient?.displayName?.trim();
+  if (raw && raw !== "Encrypted patient intake") {
+    return raw;
+  }
+
+  if (patient?.dateOfBirth) {
+    return `Patient DOB ${patient.dateOfBirth}`;
+  }
+
+  return "Patient demographics needed";
+}
 
 async function getAppUser(ctx: QueryCtx, clerkUserId: string) {
   return await ctx.db
@@ -64,7 +78,7 @@ export const getByIdForStaff = query({
       modality: appt.modality ?? "telehealth",
       visitType: appt.visitType,
       status: appt.status,
-      patientDisplayName: patient?.displayName ?? "Patient",
+      patientDisplayName: patientDisplayName(patient),
       therapistDisplayName: therapist?.displayName ?? "Therapist",
     };
   },
@@ -122,8 +136,7 @@ export const listForStaff = query({
     return appts.map((appt) => ({
       _id: appt._id,
       patientId: appt.patientId,
-      patientDisplayName:
-        patientById.get(appt.patientId)?.displayName ?? "Patient",
+      patientDisplayName: patientDisplayName(patientById.get(appt.patientId)),
       startsAt: appt.startsAt,
       endsAt: appt.endsAt,
       modality: appt.modality ?? "telehealth",

@@ -71,63 +71,21 @@ function draftFromRecord(record: Record<string, unknown> | null) {
   };
 }
 
-async function generateClinicalSummary(data: PresentingConcernsDraft) {
+async function generateClinicalSummary(
+  data: PresentingConcernsDraft,
+  actorClerkUserId: string,
+) {
   const fallback = buildFallbackClinicalSummary(data);
-  const apiKey = process.env.OPENAI_API_KEY;
-
-  if (!apiKey || apiKey.includes("<")) {
-    return { summary: fallback, status: "fallback" as const };
-  }
 
   try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
+    return await getConvexServerClient().action(
+      api.intake.generatePresentingConcernSummary,
+      {
+        actorClerkUserId,
+        data,
+        fallback,
       },
-      body: JSON.stringify({
-        model: process.env.OPENAI_INTAKE_SUMMARY_MODEL ?? "gpt-4o-mini",
-        temperature: 0.2,
-        messages: [
-          {
-            role: "system",
-            content:
-              "You summarize therapy intake responses for licensed clinicians. Keep it concise, neutral, non-diagnostic, and useful for pre-session review. Do not invent facts.",
-          },
-          {
-            role: "user",
-            content: JSON.stringify({
-              presentingConcern: data.whatBringsYouHere,
-              symptoms: data.symptoms,
-              priorTherapy: data.priorTherapy,
-              priorTherapyDetails: data.priorTherapyDetails,
-              currentMedications: data.currentMedications,
-              therapistPreferences: {
-                gender: data.therapistGenderPreference,
-                genderSelfDescribe: data.therapistGenderSelfDescribe,
-                languages: data.preferredLanguages,
-                specialtyInterests: data.specialtyInterests,
-              },
-            }),
-          },
-        ],
-      }),
-    });
-
-    if (!response.ok) {
-      return { summary: fallback, status: "fallback" as const };
-    }
-
-    const body = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const summary = body.choices?.[0]?.message?.content?.trim();
-
-    return {
-      summary: summary || fallback,
-      status: summary ? ("generated" as const) : ("fallback" as const),
-    };
+    );
   } catch {
     return { summary: fallback, status: "fallback" as const };
   }
@@ -205,6 +163,7 @@ export async function PATCH(request: Request) {
   if (parsed.data.completed) {
     const summary = await generateClinicalSummary(
       data.data as PresentingConcernsDraft,
+      userId,
     );
     clinicalSummary = summary.summary;
     summaryStatus = summary.status;
@@ -224,6 +183,13 @@ export async function PATCH(request: Request) {
     completed: parsed.data.completed,
     savedForLater: parsed.data.savedForLater,
     durationMs: parsed.data.durationMs,
+    riskText: [
+      intakeData.whatBringsYouHere,
+      intakeData.priorTherapyDetails,
+      intakeData.currentMedications,
+    ]
+      .filter(Boolean)
+      .join("\n"),
     summaryStatus,
   });
 

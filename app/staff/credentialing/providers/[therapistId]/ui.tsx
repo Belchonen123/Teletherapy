@@ -11,6 +11,13 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type Deadline = {
   _id: Id<"providerCredentialingDeadlines">;
@@ -30,6 +37,53 @@ type PayerCredential = {
   effectiveAt?: number | null;
   expiresAt?: number | null;
 };
+
+const PAYER_STATUSES = [
+  {
+    value: "not_started",
+    label: "Not started",
+    description: "No payer application has been submitted yet.",
+  },
+  {
+    value: "submitted",
+    label: "Submitted",
+    description: "Application was sent to the payer and is waiting for review.",
+  },
+  {
+    value: "in_review",
+    label: "In review",
+    description: "Payer is reviewing the credentialing application.",
+  },
+  {
+    value: "awaiting_documentation",
+    label: "Awaiting documentation",
+    description: "Payer requested missing or corrected documents.",
+  },
+  {
+    value: "approved",
+    label: "Approved",
+    description: "Provider is approved for this payer. Billing Bot can clear this credential check.",
+  },
+  {
+    value: "denied",
+    label: "Denied",
+    description: "Payer denied the credentialing application.",
+  },
+  {
+    value: "expired",
+    label: "Expired",
+    description: "Credentialing approval expired and must be renewed.",
+  },
+] as const;
+
+type PayerStatus = (typeof PAYER_STATUSES)[number]["value"];
+
+function formatStatusLabel(status: string) {
+  return (
+    PAYER_STATUSES.find((item) => item.value === status)?.label ??
+    status.replaceAll("_", " ")
+  );
+}
 
 function fmtDate(ms: number) {
   return new Intl.DateTimeFormat("en-US", {
@@ -77,35 +131,12 @@ export function ProviderCredentialingClient({
   const [busy, setBusy] = useState(false);
 
   const [payerDraftName, setPayerDraftName] = useState("");
-  const [payerDraftStatus, setPayerDraftStatus] = useState<
-    | "not_started"
-    | "submitted"
-    | "in_review"
-    | "awaiting_documentation"
-    | "approved"
-    | "denied"
-    | "expired"
-  >("not_started");
+  const [payerDraftStatus, setPayerDraftStatus] =
+    useState<PayerStatus>("not_started");
   const [payerDraftState, setPayerDraftState] = useState("");
-  const allowedPayerStatuses = useMemo(
-    () =>
-      new Set([
-        "not_started",
-        "submitted",
-        "in_review",
-        "awaiting_documentation",
-        "approved",
-        "denied",
-        "expired",
-      ]),
-    [],
+  const currentPayerStatus = PAYER_STATUSES.find(
+    (status) => status.value === payerDraftStatus,
   );
-
-  function onPayerStatusChange(next: string) {
-    if (allowedPayerStatuses.has(next)) {
-      setPayerDraftStatus(next as typeof payerDraftStatus);
-    }
-  }
 
   const allowedKinds = useMemo(
     () =>
@@ -272,6 +303,13 @@ export function ProviderCredentialingClient({
           Billing Bot will block claim submission when the provider is not
           approved for a selected payer.
         </p>
+        <div className="mt-3 rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
+          Start by entering the payer name and state, then choose{" "}
+          <span className="font-medium text-foreground">Submitted</span> once
+          the payer application is sent. The scrubber only clears this blocker
+          when the matching payer record is{" "}
+          <span className="font-medium text-foreground">Approved</span>.
+        </div>
 
         <div className="mt-3 grid gap-2 md:grid-cols-3">
           <div className="space-y-1 md:col-span-2">
@@ -298,20 +336,26 @@ export function ProviderCredentialingClient({
             <label className="text-xs font-medium text-muted-foreground">
               Status
             </label>
-            <Input
+            <Select
               value={payerDraftStatus}
-              onChange={(e) => onPayerStatusChange(e.target.value)}
-              list="payerCredentialStatuses"
-            />
-            <datalist id="payerCredentialStatuses">
-              <option value="not_started" />
-              <option value="submitted" />
-              <option value="in_review" />
-              <option value="awaiting_documentation" />
-              <option value="approved" />
-              <option value="denied" />
-              <option value="expired" />
-            </datalist>
+              onValueChange={(next) => setPayerDraftStatus(next as PayerStatus)}
+            >
+              <SelectTrigger className="h-8 w-full">
+                <SelectValue placeholder="Choose status" />
+              </SelectTrigger>
+              <SelectContent>
+                {PAYER_STATUSES.map((status) => (
+                  <SelectItem key={status.value} value={status.value}>
+                    {status.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {currentPayerStatus ? (
+              <p className="text-xs text-muted-foreground">
+                {currentPayerStatus.description}
+              </p>
+            ) : null}
           </div>
         </div>
         <div className="mt-3">
@@ -337,7 +381,7 @@ export function ProviderCredentialingClient({
                 <div>
                   <div className="text-sm font-medium">{p.payerName}</div>
                   <div className="text-xs text-muted-foreground">
-                    {p.stateCode ?? "—"}
+                    {p.stateCode ?? "-"}
                   </div>
                 </div>
                 <Badge
@@ -349,7 +393,7 @@ export function ProviderCredentialingClient({
                         : "secondary"
                   }
                 >
-                  {p.status}
+                  {formatStatusLabel(p.status)}
                 </Badge>
               </div>
             ))

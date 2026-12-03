@@ -7,12 +7,20 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import { legacyAnthropicText } from "../lib/anthropic";
+import {
+  buildUserContent,
+  PROMPT_KEY,
+  PROMPT_MODEL,
+  PROMPT_VERSION,
+  sectionKeys,
+  SYSTEM_PROMPT,
+} from "../lib/anthropic/notes/structured-note-draft";
 
 type AppRole = "patient" | "therapist" | "supervisor" | "admin";
 type Template = "soap" | "dap" | "birp";
 type VisitType = "initial" | "individual" | "family" | "group";
-const AI_PROMPT_VERSION = "notes_ai_v1_2026-05-07";
 
 function isStaff(role: AppRole) {
   return role === "therapist" || role === "supervisor" || role === "admin";
@@ -53,13 +61,6 @@ async function resolveTherapistIdForActor(
 function clampJson(value: unknown, maxLen: number) {
   const raw = JSON.stringify(value ?? {});
   return raw.length > maxLen ? raw.slice(0, maxLen) : raw;
-}
-
-function sectionKeys(template: Template) {
-  if (template === "soap")
-    return ["subjective", "objective", "assessment", "plan"] as const;
-  if (template === "dap") return ["data", "assessment", "plan"] as const;
-  return ["behavior", "intervention", "response", "plan"] as const;
 }
 
 function defaultTemplateFromSettings(args: {
@@ -216,63 +217,26 @@ export const generateAIDraft = action({
 
     if (!transcript) throw new ConvexError("No transcript available.");
 
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) throw new ConvexError("Missing ANTHROPIC_API_KEY.");
-    const model =
-      process.env.ANTHROPIC_NOTES_MODEL ?? "claude-3-5-sonnet-latest";
+    const model = process.env.ANTHROPIC_NOTES_MODEL ?? PROMPT_MODEL;
 
     const template = (note.template ?? "soap") as Template;
     const keys = sectionKeys(template);
 
-    const system =
-      "You are assisting a licensed therapist by drafting a clinical note from a session transcript.\n" +
-      "Hard rules:\n" +
-      "- Use ONLY information explicitly present in the transcript.\n" +
-      "- Do NOT add diagnoses unless the therapist explicitly states them in the transcript.\n" +
-      "- Do NOT add medications unless explicitly mentioned.\n" +
-      "- Do NOT invent vitals, risk assessments, or clinical conclusions.\n" +
-      "- If something is not in the transcript, leave it blank and set evidence to an empty array.\n" +
-      "- Write concise, factual summaries. Avoid speculation.\n\n" +
-      "Output format: strict JSON only, no markdown, no extra keys.\n";
-
-    const user =
-      `Template: ${template.toUpperCase()}\n` +
-      `Sections: ${keys.join(", ")}\n\n` +
-      "Return JSON shaped like:\n" +
-      "{\n" +
-      '  "sections": {\n' +
-      keys
-        .map((k) => `    "${k}": {"text": "...", "evidence": ["...","..."]}`)
-        .join(",\n") +
-      "\n  }\n" +
-      "}\n\n" +
-      "Transcript:\n" +
-      transcript;
-
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "anthropic-version": "2023-06-01",
-        "x-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 1400,
-        temperature: 0.2,
-        system,
-        messages: [{ role: "user", content: user }],
-      }),
+    const text = await legacyAnthropicText({
+      workerSlug: "scribe",
+      workflowKey: "notes.draft",
+      promptKey: PROMPT_KEY,
+      promptVersion: PROMPT_VERSION,
+      model,
+      systemPrompt: SYSTEM_PROMPT,
+      userContent: buildUserContent({ template, transcript }),
+      maxTokens: 1400,
+      temperature: 0.2,
+      entityType: "note",
+      entityId: String(args.noteId),
+      logAction: async (input) =>
+        await ctx.runMutation(internal.agentActions.logAction, input),
     });
-    if (!resp.ok) throw new ConvexError("AI note draft failed.");
-    type AnthropicText = { type: "text"; text: string };
-    type AnthropicResp = { content?: AnthropicText[] };
-    const body = (await resp.json()) as AnthropicResp;
-    const text =
-      body.content
-        ?.map((p) => p.text)
-        .join("\n")
-        .trim() ?? "";
 
     let parsed: unknown;
     try {
@@ -312,7 +276,7 @@ export const generateAIDraft = action({
         template,
         fields: outFields,
         aiModel: model,
-        aiPromptVersion: AI_PROMPT_VERSION,
+        aiPromptVersion: PROMPT_VERSION,
         aiSourceSnippetsJson: JSON.stringify(snippets).slice(0, 60_000),
         createdAt: now,
         internalJobKey: process.env.CONVEX_INTERNAL_JOB_KEY,

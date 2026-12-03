@@ -17,8 +17,11 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { api } from "@/convex/_generated/api";
+import type { Doc } from "@/convex/_generated/dataModel";
 import { getConvexServerClient } from "@/lib/convex-server";
 import { requireRole } from "@/lib/auth/server";
+
+type ReviewRow = Doc<"googleReviews">;
 
 type DraftRow = {
   _id: string;
@@ -41,13 +44,13 @@ export default async function AdminMarketingReviewsPage() {
   });
   const draftsByReviewId = new Map<string, DraftRow[]>();
   const draftsLists = await Promise.all(
-    reviews.map((review) =>
+    (reviews as ReviewRow[]).map((review) =>
       getConvexServerClient().query(api.marketingBot.getDraftsForReview, {
         reviewDocId: review._id,
       }),
     ),
   );
-  reviews.forEach((review, idx) => {
+  (reviews as ReviewRow[]).forEach((review, idx) => {
     draftsByReviewId.set(review._id, draftsLists[idx] as unknown as DraftRow[]);
   });
 
@@ -90,7 +93,7 @@ export default async function AdminMarketingReviewsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            {reviews.map((review) => (
+            {(reviews as ReviewRow[]).map((review) => (
               <div key={review._id} className="rounded-md border border-border p-4">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0">

@@ -22,6 +22,10 @@ function isStaff(role: AppRole) {
   return role === "therapist" || role === "supervisor" || role === "admin";
 }
 
+function effectiveStaffRole(actorRole: AppRole, devRole?: AppRole) {
+  return devRole && isStaff(devRole) ? devRole : actorRole;
+}
+
 const appRole = v.union(
   v.literal("patient"),
   v.literal("therapist"),
@@ -77,6 +81,136 @@ async function computeOutstandingForClaim(
     expectedCents: expected,
     paidCents: paid,
     outstandingCents: Math.max(0, expected - paid),
+  };
+}
+
+async function latestInsuranceForPatient(
+  ctx: QueryCtx,
+  patientId: Id<"patients">,
+) {
+  const rows = await ctx.db
+    .query("patientInsurance")
+    .withIndex("by_patient", (q) => q.eq("patientId", patientId))
+    .collect();
+
+  rows.sort((a, b) => {
+    if (a.coverageOrder !== b.coverageOrder) {
+      return a.coverageOrder === "primary" ? -1 : 1;
+    }
+    return b.updatedAt - a.updatedAt;
+  });
+
+  return rows[0] ?? null;
+}
+
+async function latestEligibilityForPatient(
+  ctx: QueryCtx,
+  patientId: Id<"patients">,
+) {
+  return (
+    await ctx.db
+      .query("eligibilityChecks")
+      .withIndex("by_patient", (q) => q.eq("patientId", patientId))
+      .order("desc")
+      .take(1)
+  )[0] ?? null;
+}
+
+async function buildArClaimRow(args: {
+  ctx: QueryCtx;
+  claim: {
+    _id: Id<"claims">;
+    status: string;
+    externalClaimId?: string;
+    payerName?: string;
+    payerCategory?: string;
+    payerSequence?: string;
+    earliestDosUtcMs: number;
+    chargeIds: Id<"charges">[];
+  };
+  daysInAr: number;
+  amounts: {
+    expectedCents: number;
+    paidCents: number;
+    outstandingCents: number;
+  };
+}) {
+  const firstCharge = await args.ctx.db.get(args.claim.chargeIds[0]);
+  const [patient, therapist] = firstCharge
+    ? await Promise.all([
+        args.ctx.db.get(firstCharge.patientId),
+        args.ctx.db.get(firstCharge.therapistId),
+      ])
+    : [null, null];
+  const [insurance, eligibility] = patient
+    ? await Promise.all([
+        latestInsuranceForPatient(args.ctx, patient._id),
+        latestEligibilityForPatient(args.ctx, patient._id),
+      ])
+    : [null, null];
+
+  return {
+    claimId: args.claim._id,
+    status: args.claim.status,
+    externalClaimId: args.claim.externalClaimId ?? null,
+    payerName: args.claim.payerName ?? "Unknown",
+    payerCategory:
+      args.claim.payerCategory ?? payerCategoryFromName(args.claim.payerName ?? null),
+    payerSequence: args.claim.payerSequence ?? "primary",
+    patientId: patient?._id ?? null,
+    patientDisplayName: patient?.displayName ?? "Unknown patient",
+    patientDateOfBirth: patient?.dateOfBirth ?? null,
+    patientEmail: patient?.email ?? null,
+    patientPhone: patient?.phone ?? null,
+    encryptedPatientDateOfBirth: patient?.encryptedDateOfBirth ?? null,
+    encryptedPatientEmail: patient?.encryptedEmail ?? null,
+    encryptedPatientPhone: patient?.encryptedPhone ?? null,
+    encryptedPatientAddressLine1: patient?.encryptedAddressLine1 ?? null,
+    encryptedPatientAddressLine2: patient?.encryptedAddressLine2 ?? null,
+    encryptedPatientCity: patient?.encryptedCity ?? null,
+    encryptedPatientStateOfResidence:
+      patient?.encryptedStateOfResidence ?? null,
+    encryptedPatientPostalCode: patient?.encryptedPostalCode ?? null,
+    patientStatus: patient?.status ?? null,
+    patientIsMinor: patient?.isMinor ?? null,
+    patientFinancialDecisionAuthority:
+      patient?.financialDecisionAuthority ?? null,
+    therapistDisplayName: therapist?.displayName ?? "Unknown therapist",
+    earliestDosUtcMs: args.claim.earliestDosUtcMs,
+    daysInAr: args.daysInAr,
+    expectedCents: args.amounts.expectedCents,
+    paidCents: args.amounts.paidCents,
+    outstandingCents: args.amounts.outstandingCents,
+    chargeCount: args.claim.chargeIds.length,
+    insurance: insurance
+      ? {
+          coverageOrder: insurance.coverageOrder,
+          coverageStatus: insurance.coverageStatus,
+          eligibilityMockScenario: insurance.eligibilityMockScenario ?? null,
+          confirmedAt: insurance.confirmedAt ?? null,
+          hasMemberId: Boolean(insurance.encryptedMemberId),
+          hasGroupNumber: Boolean(insurance.encryptedGroupNumber),
+          hasPlanName: Boolean(insurance.encryptedPlanName),
+          hasPayer: Boolean(insurance.encryptedPayer),
+          encryptedMemberId: insurance.encryptedMemberId ?? null,
+          encryptedGroupNumber: insurance.encryptedGroupNumber ?? null,
+          encryptedPlanName: insurance.encryptedPlanName ?? null,
+          encryptedPayer: insurance.encryptedPayer ?? null,
+          ocrTextPreview: insurance.ocrTextPreview ?? null,
+        }
+      : null,
+    eligibility: eligibility
+      ? {
+          status: eligibility.status,
+          reasonCode: eligibility.reasonCode ?? null,
+          reasonText: eligibility.reasonText ?? null,
+          checkedAt: eligibility.checkedAt,
+          copayCents: eligibility.copayCents ?? null,
+          coverageEndDateIso: eligibility.coverageEndDateIso ?? null,
+          medicaidRedeterminationDateIso:
+            eligibility.medicaidRedeterminationDateIso ?? null,
+        }
+      : null,
   };
 }
 
@@ -200,7 +334,7 @@ export const getSummary = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return null;
-    const effectiveRole = (args.devRole ?? actor.role) as AppRole;
+    const effectiveRole = effectiveStaffRole(actor.role as AppRole, args.devRole);
     if (!isStaff(effectiveRole))
       throw new ConvexError("Not authorized.");
 
@@ -228,7 +362,7 @@ export const listClaimsForCell = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    const effectiveRole = (args.devRole ?? actor.role) as AppRole;
+    const effectiveRole = effectiveStaffRole(actor.role as AppRole, args.devRole);
     if (!isStaff(effectiveRole))
       throw new ConvexError("Not authorized.");
 
@@ -236,14 +370,7 @@ export const listClaimsForCell = query({
     const now = Date.now();
     const claims = await getOpenClaims(ctx);
 
-    const filtered: Array<{
-      claimId: Id<"claims">;
-      status: string;
-      externalClaimId: string | null;
-      earliestDosUtcMs: number;
-      daysInAr: number;
-      outstandingCents: number;
-    }> = [];
+    const filtered = [];
 
     for (const c of claims) {
       const payer = c.payerName ?? "Unknown";
@@ -260,19 +387,69 @@ export const listClaimsForCell = query({
         chargeIds: c.chargeIds as Id<"charges">[],
       });
       if (amounts.outstandingCents <= 0) continue;
-
-      filtered.push({
-        claimId: c._id,
-        status: c.status,
-        externalClaimId: c.externalClaimId ?? null,
-        earliestDosUtcMs: c.earliestDosUtcMs,
-        daysInAr,
-        outstandingCents: amounts.outstandingCents,
-      });
+      filtered.push(
+        await buildArClaimRow({
+          ctx,
+          claim: {
+            ...c,
+            chargeIds: c.chargeIds as Id<"charges">[],
+          },
+          daysInAr,
+          amounts,
+        }),
+      );
       if (filtered.length >= limit) break;
     }
 
     return filtered;
+  },
+});
+
+export const listOpenClaimDetails = query({
+  args: {
+    actorClerkUserId: v.string(),
+    devRole: v.optional(appRole),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const actor = await getAppUser(ctx, args.actorClerkUserId);
+    if (!actor || actor.deletedAt) return [];
+    const effectiveRole = effectiveStaffRole(actor.role as AppRole, args.devRole);
+    if (!isStaff(effectiveRole))
+      throw new ConvexError("Not authorized.");
+
+    const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 50)));
+    const now = Date.now();
+    const claims = (await getOpenClaims(ctx)).sort(
+      (a, b) => a.earliestDosUtcMs - b.earliestDosUtcMs,
+    );
+    const rows = [];
+
+    for (const claim of claims) {
+      const amounts = await computeOutstandingForClaim(ctx, {
+        chargeIds: claim.chargeIds as Id<"charges">[],
+      });
+      if (amounts.outstandingCents <= 0) continue;
+
+      const daysInAr = Math.max(
+        0,
+        Math.floor((now - claim.earliestDosUtcMs) / (24 * 60 * 60 * 1000)),
+      );
+      rows.push(
+        await buildArClaimRow({
+          ctx,
+          claim: {
+            ...claim,
+            chargeIds: claim.chargeIds as Id<"charges">[],
+          },
+          daysInAr,
+          amounts,
+        }),
+      );
+      if (rows.length >= limit) break;
+    }
+
+    return rows;
   },
 });
 
@@ -285,7 +462,7 @@ export const listTherapistTotals = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    const effectiveRole = (args.devRole ?? actor.role) as AppRole;
+    const effectiveRole = effectiveStaffRole(actor.role as AppRole, args.devRole);
     if (!isStaff(effectiveRole)) throw new ConvexError("Not authorized.");
 
     const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 50)));
@@ -340,7 +517,7 @@ export const listSnapshots = query({
   handler: async (ctx, args) => {
     const actor = await getAppUser(ctx, args.actorClerkUserId);
     if (!actor || actor.deletedAt) return [];
-    const effectiveRole = (args.devRole ?? actor.role) as AppRole;
+    const effectiveRole = effectiveStaffRole(actor.role as AppRole, args.devRole);
     if (!isStaff(effectiveRole))
       throw new ConvexError("Not authorized.");
     const limit = Math.max(1, Math.min(60, Math.floor(args.limit ?? 30)));

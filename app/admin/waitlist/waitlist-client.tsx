@@ -36,7 +36,7 @@ export function AdminWaitlistClient({
   clerkUserId: string;
   initialEntries: Entry[];
 }) {
-  const entries =
+  const entries: Entry[] =
     useQuery(api.waitlist.adminList, {
       actorClerkUserId: clerkUserId,
       status: "active",

@@ -1,4 +1,3 @@
-import { UserButton } from "@clerk/nextjs";
 import { currentUser } from "@clerk/nextjs/server";
 import {
   CalendarCheck,
@@ -122,48 +121,6 @@ export default async function StaffPage() {
     });
     return (
       <main className="min-h-screen bg-background px-4 py-6 text-foreground sm:px-6">
-        <header className="mx-auto mb-4 flex max-w-7xl flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <HeartPulse className="size-5" aria-hidden="true" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold">Teletherapy App</p>
-              <p className="text-xs text-muted-foreground capitalize">
-                Signed in as {role}
-              </p>
-            </div>
-          </div>
-          <nav className="flex flex-wrap items-center gap-2 text-sm">
-            <Button asChild size="sm" variant="ghost">
-              <Link href="/staff#visits">My visits</Link>
-            </Button>
-            <Button asChild size="sm" variant="ghost">
-              <Link href="/staff/therapists/profile">My profile</Link>
-            </Button>
-            <Button asChild size="sm" variant="ghost">
-              <Link href="/staff/availability">Availability</Link>
-            </Button>
-            <Button asChild size="sm" variant="ghost">
-              <Link href="/staff/patients">Patients</Link>
-            </Button>
-            <Button asChild size="sm" variant="ghost">
-              <Link href="/staff/notes">Notes</Link>
-            </Button>
-            {role === "supervisor" ? (
-              <Button asChild size="sm" variant="ghost">
-                <Link href="/staff/supervision">Supervision</Link>
-              </Button>
-            ) : null}
-            <Button asChild size="sm" variant="outline">
-              <Link href="/settings">
-                <Settings className="size-4" aria-hidden="true" />
-                Settings
-              </Link>
-            </Button>
-            <UserButton />
-          </nav>
-        </header>
         <div className="mx-auto mb-4 max-w-7xl">
           {crisisAlerts.length ? (
             <div className="mb-3 rounded-md border border-destructive/30 bg-destructive/5 p-4">
@@ -248,9 +205,7 @@ export default async function StaffPage() {
                         </p>
                       </div>
                       <Button asChild size="sm" variant="outline">
-                        <Link
-                          href={`/staff/session/${appt.appointmentId}`}
-                        >
+                        <Link href={`/staff/session/${appt.appointmentId}`}>
                           Open session
                         </Link>
                       </Button>
@@ -291,7 +246,6 @@ export default async function StaffPage() {
                 Settings
               </Link>
             </Button>
-            <UserButton />
           </div>
         </header>
 
@@ -313,7 +267,7 @@ export default async function StaffPage() {
         ) : null}
 
         <div className="grid flex-1 gap-6 py-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-          <aside className="space-y-4">
+          <aside className="order-2 space-y-4 lg:order-1">
             <Card>
               <CardHeader>
                 <Badge variant="secondary" className="w-fit capitalize">
@@ -415,6 +369,36 @@ export default async function StaffPage() {
                   variant="outline"
                   asChild
                 >
+                  <Link href="/staff/clara">
+                    <ClipboardList className="size-4" aria-hidden="true" />
+                    Clara billing worker
+                  </Link>
+                </Button>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
+                  <Link href="/staff/dina">
+                    <ClipboardList className="size-4" aria-hidden="true" />
+                    Dina denial worker
+                  </Link>
+                </Button>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
+                  <Link href="/staff/ai-workforce">
+                    <ShieldAlert className="size-4" aria-hidden="true" />
+                    AI Workforce Ledger
+                  </Link>
+                </Button>
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
+                  asChild
+                >
                   <Link href="/account">Patient view</Link>
                 </Button>
               </CardContent>
@@ -433,7 +417,65 @@ export default async function StaffPage() {
             ) : null}
           </aside>
 
-          <div className="space-y-6">
+          <div className="order-1 space-y-6 lg:order-2">
+            <Card id="visits">
+              <CardHeader>
+                <CardTitle>Today&apos;s schedule</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {todayAppointments.length ? (
+                  <div className="space-y-2">
+                    {todayAppointments.map((appointment) => (
+                      <div
+                        key={appointment.appointmentId}
+                        className="flex flex-col gap-2 rounded-md border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="space-y-1">
+                          <p className="text-sm font-semibold">
+                            {formatTimeRange(
+                              appointment.scheduledStart,
+                              appointment.scheduledEnd,
+                            )}
+                          </p>
+                          {appointment.noShowRisk === "high" ? (
+                            <p className="text-xs text-destructive">
+                              High no-show risk
+                              {typeof appointment.noShowProbability ===
+                              "number"
+                                ? ` (${Math.round(appointment.noShowProbability * 100)}%)`
+                                : ""}
+                              {appointment.noShowRationale
+                                ? ` - ${appointment.noShowRationale}`
+                                : ""}
+                            </p>
+                          ) : null}
+                          <p className="text-sm text-muted-foreground">
+                            {shortPatientName(appointment.patientDisplayName)}{" "}
+                            ·{" "}
+                            {appointment.modality === "in_person"
+                              ? "In-person"
+                              : "Telehealth"}{" "}
+                            · {appointment.status.replaceAll("_", " ")}
+                          </p>
+                        </div>
+                        <Button asChild size="sm" variant="outline">
+                          <Link
+                            href={`/staff/session/${appointment.appointmentId}`}
+                          >
+                            Open session
+                          </Link>
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No appointments scheduled for today.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
             {openAlerts.length > 0 ? (
               <section className="space-y-4">
                 <Alert variant="destructive">
@@ -510,7 +552,7 @@ export default async function StaffPage() {
             ) : null}
 
             <section className="grid gap-4">
-              <Card id="visits">
+              <Card className="hidden">
                 <CardHeader>
                   <CardTitle>Today&apos;s schedule</CardTitle>
                 </CardHeader>
@@ -602,9 +644,7 @@ export default async function StaffPage() {
                             </p>
                           </div>
                           <Button asChild size="sm" variant="outline">
-                            <Link
-                              href={`/staff/session/${appt.appointmentId}`}
-                            >
+                            <Link href={`/staff/session/${appt.appointmentId}`}>
                               Open session
                             </Link>
                           </Button>
